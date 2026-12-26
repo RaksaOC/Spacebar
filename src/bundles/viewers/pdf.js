@@ -110,3 +110,17 @@ export async function mount(host, blob, o = {}) {
   let rw = 0; ro = new ResizeObserver(() => { if (sc.clientWidth !== rw) { rw = sc.clientWidth; if (fit) layout(); } }); layout(); ro.observe(sc); pages.forEach((p) => io.observe(p.el)); seen(1);
   return api;
 }
+
+/* ---------- for the tools (public/features/files/pdf-tools.js) ---------- */
+/** opens a file for reading; asks(why) gives the password */
+export async function read(bytes, password) { const t = pdfjs.getDocument({ data: bytes.slice(), password, cMapUrl: HERE + "pdf/cmaps/", cMapPacked: true, standardFontDataUrl: HERE + "pdf/fonts/", wasmUrl: HERE + "pdf/wasm/", isEvalSupported: false, enableXfa: false }), d = await t.promise; d.end = () => t.destroy(); return d; }
+/** pages of one or more files as one clean file, without a password: list of { data, pages: places from 0, or none for all } */
+export async function gather(list, password) { const d = await read(list[0].data, password); try { const n = d.numPages, one = (x, i) => ({ document: i ? x.data : null, includePages: x.pages || (i ? undefined : [[0, n - 1]]) }); return await d.extractPages(list.map(one)); } finally { d.end(); } }
+/** a page as a picture */
+export async function draw(page, scale, o = {}) { const v = page.getViewport({ scale, rotation: o.rotation }), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(v.width)); c.height = Math.max(1, Math.round(v.height)); await page.render({ canvas: c, viewport: v, background: o.back || "#fff", annotationMode: o.bare ? 0 : 1 }).promise; return c; }
+/** the pictures inside a page, as canvases */
+export async function pictures(page) {
+  const L = await page.getOperatorList(), out = [], had = new Set(), O = pdfjs.OPS, get = (id) => new Promise((ok) => { const s = id.startsWith("g_") ? page.commonObjs : page.objs, t = setTimeout(() => ok(null), 4000); s.get(id, (x) => { clearTimeout(t); ok(x); }); });
+  for (let i = 0; i < L.fnArray.length; i++) { const f = L.fnArray[i], a = L.argsArray[i]; if (f !== O.paintImageXObject && f !== O.paintInlineImageXObject) continue; const id = typeof a[0] === "string" ? a[0] : ""; if (id && had.has(id)) continue; had.add(id); const m = id ? await get(id) : a[0]; if (!m || m.width < 16 || m.height < 16) continue; const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = m.width; c.height = m.height; if (m.bitmap) g.drawImage(m.bitmap, 0, 0); else if (m.data) { const d = g.createImageData(m.width, m.height), n = m.width * m.height, s = m.data, k = m.kind; for (let p = 0; p < n; p++) { if (k === 1) { const w = (m.width + 7) >> 3, x = p % m.width, y = (p / m.width) | 0, b = (s[y * w + (x >> 3)] >> (7 - (x & 7))) & 1 ? 255 : 0; d.data.set([b, b, b, 255], p * 4); } else if (k === 2) d.data.set([s[p * 3], s[p * 3 + 1], s[p * 3 + 2], 255], p * 4); else d.data.set([s[p * 4], s[p * 4 + 1], s[p * 4 + 2], s[p * 4 + 3]], p * 4); } g.putImageData(d, 0, 0); } else continue; out.push(c); }
+  return out;
+}

@@ -465,7 +465,7 @@
     }
     near(host, function () {
       sheet("/features/tasks/tasks.css"); load("/features/tasks/task-store.js").then(function () { return load("/features/tasks/tasks.js"); }).then(function () {
-        fresh(); page = TaskPage.mount(host, { board: B, title: "Opening the bakery", keep: false }); if (calm.matches) return; var first = true;
+        fresh(); page = TaskPage.mount(host, { board: B, title: "Opening the bakery", view: "board", keep: false }); if (calm.matches) return; var first = true;
         var f = film(host, async function (say) {
           if (!first) { if (page.open()) page.show(""); fresh(); ring("recs"); } first = false; await say(1300);
           carry("flour", "doing", "Lin"); await say(1300); B.set("s4", { done: 1 }); hear("pop", SELF); await say(700); carry("bake", "done", "Sam"); await say(1400);

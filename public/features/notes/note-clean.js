@@ -123,7 +123,7 @@
       br(c, e);
       if (t === "LI") { var ch = c.getAttribute("data-checked"); if (ch === "true" || ch === "false") e.setAttribute("data-checked", ch); var du = c.getAttribute("data-due"); if (/^\d{4}-\d\d-\d\d$/.test(du || "")) e.setAttribute("data-due", du); }
       if (t === "UL" && c.classList.contains("checklist")) e.className = "checklist";
-      if (t === "PRE") { var lg = c.getAttribute("data-lang"); if (/^(py|js|ts|html|css|json|sql|java|c|cpp|sh|php|go|rust|text)$/.test(lg || "")) e.setAttribute("data-lang", lg); }
+      if (t === "PRE") { var lg = c.getAttribute("data-lang"); if (/^[a-z]{1,12}$/.test(lg || "")) e.setAttribute("data-lang", lg); }
       if (t === "OL") { var stt = parseInt(c.getAttribute("start"), 10); if (stt > 1 && stt < 10000) e.setAttribute("start", stt); }
       if (t === "TABLE") { var tc = c.getAttribute("data-cols"), tl = c.getAttribute("data-lines"); if (/^\d{1,3}(\.\d)?(,\d{1,3}(\.\d)?){0,39}$/.test(tc || "")) e.setAttribute("data-cols", tc); if (/^(none|rows|outer|bold)$/.test(tl || "")) e.setAttribute("data-lines", tl); }
       if (t === "TR") { var rh = parseInt(c.getAttribute("data-rh"), 10); if (rh >= 20 && rh <= 1200) { e.setAttribute("data-rh", rh); e.style.height = rh + "px"; } }

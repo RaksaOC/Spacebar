@@ -27,7 +27,7 @@ NotesApp.part(function (App) {
   var LANGS = ["Khmer", "English", "French", "Chinese", "Japanese", "Korean", "Vietnamese", "Spanish"]; App.lastLang = "Khmer";
   var LANG_NATIVE = { Khmer: "ភាសាខ្មែរ", English: "English", French: "Français", Chinese: "中文", Japanese: "日本語", Korean: "한국어", Vietnamese: "Tiếng Việt", Spanish: "Español" };
   /* turn into code: the languages a code block knows. The first lets the AI choose from what the text is about */
-  var CODES = [["", "Best fit"], ["py", "Python"], ["js", "JavaScript"], ["ts", "TypeScript"], ["java", "Java"], ["c", "C"], ["cpp", "C++"], ["go", "Go"], ["rust", "Rust"], ["php", "PHP"], ["sql", "SQL"], ["sh", "Terminal"], ["html", "HTML"], ["css", "CSS"]], lastCode = "";
+  var CODES = [["", "Best fit"], ["py", "Python"], ["js", "JavaScript"], ["ts", "TypeScript"], ["java", "Java"], ["c", "C"], ["cpp", "C++"], ["go", "Go"], ["rust", "Rust"], ["php", "PHP"], ["sql", "SQL"], ["sh", "Terminal"], ["html", "HTML"], ["css", "CSS"], ["cs", "C#"], ["kotlin", "Kotlin"], ["swift", "Swift"], ["dart", "Dart"], ["ruby", "Ruby"], ["r", "R"], ["lua", "Lua"], ["julia", "Julia"], ["matlab", "MATLAB"], ["haskell", "Haskell"], ["scala", "Scala"], ["asm", "Assembly"], ["powershell", "PowerShell"], ["latex", "LaTeX"]], lastCode = "";
   function codeName(k) { return k ? (CODES.filter(function (c) { return c[0] === k; })[0] || [])[1] || "" : ""; }
   function codeMenu() { return ["Turn into code"].concat(CODES.map(function (c) { return [c[0] === lastCode ? "tick" : c[0] ? "" : "spark", c[1], function () { lastCode = c[0]; App.aiRun("code", { lang: c[0] }); }]; })); }
   function atSelection() { var r = rangeIn(); return r ? rangeRect(r) : App.ed; }

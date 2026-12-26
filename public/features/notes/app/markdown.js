@@ -19,16 +19,19 @@ NotesApp.part(function (App) {
       .replace(/~~([^~]+)~~/g, "<s>$1</s>").replace(/==([^=]+)==/g, "<mark>$1</mark>");
     return s.replace(/\u0000(\d+)\u0000/g, function (m, i) { return "<code>" + esc(codes[+i]) + "</code>"; });
   }
+  /* the language written after ``` */
+  var FENCE = { python: "py", javascript: "js", jsx: "js", typescript: "ts", tsx: "ts", "c++": "cpp", "c#": "cs", csharp: "cs", bash: "sh", shell: "sh", zsh: "sh", golang: "go", rs: "rust", rb: "ruby", kt: "kotlin", yml: "yaml", ps1: "powershell", hs: "haskell", jl: "julia", pl: "perl", dockerfile: "docker", makefile: "make", svg: "xml", tex: "latex", assembly: "asm", "f#": "fsharp" };
+  function fence(ln) { var l = (ln.replace(/^\s*`+\s*/, "").match(/^[\w#+-]+/) || [""])[0].toLowerCase(); l = FENCE[l] || l; return window.HubCode && HubCode.names[l] ? l : ""; }
   function mdToHtml(md, breaks) {
     var L = String(md).replace(/\r\n?/g, "\n").split("\n"), out = [], i = 0, para = [];
     function flush() { if (para.length) { out.push("<p>" + para.map(mdInline).join(breaks ? "<br>" : " ") + "</p>"); para = []; } }
     var listRe = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
     while (i < L.length) {
       var ln = L[i], m;
-      if (/^\s*```/.test(ln)) { flush(); var code = []; i++; while (i < L.length && !/^\s*```/.test(L[i])) code.push(L[i++]); i++; out.push("<pre>" + esc(code.join("\n")) + "</pre>"); continue; }
+      if (/^\s*```/.test(ln)) { flush(); var code = [], cl = fence(ln); i++; while (i < L.length && !/^\s*```/.test(L[i])) code.push(L[i++]); i++; out.push("<pre" + (cl ? ' data-lang="' + cl + '"' : "") + ">" + esc(code.join("\n")) + "</pre>"); continue; }
       if ((m = ln.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/))) { flush(); var n = Math.min(3, m[1].length); out.push("<h" + n + ">" + mdInline(m[2]) + "</h" + n + ">"); i++; continue; }
       if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(ln)) { flush(); out.push("<hr>"); i++; continue; }
-      if (/^\s*>/.test(ln)) { flush(); var q = []; while (i < L.length && /^\s*>/.test(L[i])) q.push(L[i++].replace(/^\s*>\s?/, "")); out.push("<blockquote>" + mdToHtml(q.join("\n"), breaks) + "</blockquote>"); continue; }
+      if (/^\s*>/.test(ln)) { flush(); var q = []; while (i < L.length && /^\s*>/.test(L[i])) q.push(L[i++].replace(/^\s*>\s?/, "")); var al = q[0].match(/^\s*\[!(\w+)\]\s*(.*)$/), k = al && { note: "key", info: "key", important: "key", tip: "tip", success: "tip", warning: "warn", caution: "warn", danger: "warn", question: "q" }[al[1].toLowerCase()]; if (k) { q[0] = al[2]; out.push('<div class="callout" data-kind="' + k + '">' + (mdToHtml(q.join("\n"), breaks) || "<p><br></p>") + "</div>"); continue; } out.push("<blockquote>" + mdToHtml(q.join("\n"), breaks) + "</blockquote>"); continue; }
       if (/\|/.test(ln) && i + 1 < L.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(L[i + 1])) {
         flush();
         var cells = function (r) { return r.trim().replace(/^\||\|$/g, "").split("|").map(function (c) { return mdInline(c.trim()); }); };
@@ -60,7 +63,9 @@ NotesApp.part(function (App) {
     items.forEach(function (it) {
       while (st.length && it.ind < st[st.length - 1].ind) h += "</li></" + st.pop().tag + ">";
       var top = st[st.length - 1];
-      if (!top || it.ind > top.ind) { var tag = it.ord ? "ol" : "ul"; h += "<" + tag + (it.check != null && !it.ord ? ' class="checklist"' : "") + ">"; st.push({ ind: it.ind, tag: tag }); }
+      /* a tick box after a plain point starts a list of its own */
+      if (top && it.ind === top.ind && !it.ord && (it.check != null) !== top.chk) { h += "</li></" + st.pop().tag + ">"; top = null; }
+      if (!top || it.ind > top.ind) { var tag = it.ord ? "ol" : "ul"; h += "<" + tag + (it.check != null && !it.ord ? ' class="checklist"' : "") + ">"; st.push({ ind: it.ind, tag: tag, chk: it.check != null && !it.ord }); }
       else h += "</li>";
       h += "<li" + (it.check != null ? ' data-checked="' + it.check + '"' : "") + ">" + mdInline(it.text);
     });
@@ -83,7 +88,7 @@ NotesApp.part(function (App) {
       else if (t === "UL" || t === "OL") { flushInl(); s += mdList(c, depth) + "\n"; }
       else if (t === "BLOCKQUOTE") { flushInl(); s += mdBlocks(c, depth).trim().split("\n").map(function (l) { return "> " + l; }).join("\n") + "\n\n"; }
       else if (t === "DIV" && c.classList.contains("callout")) { flushInl(); s += ((c.getAttribute("data-kind") === "fold" ? "" : "**" + (CALLOUT_NAME[c.getAttribute("data-kind")] || "Note") + ":** ") + mdBlocks(c, depth).trim()).split("\n").map(function (l) { return "> " + l; }).join("\n") + "\n\n"; }
-      else if (t === "PRE") { flushInl(); s += "```\n" + c.textContent.replace(/\n$/, "") + "\n```\n\n"; }
+      else if (t === "PRE") { flushInl(); s += "```" + (/^[a-z]+$/.test(c.getAttribute("data-lang") || "") && c.getAttribute("data-lang") !== "text" ? c.getAttribute("data-lang") : "") + "\n" + c.textContent.replace(/\n$/, "") + "\n```\n\n"; }
       else if (t === "HR") { flushInl(); s += "---\n\n"; }
       else if (t === "TABLE") { flushInl(); s += mdTable(c) + "\n\n"; }
       else if (t === "IMG") { flushInl(); s += "![" + (c.getAttribute("alt") || "") + "](" + (c.getAttribute("src") || "") + ")\n\n"; }

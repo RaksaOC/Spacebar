@@ -74,10 +74,6 @@
 .status i{width:7px;height:7px;border-radius:50%;background:var(--ok,#2f9e44)}
 .status.dirty i{background:#f59f00}
 .top-r{display:flex;align-items:center;gap:6px}
-.ai-btn{gap:7px;background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 16%,var(--bg)),var(--bg));border-color:color-mix(in srgb,var(--acc) 70%,var(--ink))}
-.ai-btn svg{width:16px;height:16px;color:var(--acc)}
-.ai-btn[aria-pressed="true"]{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
-.ai-btn[aria-pressed="true"] svg{color:inherit}
 
 /* toolbar */
 
@@ -303,8 +299,6 @@ kbd{font-family:var(--f-mono);font-size:11.5px;background:var(--surface-2);borde
 :root[data-app] #ai-ask{background:transparent!important;color:var(--ink)!important;border:0!important}
 :root[data-app] .brand h1{font-size:30px;line-height:1}
 :root[data-app] .blank h2{font-size:clamp(2rem,5vw,3rem)}
-:root[data-app] .ai-btn{background:color-mix(in srgb,var(--acc) 14%,var(--bg));color:var(--ink)}
-:root[data-app] .ai-btn[aria-pressed="true"]{background:var(--acc);color:var(--on-acc)}
 :root[data-app] .hist .pv h2{font-size:1.6rem}
 @media print{
   body{overflow:visible;height:auto}
@@ -346,7 +340,7 @@ kbd{font-family:var(--f-mono);font-size:11.5px;background:var(--surface-2);borde
 /* one column for arrows, one for icons, one for names: a note or file lines up with the folders beside it */
 .tree.lv{--in:20px}
 .tr-kids{position:relative}
-.tr-row{position:relative;display:flex;align-items:center;gap:6px;border-radius:8px;cursor:pointer;padding:0 6px 0 calc(var(--d) * 14px + 6px);outline:none;color:var(--ink)}
+.tr-row{position:relative;display:flex;align-items:center;gap:6px;border-radius:8px;cursor:pointer;padding:0 6px;margin-left:calc(var(--d) * 10px);outline:none;color:var(--ink)}
 .tr-row:hover{background:var(--surface-2,rgba(128,128,128,.1))}
 .tr-row:focus-visible{box-shadow:inset 0 0 0 2px var(--acc)}
 .tr-row.on{background:color-mix(in srgb,var(--acc) 15%,transparent)}
@@ -362,7 +356,7 @@ kbd{font-family:var(--f-mono);font-size:11.5px;background:var(--surface-2);borde
 .tr-row:hover .ct{display:none}
 .tr-tools button{width:24px;height:24px;border:0;background:transparent;color:var(--muted);border-radius:6px;display:grid;place-items:center;cursor:pointer;padding:0}
 .tr-tools button:hover{background:var(--surface-2,rgba(128,128,128,.18));color:var(--ink)}.tr-tools svg{width:14px;height:14px}
-.tr-note{display:block;padding:3.5px 6px 3.5px calc(var(--d) * 14px + 5px + var(--in,0px));border:1px solid transparent}
+.tr-note{display:block;padding:3.5px 6px 3.5px 5px;margin-left:calc(var(--d) * 10px + var(--in,0px));border:1px solid transparent}
 .tr-note .t{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:26px;display:flex;align-items:center;gap:6px}
 .tr-note .t svg{width:14px;height:14px;flex:none;color:var(--muted)}
 .tr-note .t.untitled{color:var(--muted);font-style:italic}
@@ -376,18 +370,18 @@ kbd{font-family:var(--f-mono);font-size:11.5px;background:var(--surface-2);borde
 .tr-note .acts button:hover,.tr-note .acts [aria-expanded=true]{color:var(--ink);background:var(--surface-2,rgba(128,128,128,.18))}.tr-note .acts svg{width:14px;height:14px}
 .tr-note .pin{position:absolute;right:8px;top:8px;width:12px;height:12px;color:var(--acc)}
 .tr-note:hover .pin{display:none}
-.tr-file{height:30px;font-size:13.5px;padding-left:calc(var(--d) * 14px + 6px + var(--in,0px))}
+.tr-file{height:30px;font-size:13.5px;margin-left:calc(var(--d) * 10px + var(--in,0px))}
 .tr-file .fi{width:16px;height:16px;flex:none}
 .tr-file .sz{font-size:11px;color:var(--muted)}
 .tr-file:hover .sz{display:none}
-.tr-ed{display:flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 calc(var(--d) * 14px + 6px + var(--in,0px))}
+.tr-ed{display:flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 calc(var(--d) * 10px + 6px + var(--in,0px))}
 .tr-ed svg{width:16px;height:16px;flex:none}
 .tr-ed input{flex:1;min-width:0;height:24px;border:1px solid var(--acc);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 7px;font:inherit;font-size:13px;outline:none}
 .tr-empty{padding:18px 10px;text-align:center;color:var(--muted);font-size:13px;line-height:1.5}
 .tr-far{padding:14px 10px 6px;color:var(--muted);font:800 11px/1 var(--f-body,system-ui);letter-spacing:.07em;text-transform:uppercase}
 .tr-empty button{border:0;background:none;color:var(--acc);font:inherit;font-weight:700;cursor:pointer;padding:0}
 .sf-row{display:flex;align-items:center;gap:6px}
-.sf-row .hub-ctl{flex:1}.sf-more{width:36px;height:36px;flex:none}
+.sf-row .hub-ctl{flex:1}
 .side-foot .acct-menu{max-height:calc(100dvh - 78px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}
 .rz{position:absolute;top:0;bottom:0;width:7px;cursor:col-resize;z-index:6;touch-action:none}
 .rz::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:1px;background:transparent;transition:background .15s}
@@ -400,8 +394,8 @@ body.resizing iframe{pointer-events:none}
 
 /* ===== one toolbar, tools in the middle ===== */
 .top .toolbar{justify-content:safe center}
-.top .ai-btn{width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:9px}
-.top .ai-btn svg{width:17px;height:17px}
+.top .ai-btn{--cap:var(--kat);--case:color-mix(in srgb,var(--ka) 70%,#000);display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 9px;margin:0 4px;border-radius:var(--kr,9px);color:var(--on-hi,var(--bg));font:750 13px/1 var(--f-body,system-ui);cursor:pointer}
+.top .ai-btn:hover{filter:brightness(1.07)}.top .ai-btn svg{width:16px;height:16px;color:inherit}.app.pane .top .ai-btn span{display:none}
 #ol-btn,#outline{display:none!important}
 .meta{display:none!important}
 .paper .title{margin-bottom:10px}
@@ -544,6 +538,7 @@ body.resizing iframe{pointer-events:none}
 .ni-ring{stroke:var(--ink)}
 .ni-cv .ni-pg{fill:#d6336c}
 .ni-tk .ni-pg{fill:#2f9e67}
+.ni-sx .ni-pg{fill:#0f97a2}
 .tr-note.on .ni-ring{stroke:var(--ink)}
 /* recent, like VS Code's open editors */
 .recent{padding:0 0 6px;margin:0 0 4px;border-bottom:1px solid var(--nb)}
@@ -799,7 +794,11 @@ html,body{overscroll-behavior-x:none}
 .pop:has(>.nt-b){border-radius:12px}
 .ed [data-fs]{line-height:1.35}
 @media print{.split,.fz,.hm,.hm-p,.ni-b,.ni-c,.nt-l{display:none!important}}
-.menu.has-tools{min-width:288px;max-height:min(78vh,620px)}.hub-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:4px 4px 2px}.hub-tools button{display:grid;justify-items:center;align-content:center;gap:6px;min-height:62px;padding:7px 2px;border:0;border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink);font:600 11px/1.15 var(--f-body,system-ui);cursor:pointer;text-align:center}.hub-tools button:hover,.hub-tools button:focus-visible{background:color-mix(in srgb,var(--acc) 20%,transparent)}.hub-tools svg{width:20px;height:20px;color:var(--acc)}
+/* the dots at the top of the list: two keys, and menus beside it */
+.m-keys{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 4px 8px}.m-keys .mi{justify-content:center;gap:8px;min-height:40px;padding:0 10px;border-radius:var(--kr,9px);font-weight:700;--case:var(--ks);--gap:var(--kd)}.m-keys .mi:hover{--cap:color-mix(in srgb,var(--ink) 9%,var(--kc))}.m-keys .m-tidy{color:#f1cd75;--cap:#25332e;--case:#3b5148;--gap:#0b110e}.m-keys .m-tidy:hover{--cap:#3a4e46}.m-keys img{width:20px;height:20px}
+.mi .m-to{margin-left:auto;width:14px;height:14px;opacity:.6}.mi .k~.m-to{margin-left:4px}.mi[aria-expanded=true]{background:var(--surface-2)}.pop-by{z-index:71}.pop-by .menu{min-width:176px}.m-in{padding-left:14px}.m-in .menu{max-height:none;overflow:visible}@media (max-width:639px){.mi[aria-expanded=true] .m-to{rotate:90deg}}
+.m-from{display:inline-flex;gap:5px;margin-left:auto;padding-left:14px}.mi .m-from svg{width:18px;height:18px;opacity:1}
+.menu.has-tools{min-width:288px;max-height:min(78vh,620px)}.hub-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 4px 2px}.hub-tools button{display:grid;justify-items:center;align-content:center;gap:7px;min-height:66px;padding:7px 2px;border:0;border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink);font:600 11px/1.15 var(--f-body,system-ui);cursor:pointer;text-align:center}.hub-tools button:hover,.hub-tools button:focus-visible{background:color-mix(in srgb,var(--acc) 20%,transparent)}.hub-tools svg{width:20px;height:20px;color:var(--acc)}
 /* Tidy keeps its own colours (pine and butter yellow) in every theme */
 .dd-find{position:relative;margin-top:11px}.dd-find .dd-ck{display:none}.dd-tidy{justify-content:center;margin-top:5px;color:#f1cd75!important;font-weight:700}.dd-tidy img{width:20px;height:20px;margin:-2px 0;flex:none}.dd-tidy .dd-ol{flex:none}.dd-tidy .dd-ck{display:none}.dd-find::before{content:"";position:absolute;left:0;right:0;top:-6px;height:1px;background:color-mix(in srgb,var(--ink) 14%,transparent);pointer-events:none}
 .hist-dlg{width:min(1060px,95vw)!important}.hist-r{min-width:0;display:flex;flex-direction:column}.hist-r .pv{flex:none;height:min(52vh,620px);max-height:none!important;box-sizing:border-box}.hist-f{display:flex;justify-content:flex-end;margin-top:10px}.hist-f .btn:disabled{opacity:.45;cursor:default}.hist ul{max-height:min(68vh,760px)!important}
@@ -824,7 +823,7 @@ html,body{overscroll-behavior-x:none}
 <link rel="stylesheet" href="/shared/styles/themes.css">
 <link rel="stylesheet" href="/shared/styles/keycap.css"><link rel="stylesheet" href="/shared/styles/keys.css"><link rel="stylesheet" href="/features/news/news.css"><link rel="stylesheet" href="/features/steps/steps.css">
 <link rel="stylesheet" href="/features/notes/note-extra.css">
-<link rel="stylesheet" href="/features/share/talk.css">
+<link rel="stylesheet" href="/features/share/talk.css"><link rel="stylesheet" href="/features/files/files.css">
 <link rel="stylesheet" href="/shared/styles/states.css">
 <script src="/shared/ui/states.js"></script>
 <script src="/shared/core/sync.js"></script>
@@ -889,6 +888,7 @@ html,body{overscroll-behavior-x:none}
 <script src="/shared/core/file-store.js" defer></script>
 <script src="/features/notes/due.js" defer></script>
 <script src="/features/tasks/task-store.js" defer></script>
+<script src="/features/sheet/sheet-store.js" defer></script>
 <script src="/features/notes/app/app.js" defer></script>
 <script src="/features/notes/app/core.js" defer></script>
 <script src="/features/notes/app/markdown.js" defer></script>
@@ -898,6 +898,7 @@ html,body{overscroll-behavior-x:none}
 <script src="/features/notes/app/files.js" defer></script>
 <script src="/features/notes/app/embeds.js" defer></script>
 <script src="/features/notes/app/note.js" defer></script>
+<script src="/features/notes/app/sheet-page.js" defer></script>
 <script src="/features/notes/app/page.js" defer></script>
 <script src="/features/notes/app/editing.js" defer></script>
 <script src="/features/notes/app/menus.js" defer></script>
@@ -931,7 +932,9 @@ html,body{overscroll-behavior-x:none}
 <script src="/features/news/news.js" defer></script>
 <script src="/shared/core/offline.js" defer></script>
 <script src="/shared/ui/tips.js" defer></script>
+<link rel="stylesheet" href="/shared/styles/tabs.css">
 </head><body>
+<script src="/shared/ui/tabs.js"></script>
 <div class="app no-note" id="app">
   <div class="scrim" id="scrim"></div>
   <aside class="side" id="side" aria-label="Your notes and files">
@@ -945,7 +948,7 @@ html,body{overscroll-behavior-x:none}
       <div class="tree" id="tree" role="tree" aria-label="Notes, folders and files"><div class="hs-sk tree"><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 72%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 48%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 61%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 38%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 55%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 67%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 44%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 72%; height: 11px;"></span></div><span class="hs-say" role="status">Loading</span></div></div>
     </div>
     <div class="recent" id="recent" hidden></div>
-    <div class="side-foot"><div class="sf-row"><span class="hub-ctl" id="ctl"></span><button type="button" class="ib sf-more" id="sf-more" aria-label="More" data-tip="More" data-hint="Trash, adding files and import" aria-haspopup="menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div></div>
+    <div class="side-foot"><div class="sf-row"><span class="hub-ctl" id="ctl"></span></div></div>
     <div class="rz rz-side" id="rz-side" aria-hidden="true"></div>
   </aside>
 
@@ -957,7 +960,7 @@ html,body{overscroll-behavior-x:none}
       <div class="crumb" id="crumb"></div>
       <span class="status" id="status" title="Saved automatically" data-hint="Notes save as you type, and sync to your account when you sign in"><i></i><span>Saved</span></span>
       <div class="top-r">
-        <button class="ib ai-btn" id="ai-btn" type="button" aria-pressed="false" aria-label="AI assistant" title="AI assistant (Ctrl+J)" data-hint="Fix, tidy, summarise, quiz or translate this note"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9z"/><path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1-2.1-.9 2.1-.9z" opacity=".7"/></svg></button>
+        <button class="keycap ai-btn" id="ai-btn" type="button" aria-pressed="false" aria-label="AI assistant" title="AI assistant (Ctrl+J)" data-hint="Fix, tidy, summarise, quiz or translate this note"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9z"/><path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1-2.1-.9 2.1-.9z" opacity=".7"/></svg><span>AI</span></button>
         <button class="ib" id="talk-btn" type="button" aria-label="Comments" title="Comments" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.500h16v11H10l-4.500 3.500v-3.500H4z"/></svg></button>
         <button class="ib" id="ol-btn" type="button" aria-pressed="false" aria-label="Outline" title="Outline" data-hint="Jump between this note's headings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M8 12h12M12 18h8"/></svg></button>
         <button class="ib" id="more-btn" type="button" aria-label="More" title="More" data-hint="Pin, history, export, import, focus mode and trash" aria-haspopup="menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>

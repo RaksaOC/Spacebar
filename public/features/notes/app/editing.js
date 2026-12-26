@@ -8,7 +8,7 @@ NotesApp.part(function (App) {
   /* for the other files */
   App.askDiagram = askDiagram; App.askYt = askYt; App.clearFormat = clearFormat; App.closestIn = closestIn; App.colorSel = colorSel;
   App.colsNow = colsNow; App.curBlock = curBlock; App.editDiagram = editDiagram; App.editMath = editMath; App.editSmart = editSmart; App.exec = exec;
-  App.inlineCode = inlineCode; App.insertBlockHTML = insertBlockHTML; App.insertCallout = insertCallout; App.insertDate = insertDate;
+  App.inlineCode = inlineCode; App.insertBlockHTML = insertBlockHTML; App.insertCallout = insertCallout;
   App.insertDiagram = insertDiagram; App.insertHTML = insertHTML; App.insertMath = insertMath; App.insertSmart = insertSmart;
   App.insertTable = insertTable; App.insertYt = insertYt; App.nodeEl = nodeEl; App.placeCaret = placeCaret; App.rangeIn = rangeIn; App.sel = sel;
   App.setBlock = setBlock; App.setCols = setCols; App.sizeNow = sizeNow; App.sizeTyped = sizeTyped; App.stay = stay; App.textSize = textSize;
@@ -201,6 +201,5 @@ NotesApp.part(function (App) {
   }
   function editDiagram(x) { HubDiagram.edit({ src: x.getAttribute("data-src"), ai: askDiagram, onDone: function (src) { if (!x.isConnected) return; x.setAttribute("data-src", src); HubDiagram.draw($(".dg", x), src); onEdit(); } }); }
   paper.addEventListener("click", function (e) { var m = e.target.closest && e.target.closest(".math"); if (m && !m.classList.contains("smart-on") && App.ed.contains(m) && App.cur && !App.cur.trashed) { e.preventDefault(); editMath(m); } });
-  function insertDate() { insertHTML(esc(new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))); }
   function clearFormat() { exec("removeFormat"); var b = curBlock(); if (b && /^H[1-3]$|^PRE$|^BLOCKQUOTE$/.test(b.tagName)) exec("formatBlock", "<p>"); }
 });

@@ -70,7 +70,7 @@
   function paint() {
     var L = all(), G = groups(), first = StudyHubSync.first(), none = !!first && !G.length && L.length === 1 && !L[0].notes.length, g = G.filter(function (x) { return x.id === inG; })[0], head = $("ph"), h = el("h2"), n = el("button", "pj-new"); if (!g) inG = "";
     if (naming && document.activeElement === naming.i) { naming.late = true; return; } /* a name is being typed: later */
-    if (menu && !menu.m.matches(".hm-pad")) shut(); document.title = (g ? g.n + " \u00b7 " : "") + "Spacebar";
+    HubTabs.paint(); if (menu && !menu.m.matches(".hm-pad")) shut(); document.title = (g ? g.n + " \u00b7 " : "") + "Spacebar";
     orbit(L, G, none && first); if (document.activeElement === q || !hits.hidden) find(); recent(L);
     if (g) { var up = el("a", "", "Projects"); up.href = "#all"; dropOn(up, ""); h.appendChild(up); h.appendChild(document.createTextNode(g.n)); } else h.textContent = "Projects";
     var tl = document.createElement("img"); tl.src = "/features/tidy/tidy.svg"; tl.alt = ""; head.replaceChildren(h); if (!g) { var nf = el("button", "btn hm-sort"); nf.type = "button"; nf.title = "New folder"; nf.setAttribute("aria-label", "New folder"); nf.appendChild(svg(FPLUS)); nf.addEventListener("click", function () { nameGroup(null); }); head.appendChild(nf); }
@@ -79,43 +79,30 @@
     n.type = "button"; n.appendChild(svg(PLUS)); n.appendChild(el("span", "", "New project")); n.addEventListener("click", function () { make(); });
     if (none) coming(first); else grid.replaceChildren.apply(grid, (naming && naming.g === "new" ? [groupCard({ id: "new", n: "" }, naming.put ? [naming.put] : [])] : []).concat(g ? [] : G.map(function (x) { var ps = L.filter(function (p) { return p.g === x.id; }); return { id: x.id, n: x.n, t: Math.max.apply(null, [0].concat(ps.map(function (p) { return p.t; }))), g: x, ps: ps }; }).sort(order()).map(function (x) { return groupCard(x.g, x.ps); })).concat(L.filter(function (p) { return p.g === inG; }).map(card), [n]));
   }
-  /* The orbit. A planet that is clicked opens: what is inside goes round in its place, with the way back, the planet and its name above the mascot. way: the planets that are open, from the outside in */
-  var way = [], TINT = { deck: "#ff7a4f", canvas: "#ffb020", lesson: "#e64980", tasks: "#2fa36b" }, SIGN = { tasks: "M4 7l1.8 1.8L9 5.5M4 16l1.8 1.8L9 14.5M12.5 7.5H20M12.5 16.5H20", deck: "M3.5 5h17v11h-17zM12 16v4M8 20h8", canvas: "M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01" };
+  /* The orbit. A project opens; a folder of projects shows them in its place, with the way back, the folder and its name above the mascot. way: the folder that is open */
+  var way = [];
   function sign(d) { var s = svg(d); s.setAttribute("class", "ic"); return s.outerHTML; }
   function late(a, b) { return b.t - a.t; }
   function go(path) { return function () { way = path; paint(); }; }
-  function projectPlanet(p, path) {
-    return { key: "p" + p.id, ids: [p.id], p: p, n: p.n, c: p.c, t: p.t, size: p.notes.length + p.files, sub: about(p), href: "notes?project=" + (p.id || "home"), box: naming && naming.sky && naming.p && naming.p.id === p.id ? naming.box : null, go: go(path.concat("p" + p.id)),
-      rows: p.notes.sort(function (x, y) { return y.updated - x.updated; }).slice(0, 4).map(function (n) { return { href: "notes?note=" + encodeURIComponent(n.id), n: String(n.title || "").trim() || "Untitled", side: ago(n.updated), pic: pic(n.kind === "deck" || n.kind === "lesson" || n.kind === "tasks" ? n.kind : n.kind === "canvas" ? "board" : "note") }; }) };
+  function projectPlanet(p) {
+    return { key: "p" + p.id, ids: [p.id], p: p, n: p.n, c: p.c, t: p.t, size: p.notes.length + p.files, sub: about(p), href: "notes?project=" + (p.id || "home"), box: naming && naming.sky && naming.p && naming.p.id === p.id ? naming.box : null,
+      rows: p.notes.sort(function (x, y) { return y.updated - x.updated; }).slice(0, 4).map(function (n) { return { href: "notes?note=" + encodeURIComponent(n.id), n: String(n.title || "").trim() || "Untitled", side: ago(n.updated), pic: pic(n.kind === "deck" || n.kind === "lesson" || n.kind === "tasks" || n.kind === "sheet" ? n.kind : n.kind === "canvas" ? "board" : "note") }; }) };
   }
   function groupPlanet(g, L) {
     var ps = L.filter(function (p) { return p.g === g.id; }).sort(late); return { key: "g" + g.id, ids: ps.map(function (p) { return p.id; }), g: g, n: g.n, c: g.c || "#d3cdbd", t: ps.length ? ps[0].t : 0, size: 6, moons: ps.map(function (p) { return p.c; }), sub: plural(ps.length, "project"), href: "#f=" + g.id, box: naming && naming.sky && naming.g === g.id ? naming.box : null, go: go(["g" + g.id]),
       rows: ps.slice(0, 4).map(function (p) { return { href: "notes?project=" + (p.id || "home"), n: p.n, c: p.c }; }) };
   }
-  /* what is right inside a project (in: "") or one of its folders: folders, notes and files */
-  function inside(p, inn, path) {
-    var F = folders(), by = {}, at = inn || p.id, here; F.forEach(function (f) { by[f.id] = f; }); here = function (id) { return at ? id === at : !by[id]; };
-    var kids = F.filter(function (f) { return f.id !== at && (at ? f.parent === at : !f.p && !by[f.parent]); }).map(function (f) {
-      var ids = [f.id]; for (var i = 0; i < ids.length && i < 500; i++) F.forEach(function (x) { if (x.parent === ids[i] && ids.indexOf(x.id) < 0) ids.push(x.id); });
-      var ns = p.notes.filter(function (n) { return ids.indexOf(n.folder) >= 0; }); return { key: "f" + f.id, n: f.n, c: f.c || p.c, t: Math.max.apply(null, [0].concat(ns.map(function (n) { return +n.updated || 0; }))), size: 4 + ns.length, sub: plural(ns.length, "note"), href: "notes?project=" + (p.id || "home"), icon: sign(FOLD), go: go(path.concat("f" + f.id)) };
-    });
-    return kids.concat(p.notes.filter(function (n) { return here(n.folder); }).map(function (n) { return { key: "n" + n.id, n: String(n.title || "").trim() || "Untitled", c: TINT[n.kind] || p.c, t: +n.updated || 0, size: 1.5, href: "notes?note=" + encodeURIComponent(n.id), icon: sign(n.kind === "lesson" ? BOOK : SIGN[n.kind] || PAGE) }; }),
-      FILES.filter(function (f) { return !f.att && !f.trashed && here(f.folder || ""); }).map(function (f) { return { key: "x" + f.id, n: f.name, c: "#d3cdbd", t: 0, size: 1, href: "notes?file=" + encodeURIComponent(f.id), icon: sign(PAGE) }; })).sort(late);
-  }
   function orbit(L, G, first) {
-    var home = L.filter(function (p) { return !p.g; }).map(function (p) { return projectPlanet(p, []); }).concat(G.map(function (g) { return groupPlanet(g, L); })).sort(late), B = home, it = null, p = null, ok = [];
-    /* walk in, as far as what was open is still there */
-    way.every(function (k) { var x = B.filter(function (b) { return b.key === k && b.go; })[0]; if (!x) return false; it = x; ok.push(k); if (x.p) p = x.p; B = x.g ? L.filter(function (y) { return y.g === x.g.id; }).sort(late).map(function (y) { return projectPlanet(y, ok.slice()); }) : inside(p, x.p ? "" : k.slice(1), ok.slice()); return true; }); way = ok;
-    var id = p ? p.id || "home" : ""; HomeOrbit.draw(first ? [] : B, { at: way.join(), of: it ? it.key : orbit.was, rest: p ? "notes?project=" + id : it ? it.href : "#all",
-      add: first || (it && it.key[0] === "f") ? null : p ? function () { location.href = "notes?project=" + id + "&new=blank"; } : function () { make(it ? it.g.id : null); }, addName: p ? "New note" : "New project",
-      still: function () { return !!menu; }, menu: function (b, at) { options(at, b.p ? forProject(b.p, at) : forGroup(b.g, at)); }, ready: function (b, d) { if (b.p) dragOf(d, b.p); else if (b.g) dropOn(d, b.g.id); } }); orbit.was = it ? it.key : "";
+    var home = L.filter(function (p) { return !p.g; }).map(projectPlanet).concat(G.map(function (g) { return groupPlanet(g, L); })).sort(late), it = home.filter(function (b) { return b.g && b.key === way[0]; })[0] || null; way = it ? [it.key] : [];
+    var B = it ? L.filter(function (p) { return p.g === it.g.id; }).sort(late).map(projectPlanet) : home; HomeOrbit.draw(first ? [] : B, { at: way.join(), of: it ? it.key : orbit.was, rest: it ? it.href : "#all",
+      add: first ? null : function () { make(it ? it.g.id : null); }, still: function () { return !!menu; }, menu: function (b, at) { options(at, b.p ? forProject(b.p, at) : forGroup(b.g, at)); }, ready: function (b, d) { if (b.p) dragOf(d, b.p); else if (b.g) dropOn(d, b.g.id); } }); orbit.was = it ? it.key : "";
     /* where you are, with the way back */
-    var c = $("crumb"); c.hidden = !it; HomeOrbit.here($("crumb-p"), it); if (it) { $("crumb-n").textContent = it.n; $("crumb-o").hidden = !p; $("crumb-o").href = "notes?project=" + id; }
+    var c = $("crumb"); c.hidden = !it; HomeOrbit.here($("crumb-p"), it); if (it) $("crumb-n").textContent = it.n;
     var e = $("err"); e.hidden = !first; if (first === "wait") { if (!e.querySelector(".hs-say")) e.innerHTML = '<span class="hs-say" role="status">Loading</span>'; } else if (first) e.replaceChildren(HubStates.problem(null, StudyHubSync.again));
     e.classList.toggle("bare", first === "wait");
   }
-  $("crumb-b").addEventListener("click", function () { go(way.slice(0, -1))(); });
-  document.addEventListener("keydown", function (e) { if (e.key !== "Escape" || !way.length || menu || naming || e.defaultPrevented || document.activeElement === q || $("sky").classList.contains("open") || document.querySelector("dialog[open],.ob-card") || document.querySelector(".hm-page").scrollTop > 40) return; go(way.slice(0, -1))(); });
+  $("crumb-b").addEventListener("click", go([]));
+  document.addEventListener("keydown", function (e) { if (e.key !== "Escape" || !way.length || menu || naming || e.defaultPrevented || document.activeElement === q || $("sky").classList.contains("open") || document.querySelector("dialog[open],.ob-card") || document.querySelector(".hm-page").scrollTop > 40) return; go([])(); });
   function pic(k) { return '<svg viewBox="0 0 24 24" fill="none" role="img" aria-label="' + KIND[k][0] + '">' + KIND[k][1].replace(/(\.\d)00/g, "$1") + "</svg>"; }
   /* the account's projects haven't been on this device yet */
   function coming(first) {
@@ -178,10 +165,11 @@
     ["blank", "Note", '<rect x="9" y="5" width="30" height="38" rx="5" fill="#fff" stroke="#04162b" stroke-width="2.5"/><path d="M16 15h16M16 22h16M16 29h9" stroke="#54a9ff" stroke-width="3.5" stroke-linecap="round"/>'],
     ["canvas", "Canvas", '<rect x="5" y="8" width="38" height="32" rx="6" fill="#ffc24a" stroke="#04162b" stroke-width="2.5"/><circle cx="17" cy="20" r="5.5" fill="#fff"/><path d="M24 33l7-14 7 14z" fill="#04162b"/><path d="M11 32c3-4 6-4 9 0" fill="none" stroke="#04162b" stroke-width="2.5" stroke-linecap="round"/>'],
     ["deck", "Slides", '<path d="M24 34v5M16 44l8-6 8 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="6" width="40" height="28" rx="5" fill="#ff8a65" stroke="#04162b" stroke-width="2.5"/><path d="M11 15h13M11 22h8" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M30 27v-6M36 27V14" stroke="#04162b" stroke-width="4" stroke-linecap="round"/>'],
-    ["lecture", "Lecture", '<path d="M10 9a4 4 0 0 1 4-4h24v34H14a4 4 0 0 0-4 4z" fill="#b9a0ff" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round"/><path d="M10 43a4 4 0 0 1 4-4h24v4z" fill="#fff" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 15h13M18 22h8" stroke="#04162b" stroke-width="3" stroke-linecap="round"/>'],
+    ["sheet", "Spreadsheet", '<rect x="5" y="7" width="38" height="34" rx="6" fill="#fff" stroke="#04162b" stroke-width="2.5"/><path d="M5 17V13a6 6 0 0 1 6-6h26a6 6 0 0 1 6 6v4z" fill="#54d1d6" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round"/><path d="M17 17v24M5 29h38" stroke="#04162b" stroke-width="2.5"/><path d="M23 35.500h14M23 23.500h8" stroke="#54d1d6" stroke-width="3.5" stroke-linecap="round"/>'],
     ["tasks", "Tasks", '<rect x="7" y="6" width="34" height="36" rx="6" fill="#63d39b" stroke="#04162b" stroke-width="2.5"/><path d="M13 17l3 3 5-6M13 31l3 3 5-6" fill="none" stroke="#04162b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 18h8M27 32h8" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>']
   ], REST = [
     ["Class", [
+      ["lecture", "Lecture", '<path d="M10 9a4 4 0 0 1 4-4h24v34H14a4 4 0 0 0-4 4z" fill="#b9a0ff" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round"/><path d="M10 43a4 4 0 0 1 4-4h24v4z" fill="#fff" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 15h13M18 22h8" stroke="#04162b" stroke-width="3" stroke-linecap="round"/>'],
       ["lesson", "Lesson", '<path d="M12 23v11c5 6 19 6 24 0V23" fill="#b9d8ff" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M24 8L3 18l21 10 21-10z" fill="#54a9ff" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M41 20v13" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="41" cy="35" r="3.5" fill="#ffc24a" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>', "Chapters, demos and quizzes"],
       ["cornell", "Cornell notes", '<rect x="7" y="5" width="34" height="38" rx="5" fill="#fff" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M7 33h34v5a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5z" fill="#ffc24a" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M12 5h6v28H7V10a5 5 0 0 1 5-5z" fill="#ff93c1" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M24 13h11M24 20h11M24 27h7" stroke="#54a9ff" stroke-width="3" stroke-linecap="round"/>', "Cues, notes, summary"],
       ["lab", "Lab or practical", '<path d="M19 5v14L8 37a4 4 0 0 0 3.5 6h25a4 4 0 0 0 3.5-6L29 19V5z" fill="#fff" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M14.5 28h19L40 38a3.5 3.5 0 0 1-3 5H11a3.5 3.5 0 0 1-3-5z" fill="#63d39b" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M16 5h16" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="20" cy="36" r="2.5" fill="#fff"/><circle cx="28" cy="33" r="2" fill="#fff"/>', "Aim, steps, results"],
@@ -204,13 +192,14 @@
   function key(k) { var a = el("a", "hm-k"); a.href = k[4] || fresh(k[0]); a.draggable = false; a.innerHTML = art(k[2]); a.appendChild(el("span", "", k[1])); if (k[3]) a.setAttribute("data-tip", k[3]); return a; }
   KEYS.forEach(function (k) { $("keys").appendChild(key(k)); });
   (function () { var b = el("button", "hm-k"); b.type = "button"; b.setAttribute("aria-haspopup", "menu"); b.innerHTML = art('<circle cx="10" cy="24" r="4.5" fill="currentColor"/><circle cx="24" cy="24" r="4.5" fill="currentColor"/><circle cx="38" cy="24" r="4.5" fill="currentColor"/>'); b.appendChild(el("span", "", "More")); $("keys").appendChild(b);
-    b.addEventListener("click", function () { pad(b, "hm-more", function (m) { REST.forEach(function (g) { var s = el("div"); s.setAttribute("role", "group"); s.setAttribute("aria-label", g[0]); s.appendChild(el("b", "", g[0])); g[1].forEach(function (k) { var a = key(k); a.setAttribute("role", "menuitem"); s.appendChild(a); }); m.appendChild(s); }); }); });
+    b.addEventListener("click", function () { pad(b, "hm-more", function (m) { REST.forEach(function (g, i) { var s = el("div"); s.setAttribute("role", "group"); s.setAttribute("aria-label", g[0]); s.appendChild(el("b", "", g[0])); g[1].forEach(function (k) { var a = key(k); a.setAttribute("role", "menuitem"); s.appendChild(a); }); m.appendChild(s); }); }); });
   })();
 
-  var q = $("q"), hits = $("hits"), bar = $("find"), helm = $("helm"), pick = -1, TXT = {};
+  var q = $("q"), hits = $("hits"), bar = $("find"), helm = $("helm"), pick = -1, TXT = {},
+    SIGN = { sheet: "M4 4h16v16H4zM4 9.500h16M4 15h16M10 4v16", tasks: "M4 7l1.8 1.8L9 5.5M4 16l1.8 1.8L9 14.5M12.5 7.5H20M12.5 16.5H20", deck: "M3.5 5h17v11h-17zM12 16v4M8 20h8", canvas: "M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01" }; /* what a note looks like in the list of what was found */
   function plain(h) { var t = document.createElement("textarea"); t.innerHTML = String(h || "").replace(/(src|href)="data:[^"]*"/g, "").replace(/<[^>]*>?/g, " "); return t.value.replace(/\s+/g, " ").trim(); }
   /* besides its words, a note is found by its project, by what it is and by when it was edited: "slides thesis", "yesterday", "this week" */
-  function tags(n) { var d = new Date().setHours(0, 0, 0, 0), t = +n.updated || 0; return (n.kind === "deck" ? "slides slide" : n.kind === "lesson" ? "lesson lessons" : n.kind === "canvas" ? "canvas drawing" : n.kind === "tasks" ? "tasks task board to-do todo kanban" : "") + (t >= d ? " today this week" : t >= d - 864e5 ? " yesterday this week" : t >= d - 6 * 864e5 ? " this week" : t >= d - 13 * 864e5 ? " last week" : ""); }
+  function tags(n) { var d = new Date().setHours(0, 0, 0, 0), t = +n.updated || 0; return (n.kind === "deck" ? "slides slide" : n.kind === "lesson" ? "lesson lessons" : n.kind === "canvas" ? "canvas drawing" : n.kind === "tasks" ? "tasks task board to-do todo kanban" : n.kind === "sheet" ? "spreadsheet sheet table excel csv" : "") + (t >= d ? " today this week" : t >= d - 864e5 ? " yesterday this week" : t >= d - 6 * 864e5 ? " this week" : t >= d - 13 * 864e5 ? " last week" : ""); }
   function find() {
     var v = q.value.replace(/\s+/g, " ").trim(), low = v.toLowerCase().replace(/[?!.,]+(?= |$)/g, ""), W = low.split(" ").filter(function (w) { return w && !SMALL.test(w); }), out = []; hits.hidden = document.activeElement !== q || !$("ans").hidden; q.setAttribute("aria-expanded", String(!hits.hidden)); if (hits.hidden) return; if (!W.length) W = low.split(" ");
     bar.classList.toggle("long", v.length > 24); var L = all(), has = function (t, own) { t = t.toLowerCase(); own = own ? own.split(" ") : []; return W.every(function (w) { return t.indexOf(w) >= 0 || own.indexOf(w) >= 0; }); };
@@ -281,14 +270,15 @@
   var KIND = { note: ["Note", '<rect x="4" y="3" width="16" height="18" rx="3.5" fill="#54a9ff"/><path d="M8 8.5h8M8 12h8M8 15.5h4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>'], board: ["Canvas", '<rect x="3" y="3" width="18" height="18" rx="4.5" fill="#ffb020"/><circle cx="9" cy="9.5" r="2.8" fill="#fff"/><path d="M11.5 17.5l3.5-6.5 3.5 6.500z" fill="#fff"/>'], deck: ["Slides", '<rect x="2.5" y="4" width="19" height="14" rx="3" fill="#ff7a4f"/><path d="M6.5 9h7M6.5 12.5h4.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M8.5 21h7" stroke="#ff7a4f" stroke-width="1.8" stroke-linecap="round"/>'] };
   KIND.lesson = ["Lesson", '<path d="M12 6C9.500 4 6.500 3.500 2.500 3.500V18c4 0 7 .5 9.500 2.500 2.500-2 5.500-2.500 9.500-2.500V3.500C17.500 3.500 14.500 4 12 6z" fill="#e64980"/><path d="M12 6v14.500" stroke="#fff" stroke-width="1.800"/>'];
   KIND.tasks = ["Tasks", '<rect x="3" y="3" width="18" height="18" rx="4.500" fill="#2fa36b"/><path d="M6.500 8.500l1.500 1.500 2.500-3M6.500 15l1.500 1.500 2.500-3M13.500 8.500h4M13.500 15.200h4" stroke="#fff" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/>'];
+  KIND.sheet = ["Spreadsheet", '<rect x="3" y="3" width="18" height="18" rx="4.500" fill="#12a5b0"/><path d="M6.500 9.300h11M6.500 14.700h11M10.300 6.500v11" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/>'];
   var shown = "", boards = [];
   function boardOf(n) { var m = /class="emb"[^>]*data-kind="board"[^>]*data-board="([\w-]+)"/.exec(n.html || ""), b = m && n.boards && n.boards[m[1]]; return b && Array.isArray(b.items) && b.items.length ? b : null; }
   function recent(L) {
     var ns = [].concat.apply([], L.map(function (p) { return p.notes; })).sort(function (a, b) { return b.updated - a.updated; }).slice(0, 5), box = $("rc"); $("recent").hidden = !ns.length; if ($("recent").hidden) return;
     var sig = JSON.stringify(ns.map(function (n) { return [n.id, n.updated, n.title, n._p.n, n._p.c, ago(n.updated)]; })); if (sig === shown) return; shown = sig; boards.forEach(function (b) { try { b.destroy(); } catch (e) {} }); boards = [];
     box.replaceChildren.apply(box, ns.map(function (n) {
-      var a = el("a", "rc"), pv = el("span", "rc-pv"), bd = n.kind !== "deck" && plain(n.html).length < 400 && boardOf(n), k = n.kind === "deck" || n.kind === "lesson" || n.kind === "tasks" ? n.kind : bd || n.kind === "canvas" ? "board" : "note", sm = el("small"), dot = el("i"), nm = String(n.title || "").trim() || "Untitled"; a.href = "notes?note=" + encodeURIComponent(n.id); pv.setAttribute("aria-hidden", "true");
-      if (k === "lesson") cover(pv, n); else if (k === "board" && !bd) pv.appendChild(el("span", "bd")); else if (k === "note" || k === "tasks") pv.appendChild(page(n)); else if (k === "deck") slide(pv, n); else drawing(pv, bd);
+      var a = el("a", "rc"), pv = el("span", "rc-pv"), bd = n.kind !== "deck" && plain(n.html).length < 400 && boardOf(n), k = n.kind === "deck" || n.kind === "lesson" || n.kind === "tasks" || n.kind === "sheet" ? n.kind : bd || n.kind === "canvas" ? "board" : "note", sm = el("small"), dot = el("i"), nm = String(n.title || "").trim() || "Untitled"; a.href = "notes?note=" + encodeURIComponent(n.id); pv.setAttribute("aria-hidden", "true");
+      if (k === "lesson") cover(pv, n); else if (k === "board" && !bd) pv.appendChild(el("span", "bd")); else if (k === "note" || k === "tasks" || k === "sheet") pv.appendChild(page(n)); else if (k === "deck") slide(pv, n); else drawing(pv, bd);
       a.appendChild(pv); a.appendChild(el("b", "", nm)); sm.innerHTML = pic(k); sm.appendChild(el("span", "", ago(n.updated))); if (L.length > 1) { dot.style.setProperty("--c", n._p.c); sm.appendChild(dot); sm.appendChild(el("span", "", n._p.n)); } a.appendChild(sm); return a;
     }));
   }
@@ -397,6 +387,7 @@
   addEventListener("pageshow", function (e) { if (e.persisted) { paint(); loadFiles(); } });
   setInterval(function () { if (!document.hidden && !menu && !drag && !naming && !document.querySelector("dialog[open]")) paint(); }, 60e3);
   setTimeout(shared, 0); addEventListener("hub-first", shared); document.addEventListener("visibilitychange", function () { if (!document.hidden) shared(); });
+  HubTabs.make = function () { make(""); }; if (/[?&]new=project/.test(location.search)) { history.replaceState(null, "", location.pathname); setTimeout(make, 0, ""); }
   route(); loadFiles().then(function () { setTimeout(HubFiles.sync, 1500); });
   document.querySelectorAll(".hm-big b").forEach(function (b) { KeyBend(b); });
 })();

@@ -1,7 +1,7 @@
 NotesApp.part(function (App) {
   "use strict";
   var $ = App.$, $$ = App.$$, el = App.el, ic = App.ic;
-  App.paintDue = paintDue; App.pickDue = pickDue; App.dueAt = dueAt; App.dailyNote = dailyNote;
+  App.paintDue = paintDue; App.pickDue = pickDue; App.dueAt = dueAt;
   function paintDue() { var t = HubDue.iso(HubDue.day()); $$("li[data-due]", App.ed).forEach(function (x) { var d = x.getAttribute("data-due"); x.setAttribute("data-when", HubDue.when(d)); x.classList.toggle("late", d < t); if (!x.className) x.removeAttribute("class"); }); }
   function item() { var b = App.curBlock(), li = b && b.closest("li"); return li && li.parentElement.classList.contains("checklist") ? li : null; }
   function dueAt(li, e) {
@@ -17,11 +17,6 @@ NotesApp.part(function (App) {
     if (window.Notification && Notification.permission !== "denied") { var on = localStorage.getItem("hub-remind") === "1" && Notification.permission === "granted", m = el("button", "mi", '<span class="ic">' + ic(on ? "tick" : "bell") + "</span><span>Remind me</span>"); m.type = "button"; m.setAttribute("aria-pressed", on); m.addEventListener("click", function () { if (on) { localStorage.setItem("hub-remind", "0"); App.closePops(); return App.toast("Reminders off"); } Notification.requestPermission().then(function (p) { localStorage.setItem("hub-remind", p === "granted" ? "1" : "0"); App.closePops(); App.toast(p === "granted" ? "Reminders on" : "Your browser didn’t allow it."); }); }); box.appendChild(m); }
     if (li.hasAttribute("data-due")) row("x", "No date", null);
     App.popAt(li, box);
-  }
-  function dailyNote() {
-    var t = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), home = App.root(), f = App.FOLDERS.filter(function (x) { return x.n === "Daily notes" && (x.parent || "") === home; })[0];
-    var n = f && Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (x) { return !x.trashed && x.folder === f.id && x.title === t; })[0]; if (n) return App.openNote(n.id);
-    if (!HubGuest.room("notes")) return; if (!f) { f = { id: App.uid(), n: "Daily notes", c: App.nextColor(), parent: home }; App.FOLDERS.push(f); App.saveFolders(); } App.newNote("blank", { title: t, folder: f.id });
   }
   var tell = function () { HubDue.remind(Object.keys(App.N).map(function (k) { return App.N[k]; }), App.toast); }; if (!App.PANE) { setTimeout(tell, 4000); setInterval(tell, 6e5); }
 });

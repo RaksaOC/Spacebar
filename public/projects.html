@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="/features/projects/orbit.css">
 <link rel="stylesheet" href="/features/projects/welcome.css">
 <link rel="stylesheet" href="/shared/styles/states.css">
+<link rel="stylesheet" href="/shared/styles/tabs.css">
 <script src="/shared/ui/states.js"></script>
 <script src="/shared/core/sync.js"></script>
 <script src="/shared/ui/themes.js"></script>
@@ -46,6 +47,7 @@
 <script src="/shared/ui/tips.js" defer></script>
 </head>
 <body>
+<script src="/shared/ui/tabs.js"></script>
 <div class="hm-page">
   <header class="hm-top">
     <a class="lp-br" href="/landing" aria-label="Spacebar, front page"><img src="logo.svg" alt="" width="292" height="198"><b aria-hidden="true"><span>Space</span><i></i>Bar</b></a>
@@ -65,7 +67,7 @@
       <div class="hm-sky" id="sky">
         <svg id="rings" aria-hidden="true"></svg>
         <div class="hm-helm" id="helm" aria-hidden="true"><div><img src="logo.svg" alt="" draggable="false"></div></div>
-        <div class="hm-crumb" id="crumb" hidden><button type="button" class="btn bk" id="crumb-b" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span class="hm-here" id="crumb-p" aria-hidden="true"></span><h2 id="crumb-n"></h2><a class="btn" id="crumb-o">Open</a></div>
+        <div class="hm-crumb" id="crumb" hidden><button type="button" class="btn bk" id="crumb-b" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span class="hm-here" id="crumb-p" aria-hidden="true"></span><h2 id="crumb-n"></h2></div>
         <div class="hm-hits" id="hits" role="listbox" aria-label="Found" hidden></div>
         <div class="hm-ans" id="ans" hidden></div>
         <div class="hm-err" id="err" hidden></div>
