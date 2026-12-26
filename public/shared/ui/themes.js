@@ -14,6 +14,9 @@
   function set(l){if(l.id)root.setAttribute("data-look",l.id);else root.removeAttribute("data-look");fonts(l);}
   var saved="";try{saved=localStorage.getItem(KEY)||"";}catch(e){}
   var cur=find(saved);set(cur);
+  /* the profile of the keys (keycap.css), chosen in Settings too */
+  function caps(){var c="";try{c=localStorage.getItem("hub-caps")||"";}catch(e){}if(/^[a-z0-9]{2,10}$/.test(c)&&c!=="space")root.setAttribute("data-caps",c);else root.removeAttribute("data-caps");}
+  caps();addEventListener("storage",function(e){if(e.key==="hub-caps")caps();});
 
   function hex(c){c=c.replace("#","");if(c.length===3)c=c.replace(/./g,"$&$&");return [0,2,4].map(function(i){return parseInt(c.substr(i,2),16);});}
   function mix(a,b,t){var x=hex(a),y=hex(b);return "#"+x.map(function(v,i){return ("0"+Math.round(v+(y[i]-v)*t).toString(16)).slice(-2);}).join("");}

@@ -75,7 +75,7 @@
 
   function open(o) {
     var L = o.lesson, root = document.documentElement; storage(o.store); window.LESSON = { page: o.page, lesson: L, edit: !!o.edit, own: !!o.own, past: Array.isArray(o.past) ? o.past : [], port: port, ask: ask, tell: tell }; window.LESSON_PAGE = o.page;
-    document.title = F.bare(L.title).replace(/&amp;/g, "&") + " \u00b7 Spacebar"; if (o.theme) root.setAttribute("data-theme", o.theme); root.classList.add("in-studio"); if (o.space) root.classList.add("in-" + o.space); if (o.see) root.classList.add("see"); if (o.space === "app") watchPick();
+    document.title = F.bare(L.title).replace(/&amp;/g, "&") + " \u00b7 Spacebar"; if (o.theme) root.setAttribute("data-theme", o.theme); if (o.caps) root.setAttribute("data-caps", o.caps); root.classList.add("in-studio"); if (o.space) root.classList.add("in-" + o.space); if (o.see) root.classList.add("see"); if (o.space === "app") watchPick();
     if (L.css) { var st = document.createElement("style"); st.id = "lesson-css"; st.textContent = L.css; document.head.appendChild(st); }
     var R = F.render(L, true); document.getElementById("toc-list").innerHTML = R.menu; document.querySelector("main").innerHTML = hold(R.main);
     window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] }, svg: { fontCache: "global" }, options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code", "svg", "select", "button", "input"] } };
@@ -94,7 +94,7 @@
 
   addEventListener("message", function first(e) {
     if (e.source !== window.parent || !e.data || e.data.t !== "lesson-open" || port) return; port = e.ports[0]; removeEventListener("message", first);
-    port.onmessage = function (e) { var d = e.data; if (d.re) { var w = wait[d.re]; delete wait[d.re]; if (w) w[d.err ? 1 : 0](d.err ? new Error(d.err) : d.v); } else if (d.t === "theme") { if (d.theme) document.documentElement.setAttribute("data-theme", d.theme); if (d.look !== undefined) { if (d.look) document.documentElement.setAttribute("data-look", d.look); else document.documentElement.removeAttribute("data-look"); } document.documentElement.classList.toggle("see", !!d.see); } else if (d.t === "go") go(d.id); else if (d.t === "want") tell({ t: "got", id: d.id, v: reading() }); else if (d.t === "do") { var w2 = d.what; if (w2 && w2.k) { if (LessonCmd[w2.k]) LessonCmd[w2.k](w2.v); } else if (window.LessonDo) LessonDo(w2); } };
+    port.onmessage = function (e) { var d = e.data; if (d.re) { var w = wait[d.re]; delete wait[d.re]; if (w) w[d.err ? 1 : 0](d.err ? new Error(d.err) : d.v); } else if (d.t === "theme") { if (d.theme) document.documentElement.setAttribute("data-theme", d.theme); if (d.look !== undefined) { if (d.look) document.documentElement.setAttribute("data-look", d.look); else document.documentElement.removeAttribute("data-look"); } if (d.caps) document.documentElement.setAttribute("data-caps", d.caps); else document.documentElement.removeAttribute("data-caps"); document.documentElement.classList.toggle("see", !!d.see); } else if (d.t === "go") go(d.id); else if (d.t === "want") tell({ t: "got", id: d.id, v: reading() }); else if (d.t === "do") { var w2 = d.what; if (w2 && w2.k) { if (LessonCmd[w2.k]) LessonCmd[w2.k](w2.v); } else if (window.LessonDo) LessonDo(w2); } };
     open(e.data);
   });
   window.parent.postMessage({ t: "lesson-here" }, "*");
