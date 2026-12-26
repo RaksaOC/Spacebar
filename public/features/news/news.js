@@ -1,6 +1,7 @@
 (function () {
   "use strict";
   var NEWS = [
+    { id: "2026-12-27", items: [["Steps", "/steps", "#54a9ff"], ["27 formulas", "Δv", "#ffc24a"]] },
     { id: "2026-12-26", big: true, items: [
       ["Flashcards", "/flash", "#ffc24a", "cards"], ["Comments", "Aa", "#63d39b", "comments"], ["Due dates", "/due", "#ff8a65", "due"], ["Notion and Obsidian", "zip", "#b9a0ff", "import"], ["Linked notes", "[[", "#ffe08a", "links"], ["Web pages as notes", "www", "#54a9ff", "web"], ["PowerPoint", ".pptx", "#ff8ac2", "slides"],
       ["Keycap styles", "12", "#54a9ff"], ["Key sounds", "18", "#ff8a65"], ["Folding sections", "/fold", "#a5e3c4"], ["Daily note", "Alt T", "#9fd0ff"], ["Your own templates", "+", "#ffc24a"], ["Shared slides", "link", "#ff8ac2"], ["Canvas groups", "Ctrl G", "#b9a0ff"]

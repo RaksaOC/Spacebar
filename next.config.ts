@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 /* The study hub itself is plain HTML/JS/CSS in public/ and is served as-is.
    Next.js only adds the API routes in app/api, which hold the Gemini key for Ask first. */
 /* Pages are opened without .html: /notes is notes.html, and index.html is /lessons. An old link goes on to the new address. */
-const PAGES = ["landing", "about", "faq", "privacy", "terms", "credits", "login", "connect", "admin", "projects", "notes", "lessons", "battle"];
+const PAGES = ["landing", "about", "faq", "privacy", "terms", "credits", "login", "connect", "admin", "projects", "notes", "lessons", "battle", "steps"];
 /* These had a page each once. They are lessons in one account now, and the Lessons page opens the one that is meant. */
 const WERE = ["quantum", "ir", "ml", "devops", "rs", "aero", "prog", "reg", "sit"];
 const fileOf = (page: string) => `/${page === "lessons" ? "index" : page}.html`;
