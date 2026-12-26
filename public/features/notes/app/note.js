@@ -102,7 +102,7 @@ NotesApp.part(function (App) {
     pickNext();
   }
   function openNote(id, fresh, opt) {
-    App.sugClose(); App.lastSpot = null; if (!App.cur || App.cur.id !== id) { App.DOM.u = []; App.DOM.r = []; } if (App.IMG) App.IMG.pick(null); if (App.TBL) App.TBL.clear();
+    App.sugClose(); App.closeSteps(); App.lastSpot = null; if (!App.cur || App.cur.id !== id) { App.DOM.u = []; App.DOM.r = []; } if (App.IMG) App.IMG.pick(null); if (App.TBL) App.TBL.clear();
     if (App.cur && App.cur.id !== id) leaveCurrent();
     var n = App.N[id]; if (!n) return showBlank();
     if (App.PANE && id !== App.PANE) { App.PANE = id; try { parent.StudyHubNotes.paneTo(window, id); } catch (x) {} }
@@ -253,7 +253,7 @@ NotesApp.part(function (App) {
     App.IMG = NoteImage.attach(Object.assign({}, base, { align: App.imgAlign, setAlign: App.setImgAlign, wrap: App.setImgWrap, width: App.imgWidth, blob: function (id) { return fileGet(id).then(function (r) { return r && r.blob; }); }, cropped: App.imgCropped, open: openFile, onPick: function (im) { App.selImg = im; setTimeout(App.paintImgTools, 0); } }));
     App.TBL = NoteTable.attach(Object.assign({}, base, { cell: function () { var r = App.rangeIn(); return r ? App.cellOf(r.startContainer) : null; }, caret: App.placeCaret, asSheet: App.PANE ? null : function (h) { App.tableAsSheet(h); }, bar: App.tableBar, closeBar: App.barOff, hush: App.hideBubble, pop: function (a, n, k) { App.popAt(a, n, { keep: k }); }, menu: function (a, i, k) { App.menuAt(a, i, { keep: k }); } }));
     App.COL = NoteCols.attach(Object.assign({}, base, { block: function (c) { var r = App.rangeIn(), n = r && App.nodeEl(r.startContainer); while (n && n.parentNode !== c) n = n === App.ed ? null : n.parentNode; return n; } })); NoteCols.watch(paper);
-    App.EQ = NoteEq.attach(Object.assign({}, base, { edit: function (m) { App.editMath(m); }, caret: App.placeCaret }));
+    App.EQ = NoteEq.attach(Object.assign({}, base, { edit: function (m) { App.editMath(m); }, steps: function (m) { App.openSteps(App.topBlock(m), m.getAttribute("data-tex")); }, caret: App.placeCaret }));
     App.IMG.refresh(); App.TBL.refresh();
   }, 0);
   /* code blocks: a bar with Run on each one, output underneath (coderun.js) */

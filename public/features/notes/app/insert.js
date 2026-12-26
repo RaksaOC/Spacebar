@@ -165,6 +165,7 @@ NotesApp.part(function (App) {
     ["cards", "Flashcards", "cards", "Front and back, to study", function () { App.insertCards(); }, "flash card quiz learn"],
     ["table", "Table", "table", "3 × 3 table", function () { insertTable(3, 3); }, "grid"],
     ["math", "Equation", "sigma", "Maths, with its own keyboard", insertMath, "math formula latex equation"],
+    ["steps", "Steps", "steps", "Solve it, step by step", function () { App.insertSteps(); }, "solve derivative maths math equation formula rearrange photomath"],
     ["smarteq", "Smart equation", "spark", "Type maths your own way", function () { insertSmart(); }, "math formula ai words equation smart"],
     ["diagram", "Diagram", "diagram", "Flowchart, timeline, mind map and more", insertDiagram, "mermaid flowchart mindmap"],
     ["chart", "Chart", "chart", "Bars, lines, a pie or a radar", function () { insertDiagram("Bar chart"); }, "graph bar line pie radar plot data"],
