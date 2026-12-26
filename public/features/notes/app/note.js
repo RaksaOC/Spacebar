@@ -257,7 +257,7 @@ NotesApp.part(function (App) {
     App.IMG.refresh(); App.TBL.refresh();
   }, 0);
   /* code blocks: a bar with Run on each one, output underneath (coderun.js) */
-  var code = App.code = HubCode.attach({ ed: function () { return App.ed; }, paper: $("#paper"), toast: toast, onLang: function () { onEdit(); } });
+  var code = App.code = HubCode.attach({ ed: function () { return App.ed; }, paper: $("#paper"), toast: toast, onLang: function () { onEdit(); }, onDelete: function (pre) { App.dropCode(pre); } });
   function onEdit() { if (!App.cur || App.cur.trashed) return; App.typedStep(); App.liftLists(); App.liftImages(); App.dirty = true; paintStatus(); saveSoon(); App.paintEmpty(); App.paintFootSoon(); App.outlineSoon(); }
   function paintStatus() { var s = $("#status"); s.classList.toggle("dirty", App.dirty); s.querySelector("span").textContent = !App.cur ? "" : App.dirty ? "Saving…" : "Saved"; s.hidden = !App.cur; }
   function trashNote(id) {

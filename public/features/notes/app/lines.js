@@ -3,7 +3,7 @@ NotesApp.part(function (App) {
   "use strict";
   var MAC = App.MAC, U = App.U, paper = App.paper, sel = App.sel, rangeIn = App.rangeIn, el = App.el, nodeEl = App.nodeEl, change = App.change, placeCaret = App.placeCaret,
       BOX = ".callout,.cols,blockquote", OPEN = { "(": ")", "[": "]", "{": "}", "\"": "\"", "'": "'", "`": "`" };
-  App.PAIRS = OPEN; App.offIn = offIn; App.textIn = textIn; App.pointIn = pointIn; App.selectIn = selectIn;
+  App.PAIRS = OPEN; App.dropCode = dropCode; App.codeToText = codeToText; App.offIn = offIn; App.textIn = textIn; App.pointIn = pointIn; App.selectIn = selectIn;
 
   /* Chrome writes a new line in code as <br>: it counts as one character here, except the last one, which only holds the line open */
   function bits(b) { var w = document.createTreeWalker(b, 5, function (n) { return n.nodeType === 3 || n.tagName === "BR" ? 1 : 3; }), L = [], n; while ((n = w.nextNode())) if (n.nodeType === 1 || n.length) L.push(n); if (L.length && L[L.length - 1].nodeType === 1) L.pop(); return L; }
@@ -75,7 +75,13 @@ NotesApp.part(function (App) {
   function swap(pre, from, to, str, a, z) { change(function () { var x = pointIn(pre, from), y = pointIn(pre, to), r = document.createRange(); r.setStart(x[0], x[1]); r.setEnd(y[0], y[1]); r.deleteContents(); if (str) r.insertNode(document.createTextNode(str)); pre.normalize(); var l = pre.lastChild; if (!l || l.nodeType === 3 && /\n$/.test(l.data)) pre.appendChild(el("br")); selectIn(pre, a, z); }); }
   function codeMove(pre, d) { var x = span(pre), t = x.t, o; if (d < 0) { if (!x.ls) return; var ps = x.ls > 1 ? t.lastIndexOf("\n", x.ls - 2) + 1 : 0; o = t.slice(ps, x.ls - 1); swap(pre, ps, x.le, t.slice(x.ls, x.le) + "\n" + o, x.a - o.length - 1, x.z - o.length - 1); } else { if (x.le >= t.length || x.le === t.length - 1) return; var ne = t.indexOf("\n", x.le + 1); if (ne < 0) ne = t.length; o = t.slice(x.le + 1, ne); swap(pre, x.ls, ne, o + "\n" + t.slice(x.ls, x.le), x.a + o.length + 1, x.z + o.length + 1); } }
   function codeCopy(pre, d) { var x = span(pre), s = x.t.slice(x.ls, x.le), n = d > 0 ? s.length + 1 : 0; swap(pre, x.le, x.le, "\n" + s, x.a + n, x.z + n); }
-  function codeDrop(pre) { var x = span(pre), t = x.t, last = x.le >= t.length, from = last && x.ls ? x.ls - 1 : x.ls, at = !last ? x.ls : from ? t.lastIndexOf("\n", from - 1) + 1 : 0; if (!t) return; swap(pre, from, last ? x.le : x.le + 1, "", Math.max(0, at), Math.max(0, at)); }
+  function codeDrop(pre) { var x = span(pre), t = x.t, last = x.le >= t.length, from = last && x.ls ? x.ls - 1 : x.ls, at = !last ? x.ls : from ? t.lastIndexOf("\n", from - 1) + 1 : 0; if (!t) return dropCode(pre); swap(pre, from, last ? x.le : x.le + 1, "", Math.max(0, at), Math.max(0, at)); }
+  function dropCode(pre) {
+    if (!App.ed.contains(pre)) return; change(function () { var next = pre.nextElementSibling || pre.previousElementSibling, box = pre.parentNode; pre.remove(); if (!next) { next = el("p", "", "<br>"); box.appendChild(next); } App.ed.focus({ preventScroll: true }); if (next.matches(".emb,.pics,hr")) { var p = el("p", "", "<br>"); next.before(p); next = p; } placeCaret(next.matches("table") ? next.querySelector("td,th") : next, true); });
+  }
+  function codeToText(pre) {
+    change(function () { var P = textIn(pre).split("\n").map(function (t) { var p = el("p"); if (t.trim()) p.textContent = t.replace(/^[ \t]+/, function (w) { return w.replace(/\t/g, "    ").replace(/ /g, "\u00a0"); }); else p.appendChild(el("br")); return p; }); pre.replaceWith.apply(pre, P); placeCaret(P[0], true); });
+  }
   function lang(pre) { try { return HubCode.langOf(pre); } catch (e) { return ""; } }
   function step1(pre, t) { return pre.hubTab = /^\t/m.test(t) ? "\t" : /^ {2}\S/m.test(t) ? "  " : pre.hubTab || (/^ {4}/m.test(t) || lang(pre) === "py" ? "    " : "  "); }
   function each(pre, fn) { var x = span(pre), L = x.t.slice(x.ls, x.le).split("\n"), N = fn(L), s = N.join("\n"), d0 = N[0].length - L[0].length; if (s === L.join("\n")) return; swap(pre, x.ls, x.le, s, Math.max(x.ls, x.a + d0), Math.max(x.ls, x.z + s.length - (x.le - x.ls))); }

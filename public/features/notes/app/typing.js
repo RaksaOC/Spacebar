@@ -179,7 +179,8 @@ NotesApp.part(function (App) {
       /* in front of a picture, an equation or a file: only the bullet goes, the thing stays */
       var bl = b.closest("li"), th = bl && $("img,.math,.emb,.pics", bl); if (th && !th.matches(".math") && th.closest(".emb,.pics")) th = th.closest(".pics") || th.closest(".emb");
       if (th && LISTS.own(th) && th.compareDocumentPosition(r.startContainer) !== 0 && beforeIt(r, th)) { e.preventDefault(); App.change(function () { LISTS.undot(th); var c = document.createRange(); c.setStartBefore(th); c.collapse(true); sel().removeAllRanges(); sel().addRange(c); }); return; }
-      if (/^H[1-3]$|^PRE$/.test(b.tagName)) { e.preventDefault(); exec("formatBlock", "<p>"); return; }
+      if (b.tagName === "PRE") { e.preventDefault(); App.codeToText(b); return; }
+      if (/^H[1-3]$/.test(b.tagName)) { e.preventDefault(); exec("formatBlock", "<p>"); return; }
       if (closestIn("blockquote", b) && b.tagName !== "LI") { e.preventDefault(); setBlock("blockquote"); return; }
       var cl2 = b.closest(".callout,.cols");
       if (cl2 && b === cl2.firstElementChild) { e.preventDefault(); while (cl2.firstChild) cl2.parentNode.insertBefore(cl2.firstChild, cl2); cl2.remove(); placeCaret(b, true); onEdit(); return; }
