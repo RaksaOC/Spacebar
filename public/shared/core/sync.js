@@ -274,6 +274,8 @@
   }
   /* Settings (settings.js), at a section: me, look, ai, act, write, keys, agents, data or about */
   api.settings = function (k, o) { need("HubStates", "/shared/ui/states.js", function () { need("HubSettings", "/features/settings/settings.js", function () { HubSettings.open(k, o); }); }); };
+  /* the on-screen keyboard, when it was left open */
+  addEventListener("load", function () { try { if (window.top !== window.self || !localStorage.getItem("sync:keyboard")) return; } catch (e) { return; } import("/features/keyboard/keyboard.js").then(function (m) { if (!m.isOpen()) m.open(); }).catch(function () { /* no connection */ }); });
   /* the scripts and styles of Settings, before anyone asks, so it opens at once */
   addEventListener("load", function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1500); })(function () { if (window.top === window.self && !document.hidden) need("HubStates", "/shared/ui/states.js", function () { need("HubSettings", "/features/settings/settings.js", function () {}, true); }, true); }, { timeout: 6000 }); });
   /* a new name: kept on the server, then shown everywhere here */

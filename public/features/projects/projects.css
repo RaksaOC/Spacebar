@@ -3,7 +3,7 @@
 .hm-page{--px:clamp(16px,2.6vw,40px);--hh:78px;position:relative;isolation:isolate;height:100dvh;overflow-y:auto;overflow-x:hidden;padding:0 var(--px) 72px}.hm-page section:not(.hm-hero){max-width:1366px;margin-inline:auto}
 .hm-top{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,600px) minmax(max-content,1fr);align-items:center;gap:36px;height:var(--hh);padding:14px 0 0;align-content:center;pointer-events:none}.hm-top>*{pointer-events:auto}
 /* the second screen: what is under the sky starts right below the search bar */
-.hm-rest{min-height:100dvh;padding-top:calc(var(--hh) + 74px)}.hm-top .lp-br{--h:42px;--n:31px;--g:10px;justify-self:start}
+.hm-rest{min-height:calc(100dvh - var(--tabs-h,0px));padding-top:calc(var(--hh) + 74px)}.hm-top .lp-br{--h:42px;--n:31px;--g:10px;justify-self:start}
 .hm-side{display:flex;align-items:center;gap:8px;justify-self:end}.hm-top .hub-ctl{flex:none;width:auto;flex-wrap:nowrap}.hm-top .notes-btn{display:none!important}
 .hm-page section+section{margin-top:clamp(34px,6vh,56px)}#recent{scroll-margin-top:100px}.pj{scroll-margin:110px 0 20px}
 .hm-h{display:flex;align-items:center;gap:10px;min-height:40px;margin-bottom:16px}.hm-h h2{flex:1;min-width:0;margin:0;font:var(--dw,400) 30px/1.1 var(--f-display);text-transform:var(--lbl-tt,uppercase);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

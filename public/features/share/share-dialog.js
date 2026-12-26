@@ -31,6 +31,7 @@
     return (window.HubFiles ? HubFiles.all() : Promise.resolve([])).then(function (a) { a.forEach(function (f) { if (!f.att && !f.trashed && top(f.folder) === project) L.push({ id: f.id, kind: "file", n: f.name || "File", parent: at(f.folder) }); }); }, function () {}).then(function () { return L.sort(function (a, b) { return (b.kind === "folder") - (a.kind === "folder") || a.n.localeCompare(b.n, undefined, { numeric: true }); }); });
   }
 
+  function wait(k, n) { var s = HubStates.skeleton(k, n); s.classList.add("shd-w"); return s; }
   function open(o) {
     var S = null, tab = "who", busy = 0, role = 0, big = o.kind === "project", shut = {}, items = null, d = el("dialog", "dlg shd"), typed = "";
     d.setAttribute("aria-label", "Share " + o.title); d.innerHTML = '<div class="dlg-h"><h3>Share <span></span></h3><button class="ib" type="button" data-x aria-label="Close">' + I.x + "</button></div>" + (big ? '<div class="shd-t" role="tablist">' + [["who", "People"], ["see", "What they see"], ["did", "Activity"]].map(function (t) { return '<button type="button" role="tab" data-t="' + t[0] + '">' + t[1] + "</button>"; }).join("") + "</div>" : "") + '<div class="dlg-b"></div><p class="shd-s" role="status"></p>';
@@ -61,7 +62,7 @@
     /* the tree. A folder or note without a choice of its own follows the folder it is in */
     var WORD = { 0: "Hidden", 1: "Can read", 2: "By role" };
     function see() {
-      if (!items) { body.append(el("p", "shd-e", "Loading")); inside(o.item).then(function (L) { items = L; paint(); }); return; }
+      if (!items) { body.append(wait("tree", 6)); inside(o.item).then(function (L) { items = L; paint(); }); return; }
       var kids = {}; items.forEach(function (x) { (kids[x.parent] = kids[x.parent] || []).push(x); }); var own = function (id) { return S.rules[id]; }, T = el("div", "shd-tree"); T.setAttribute("role", "tree");
       var row = function (x, lv, from) {
         var mine = own(x.id), v = mine === undefined ? from : mine, r = el("div", "shd-r" + (v ? "" : " off") + (mine === undefined ? " as" : "")), K = kids[x.id], open = !shut[x.id]; r.style.setProperty("--d", lv); r.setAttribute("role", "treeitem"); r.setAttribute("aria-level", lv + 1);
@@ -72,7 +73,7 @@
       kids[o.item] = kids[""] || []; row({ id: o.item, kind: "folder", n: o.title }, 0, 2); body.append(T);
     }
     function paint() {
-      var at = document.activeElement, back = at && at.closest && at.closest(".shd-i") && at.tagName === "INPUT"; [].forEach.call(d.querySelectorAll("[data-t]"), function (b) { b.setAttribute("aria-selected", b.dataset.t === tab); }); body.replaceChildren(); if (!S) return void body.append(el("p", "shd-e", "Loading"));
+      var at = document.activeElement, back = at && at.closest && at.closest(".shd-i") && at.tagName === "INPUT"; [].forEach.call(d.querySelectorAll("[data-t]"), function (b) { b.setAttribute("aria-selected", b.dataset.t === tab); }); body.replaceChildren(); if (!S) return void body.append(wait("list", 4));
       if (tab === "who") who(); else if (tab === "see") see(); else if (S.id) { var L = el("div"); body.append(L); HubHere.log(L, S.id); } else body.append(el("p", "shd-e", "Nothing yet.")); if (back) { var i = d.querySelector(".shd-i input"); if (i) i.focus(); }
     }
     document.body.appendChild(d); d.showModal(); paint(); d.addEventListener("close", function () { d.remove(); });

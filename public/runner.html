@@ -114,22 +114,244 @@ onmessage = async (e) => {
   catch (x) { if (x === NEED) return postMessage({ t: "done", run, r: "input" }); say("err")(x instanceof Error ? x.name + ": " + x.message : x); postMessage({ t: "done", run, r: "error" }); }
 };
 </script>
+<script type="text/plain" id="kit">
+/* What the languages below share: files come through the page (which keeps them), modules are put together from them, and what is printed goes out in parts */
+const NPM = "https://cdn.jsdelivr.net/npm/", NEED = { need: 1 }, waiting = {}; let n = 0, run = 0, out = [], size = 0, last = 0, left = [], ended = false;
+const ask = (url) => new Promise((ok, no) => { waiting[++n] = [ok, no]; postMessage({ t: "get", id: n, url }); });
+const real = self.fetch.bind(self), kind = (u) => (u.endsWith(".wasm") ? "application/wasm" : /\.m?js$/.test(u) ? "text/javascript" : "application/octet-stream");
+self.fetch = async (u, o) => { const url = String(u && u.url || u); return url.startsWith(NPM) ? new Response(await ask(url), { headers: { "content-type": kind(url) } }) : real(u, o); };
+const text = async (u) => new TextDecoder().decode(await ask(u)), wasm = async (u) => WebAssembly.compile(await ask(u));
+/* a module and the ones beside it; tail: a line of our own at its end */
+const NEAR = /((?:from|import)\s*)(["'])(\.{1,2}\/[^"']+)\2/g, made = {}, link = (url, tail = "") => made[url] = made[url] || (async () => {
+  let s = await text(url); const to = {}; for (const m of s.matchAll(NEAR)) to[m[3]] = to[m[3]] || await link(new URL(m[3], url).href);
+  s = s.replace(NEAR, (a, b, q, f) => b + JSON.stringify(to[f])).replace(/import\.meta\.url/g, JSON.stringify(url)) + tail;
+  return URL.createObjectURL(new Blob([s], { type: "text/javascript" })); })();
+const mod = async (url, tail) => import(await link(url, tail));
+const state = (s) => postMessage({ t: "state", run, s }), flush = () => { if (out.length) postMessage({ t: "out", run, parts: out }); out = []; last = Date.now(); };
+const say = (k, s) => { if (!s || size >= 200000) return; const p = out[out.length - 1]; size += s.length; if (p && p[0] === k) p[1] += s; else out.push([k, s]); if (size >= 200000) out.push(["err", "\n… too much output, the rest is left out\n"]); if (Date.now() - last > 60) flush(); };
+let dec = {}; const write = (k) => (b) => { say(k, (dec[k] = dec[k] || new TextDecoder()).decode(b, { stream: true })); };
+/* the next line somebody typed; without one the run stops and starts again when it is there */
+const line = () => { if (!left.length) { ended = true; throw NEED; } const v = left.shift(); say("out", v + "\n"); return v; };
+const start = async (what, name, begin) => { let up = null; onmessage = async (e) => {
+  const m = e.data; if (m.t === "got") { const w = waiting[m.id]; delete waiting[m.id]; if (w) m.buf ? w[0](m.buf) : w[1](new Error("offline")); return; }
+  run = m.run; size = 0; out = []; dec = {}; left = (m.answers || []).slice(); ended = false; let ok = false;
+  try { if (!up) { state("Getting " + name + " ready…"); up = await begin(m); } ok = true; const r = await up(m, () => state("Running…")); flush(); postMessage({ t: "done", run, r: ended ? "input" : r || "ok" }); }
+  catch (x) { if (!ok) console.warn(x); flush(); if (ended) return postMessage({ t: "done", run, r: "input" }); postMessage({ t: "out", run, parts: [["err", ok ? what(x) : name + " couldn't be downloaded. Check your connection and try again. After the first time it also works offline.\n"]] }); postMessage({ t: "done", run, r: "error" }); }
+}; };
+const msg = (x) => (x && x.constructor && x.constructor.name === "RuntimeError" ? /unreachable/.test(x.message) ? "The program stopped itself (abort).\n" : /out of bounds/.test(x.message) ? "The program used memory that isn't its own.\n" : /stack|recursion/i.test(x.message) ? "The program ran out of stack: does it call itself for ever?\n" : x.message + "\n" : (x instanceof RangeError ? "The program ran out of stack: does it call itself for ever?" : String(x && x.message || x)) + "\n");
+/* for programs that think they are on a computer: a terminal to print to and read from, and an empty folder */
+const SHIM = NPM + "@bjorn3/browser_wasi_shim@0.4.2/dist/index.js";
+const desk = (W, args, env, files) => {
+  const enc = new TextEncoder(); let got = new Uint8Array(0);
+  const put = (k) => { const w = write(k); return (b) => { if (!ended) w(b); }; }; /* once it waits for a line, what it says about that is nobody's business */
+  class Keys extends W.Fd { fd_fdstat_get() { return { ret: 0, fdstat: new W.wasi.Fdstat(W.wasi.FILETYPE_CHARACTER_DEVICE, 0) }; } fd_filestat_get() { return { ret: 0, filestat: new W.wasi.Filestat(0n, W.wasi.FILETYPE_CHARACTER_DEVICE, 0n) }; } fd_read(k) { if (!got.length) got = enc.encode(line() + "\n"); const d = got.slice(0, k); got = got.slice(k); return { ret: 0, data: d }; } }
+  return new W.WASI(args, env, [new Keys(), new W.ConsoleStdout(put("out")), new W.ConsoleStdout(put("err")), new W.PreopenDirectory(files[0], new Map(files[1]))], { debug: false });
+};
+</script>
+<script type="text/plain" id="lua">
+start(msg, "Lua", async () => {
+  const B = NPM + "wasmoon@1.16.0/dist/", M = {}, src = await text(B + "index.js"); new Function("exports", "module", "require", src.replace(/import\.meta\.url/g, '""'))(M, { exports: M }, () => ({}));
+  const f = new M.LuaFactory(URL.createObjectURL(new Blob([await ask(B + "glue.wasm")], { type: "application/wasm" })));
+  return async (m, go) => {
+    const lua = await f.createEngine({ injectObjects: false, enableProxy: false }), G = lua.global; G.set("__out", (s) => say("out", s)); G.set("__err", (s) => say("err", s)); G.set("__line", () => { try { return line(); } catch { return null; } });
+    await lua.doString(`local O, E, L = __out, __err, __line; __out, __err, __line = nil, nil, nil; js = nil
+local buf = ""; local function more() local s = L(); if s == nil then error("\\1need", 0) end; buf = buf .. s .. "\\n" end
+local function one(f) if type(f) == "number" then while #buf < f do more() end; local s = buf:sub(1, f); buf = buf:sub(f + 1); return s end
+  f = f:gsub("^%*", ""); local c = f:sub(1, 1); if c == "a" then if buf == "" then more() end; local s = buf; buf = ""; return s end
+  if c == "n" then while not buf:find("%S") do more() end; local a, b = buf:find("^%s*[-+]?[%w%.]+"); local s = a and buf:sub(a, b) or ""; buf = buf:sub((b or 0) + 1); return tonumber(s) end
+  if buf == "" then more() end; local a = buf:find("\\n", 1, true); local s = buf:sub(1, c == "L" and a or a - 1); buf = buf:sub(a + 1); return s end
+local function read(...) local a = { ... }; if #a == 0 then return one("l") end; local r = {}; for i, f in ipairs(a) do r[i] = one(f) end; return table.unpack(r, 1, #a) end
+local function put(w, me) return function(...) for i = 1, select("#", ...) do local v = select(i, ...); if type(v) ~= "string" and type(v) ~= "number" then error("bad argument #" .. i .. " to 'write' (string expected, got " .. type(v) .. ")", 2) end; w(tostring(v)) end; return me end end
+local out, err, inp = {}, {}, {}; local none = function(s) return s end
+for _, x in ipairs { { out, O }, { err, E } } do local w = put(x[2], x[1]); x[1].write = function(_, ...) return w(...) end; x[1].flush, x[1].setvbuf, x[1].close = none, none, none end
+inp.read = function(_, ...) return read(...) end; inp.lines = function() return function() return one("l") end end
+io.stdout, io.stderr, io.stdin, io.write, io.read = out, err, inp, put(O, out), read; local files = io.lines; io.lines = function(f, ...) if f then return files(f, ...) end; return inp.lines() end
+print = function(...) local t = { ... }; for i = 1, select("#", ...) do t[i] = tostring((select(i, ...))) end; O(table.concat(t, "\\t") .. "\\n") end`);
+    go(); G.set("__src", m.code);
+    try { const e = await lua.doString(`local f, e = load(__src, "=line", "t"); __src = nil; if not f then return e end; local ok, e = xpcall(f, function(e) if e == "\\1need" then return e end; return type(e) == "string" and e or debug.traceback(tostring(e), 2) end); if not ok then return e end`); if (ended) return; if (e != null) { say("err", String(e).replace(/^line:(\d+): /, "Line $1: ") + "\n"); return "error"; } }
+    finally { lua.global.close(); }
+  };
+});
+</script>
+<script type="text/plain" id="ruby">
+start(msg, "Ruby", async () => {
+  const W = await mod(SHIM), { RubyVM } = await mod(NPM + "@ruby/wasm-wasi@2.11.0/dist/esm/vm.js"), M = await wasm(NPM + "@ruby/4.0-wasm-wasi@2.11.0/dist/ruby+stdlib.wasm");
+  return async (m, go) => {
+    const { vm } = await RubyVM.instantiateModule({ module: M, wasip1: desk(W, [], [], ["/", []]) }); go(); self.__src = m.code;
+    try { return vm.eval(`require "js"; $stdout.sync = true; $stderr.sync = true
+begin; eval(JS.global[:__src].to_s.dup.force_encoding("UTF-8"), TOPLEVEL_BINDING, "main.rb", 1); "ok"
+rescue SystemExit => e; e.success? ? "ok" : "error"
+rescue SyntaxError => e; $stderr.write(e.message.gsub(/\\e\\[[0-9;]*m/, "").sub("main.rb:", "Line ").rstrip + "\\n"); "error"
+rescue Exception => e; e.set_backtrace((e.backtrace || []).select { |l| l.start_with?("main.rb") }.map { |l| l.sub(/:in ['\`].*eval.*/, "") }); $stderr.write(e.full_message(highlight: false, order: :top).rstrip + "\\n"); "error"; end`).toString(); } catch (x) { if (ended) return; throw x; }
+  };
+});
+</script>
+<script type="text/plain" id="php">
+start(msg, "PHP", async () => {
+  self.document = self.document || { baseURI: "https://localhost/", addEventListener() {}, removeEventListener() {}, querySelector: () => null, getElementById: () => null, createElement: () => ({ style: {} }), body: null }; self.window = self.window || self; // it is made for a page
+  const B = NPM + "php-wasm@0.2.0/", PHP = (await mod(B + "php8.4-web.mjs")).default; await ask(B + "6733ae879e026f8b36961884052b87de4def4e15.wasm");
+  return async (m, go) => {
+    let halt; const gone = new Promise((ok) => { halt = ok; }), rest = () => { write("out")(new Uint8Array(o)); o.length = 0; }; const o = [], byte = (k) => (b) => { if (b != null) { o.push(b); if (b === 10 || o.length > 400) { write(k)(new Uint8Array(o)); o.length = 0; } } }, enc = new TextEncoder(); let got = [];
+    const php = await PHP({ locateFile: (f) => (/\.so$/.test(f) ? "data:," : B + f), print: () => {}, stdout: byte("out"), stderr: byte("err"), stdin: () => { if (got === null) { got = []; return null; } if (!got.length) { rest(); try { got = [...enc.encode(line() + "\n")]; } catch { halt(); return null; } } const c = got.shift(); if (!got.length) got = null; return c; },
+      triggerStdin: (q) => { rest(); if (q) say("out", q); let l; try { l = line(); } catch { return halt(); } php.awaitingInput(l); } });
+    const call = (f, t, a) => php.ccall(f, "number", t, a, { async: true }); await call("pib_storage_init", [], []); php.FS.writeFile("/php.ini", ""); await call("pib_init", ["string"], ["embed"]); go();
+    php.FS.writeFile("/main.php", (/^\s*(<\?|<!|<[a-z])/i.test(m.code) ? "" : "<?php ") + m.code);
+    const r = await Promise.race([gone, call("pib_run", ["string"], ["?><?php if (!defined('STDIN')) { define('STDIN', fopen('php://stdin', 'r')); define('STDOUT', fopen('php://stdout', 'w')); define('STDERR', fopen('php://stderr', 'w')); } ini_set('html_errors', '0'); ini_set('display_errors', '1'); include '/main.php';"]).catch((x) => { if (!ended) throw x; })]);
+    if (ended) return; await call("pib_flush", [], []).catch(() => {}); rest(); return r ? "error" : "ok";
+  };
+});
+</script>
+<script type="text/plain" id="c">
+const ALL = "algorithm any array atomic bit bitset cassert cctype cerrno cfloat charconv chrono cinttypes climits cmath compare complex concepts cstdarg cstddef cstdint cstdio cstdlib cstring ctime deque exception forward_list fstream functional initializer_list iomanip ios iosfwd iostream istream iterator limits list locale map memory new numbers numeric optional ostream queue random ranges ratio regex set span sstream stack stdexcept string string_view tuple type_traits typeindex typeinfo unordered_map unordered_set utility valarray variant vector".split(" ").map((x) => "#include <" + x + ">").join("\n") + "\n";
+/* try, throw and catch: the library that comes with this compiler was built without them. A thrown thing is a Box in front of the object; the tables the compiler
+   writes for each try are read in _Unwind_CallPersonality. Errors thrown inside the library itself (stoi, string::at) arrive in __libcpp_verbose_abort and become real ones */
+const THROW = String.raw`#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <exception>
+#include <new>
+#include <stdexcept>
+#include <string>
+#include <typeinfo>
+namespace __cxxabiv1 { class __shim_type_info : public std::type_info { public: ~__shim_type_info() override; virtual void noop1() const; virtual void noop2() const; virtual bool can_catch(const __shim_type_info*, void*&) const = 0; }; }
+extern "C" char* __cxa_demangle(const char*, char*, size_t*, int*);
+using Shim = __cxxabiv1::__shim_type_info;
+/* here a destructor gives back what it was given */
+struct alignas(16) Box { std::type_info* type; void* (*end)(void*); void* got; Box* next; int refs, held; bool again; void* it() { return this + 1; } };
+__asm__(".globl __cpp_exception\n.tagtype __cpp_exception i32\n__cpp_exception:\n");
+static Box* of(void* p) { return static_cast<Box*>(p) - 1; }
+static Box* now = nullptr; static Box* last = nullptr; static int loose = 0;
+static bool fits(const std::type_info* want, Box* b, void*& at) { at = b->it(); return static_cast<const Shim*>(want)->can_catch(static_cast<const Shim*>(b->type), at); }
+static void drop(Box* b) { if (--b->refs == 0) { if (b->end) b->end(b->it()); std::free(b); } }
+[[noreturn]] static void fly(Box* b) { last = b; loose++; __builtin_wasm_throw(0, b); }
+extern "C" {
+thread_local struct { uintptr_t pad, table, pick; } __wasm_lpad_context;
+void* __cxa_allocate_exception(size_t n) noexcept { Box* b = static_cast<Box*>(std::calloc(1, sizeof(Box) + n)); if (!b) std::abort(); return b->it(); }
+void __cxa_free_exception(void* p) noexcept { std::free(of(p)); }
+[[noreturn]] void __cxa_throw(void* p, std::type_info* t, void* (*end)(void*)) { Box* b = of(p); b->type = t; b->end = end; b->got = p; b->refs = 1; fly(b); }
+void* __cxa_get_exception_ptr(void* e) noexcept { return static_cast<Box*>(e)->got; }
+void* __cxa_begin_catch(void* e) noexcept { Box* b = static_cast<Box*>(e); loose--; b->again = false; if (!b->held++) { b->next = now; now = b; } return b->got; }
+void __cxa_end_catch() { Box* b = now; if (!b || --b->held) return; now = b->next; if (!b->again) drop(b); }
+[[noreturn]] void __cxa_rethrow() { if (!now) std::terminate(); now->again = true; fly(now); }
+void __cxa_increment_exception_refcount(void* p) noexcept { if (p) of(p)->refs++; }
+void __cxa_decrement_exception_refcount(void* p) noexcept { if (p) drop(of(p)); }
+void* __cxa_current_primary_exception() noexcept { if (!now) return nullptr; now->refs++; return now->it(); }
+void __cxa_rethrow_primary_exception(void* p) { if (p) { Box* b = of(p); b->refs++; b->got = p; fly(b); } }
+bool __cxa_uncaught_exception() noexcept { return loose > 0; }
+unsigned __cxa_uncaught_exceptions() noexcept { return loose; }
+std::type_info* __cxa_current_exception_type() { return now ? now->type : nullptr; }
+void __cxa_bad_cast() { throw std::bad_cast(); }
+void __cxa_bad_typeid() { throw std::bad_typeid(); }
+void __cxa_throw_bad_array_new_length() { throw std::bad_array_new_length(); }
+int __gxx_personality_wasm0(...) { return 0; }
+static uintptr_t num(const uint8_t*& p, bool sign) { uintptr_t v = 0; unsigned s = 0; uint8_t b; do { b = *p++; v |= uintptr_t(b & 127) << s; s += 7; } while (b & 128); if (sign && (b & 64) && s < 32) v |= ~uintptr_t(0) << s; return v; }
+int _Unwind_CallPersonality(void* e) {
+  auto& c = __wasm_lpad_context; Box* b = static_cast<Box*>(e); const uint8_t* p = reinterpret_cast<const uint8_t*>(c.table); c.pick = 0; if (!p) return 0;
+  if (*p++ != 255) num(p, false); const uint8_t* types = nullptr; if (*p++ != 255) { uintptr_t n = num(p, false); types = p + n; } p++; uintptr_t len = num(p, false); const uint8_t* acts = p + len; uintptr_t act = 0;
+  for (uintptr_t i = 0; p < acts; i++) { num(p, false); act = num(p, false); if (i == c.pad) break; }
+  if (!act) return 0; const uint8_t* a = acts + act - 1;
+  for (;;) {
+    intptr_t k = num(a, true); const uint8_t* from = a; intptr_t on = num(a, true);
+    if (k > 0) { const std::type_info* t = reinterpret_cast<const std::type_info* const*>(types)[-k]; void* at = b->it(); if (!t || fits(t, b, at)) { b->got = t ? at : b->it(); c.pick = k; return 0; } }
+    if (!on) return 0; a = from + on;
+  }
+}
+/* what nobody caught, said the way a compiler on a computer does */
+__attribute__((export_name("hub_end"))) void hub_end() {
+  if (!last) return; int bad = 0; char* n = __cxa_demangle(last->type->name(), nullptr, nullptr, &bad); std::fprintf(stderr, "terminate called after throwing an instance of '%s'\n", n ? n : last->type->name());
+  void* at; if (fits(&typeid(std::exception), last, at)) std::fprintf(stderr, "  what():  %s\n", static_cast<std::exception*>(at)->what());
+}
+[[noreturn]] void hub_abort(const char* f, ...) __asm__("_ZNSt3__222__libcpp_verbose_abortEPKcz");
+void hub_abort(const char* f, ...) {
+  va_list v; va_start(v, f); const char* w = std::strstr(f, "%s") ? va_arg(v, const char*) : ""; std::string s = w ? w : ""; auto is = [&](const char* n) { return !std::strncmp(f, n, std::strlen(n)); };
+  if (is("out_of_range")) throw std::out_of_range(s); if (is("invalid_argument")) throw std::invalid_argument(s); if (is("length_error")) throw std::length_error(s); if (is("bad_alloc")) throw std::bad_alloc(); if (is("bad_array")) throw std::bad_array_new_length(); if (is("bad_cast")) throw std::bad_cast(); if (is("overflow_error")) throw std::overflow_error(s); if (is("range_error")) throw std::range_error(s); if (is("runtime_error")) throw std::runtime_error(s); if (is("logic_error")) throw std::logic_error(s);
+  va_end(v); va_start(v, f); std::vfprintf(stderr, f, v); std::fputc('\n', stderr); std::abort();
+}
+}
+__attribute__((constructor)) static void hub_set() { std::set_terminate([] { hub_end(); std::abort(); }); }
+`;
+start(msg, "C and C++", async () => {
+  const W = await mod(SHIM), C = await mod(NPM + "@yowasp/clang@22.0.0-git20695-13/gen/bundle.js"); let big = 0;
+  const cc = (a, files) => { let e = ""; const d = new TextDecoder(); return Promise.resolve(C.runClang(a, files, { stdout: null, stderr: (b) => { if (b) e += d.decode(b, { stream: true }); }, fetchProgress: ({ totalLength: t, doneLength: k }) => { const p = t ? Math.floor(k / t * 100) : 0; if (p > big) { big = p; state("Getting C and C++ ready… " + p + "%"); } } })).then((f) => ({ f, e }), (x) => { if (x && x.files) return { f: null, e: e || String(x.message) }; throw x; }); };
+  const first = await cc(["clang", "-c", "-O1", "hub.c", "-o", "hub.o"], { "hub.c": "#include <stdio.h>\n__attribute__((constructor)) static void hub(void) { setvbuf(stdout, 0, _IONBF, 0); }\n" }); if (!first.f) throw new Error(first.e); let fly = null;
+  return async (m, go) => {
+    const pp = m.lang === "cpp", f = pp ? "main.cpp" : "main.c"; state("Compiling…");
+    if (pp && !fly) { const x = await cc(["clang++", "-c", "-O1", "-std=c++23", "-fwasm-exceptions", "-w", "throw.cpp", "-o", "throw.o"], { "throw.cpp": THROW }); if (!x.f) throw new Error(x.e); fly = x.f["throw.o"]; }
+    const r = await cc([pp ? "clang++" : "clang", f, "hub.o", ...(pp ? ["throw.o", "-fwasm-exceptions"] : []), "-o", "main", "-O1", pp ? "-std=c++23" : "-std=gnu17", "-Wall", "-I.", "-fno-color-diagnostics", "-D_WASI_EMULATED_SIGNAL", "-D_WASI_EMULATED_PROCESS_CLOCKS", "-D_WASI_EMULATED_GETPID", "-lwasi-emulated-signal", "-lwasi-emulated-process-clocks", "-lwasi-emulated-getpid", ...(pp ? [] : ["-lm"]), "-Wl,-z,stack-size=8388608", "-Wl,--stack-first"], { [f]: m.code, "hub.o": first.f["hub.o"], ...(pp ? { "throw.o": fly } : {}), bits: { "stdc++.h": ALL } });
+    if (r.e) say("err", r.e); if (!r.f) return "error"; go(); const w = desk(W, ["main"], [], [".", []]);
+    let it; try { it = await WebAssembly.instantiate(await WebAssembly.compile(r.f.main), { wasi_snapshot_preview1: w.wasiImport }); const code = w.start(it); if (code) { say("err", "\nIt ended with code " + code + ".\n"); return "error"; } } catch (x) { if (ended) return; if (WebAssembly.Exception && x instanceof WebAssembly.Exception) { it.exports.hub_end(); return "error"; } throw x; }
+  };
+});
+</script>
+<script type="text/plain" id="r">
+/* R (webR) starts a worker of its own: it is made here out of its two scripts, and what it fetches is asked from the page like the rest */
+const HUB = String.raw`.hub <- new.env()
+.hub$line <- function(q = "") { cat(q); if (!length(.hub$left)) { cat("\001\n"); stop(structure(class = c("hub_need", "condition"), list(message = "", call = NULL))) }; v <- .hub$left[1]; .hub$left <- .hub$left[-1]; cat(v, "\n", sep = ""); v }
+.hub$typed <- function(f) (is.character(f) && f %in% c("stdin", "")) || (inherits(f, "terminal") && identical(as.integer(f), 0L)) || (inherits(f, "file") && summary(f)$description == "stdin")
+.hub$over <- new.env()
+.hub$over$readline <- function(prompt = "") .hub$line(prompt)
+.hub$over$readLines <- function(con = stdin(), n = -1L, ...) if (.hub$typed(con)) vapply(seq_len(if (n < 0) 1L else n), function(i) .hub$line(), "") else base::readLines(con, n, ...)
+.hub$over$scan <- function(file = "", what = double(), nmax = -1L, n = -1L, sep = "", quiet = FALSE, ...) { if (!.hub$typed(file)) return(base::scan(file, what, nmax, n, sep, quiet = quiet, ...)); k <- max(n, nmax); got <- character(); repeat { l <- .hub$line(); if (k < 0 && !nzchar(l)) break; got <- c(got, l); if (k > 0 && length(base::scan(text = got, what = "", sep = sep, quiet = TRUE)) >= k) break }; base::scan(text = got, what = what, nmax = nmax, n = n, sep = sep, quiet = TRUE, ...) }
+.hub$over$q <- .hub$over$quit <- function(...) stop(structure(class = c("hub_quit", "condition"), list(message = "", call = NULL)))
+attach(.hub$over, name = "hub", warn.conflicts = FALSE)
+.hub$run <- function(code, left) {
+  rm(list = ls(globalenv()), envir = globalenv()); graphics.off(); .hub$left <- left; note <- function(...) cat(..., "\n", sep = "", file = stderr())
+  tryCatch(withCallingHandlers({ for (e in parse(text = code, keep.source = FALSE)) { r <- withVisible(eval(e, globalenv())); if (r$visible) if (isS4(r$value)) methods::show(r$value) else print(r$value) }; "ok" },
+    warning = function(w) { k <- conditionCall(w); note("Warning", if (!is.null(k)) paste0(" in ", deparse(k)[1]), ": ", conditionMessage(w)); invokeRestart("muffleWarning") }),
+    hub_need = function(e) "input", hub_quit = function(e) "ok", error = function(e) { k <- conditionCall(e); m <- conditionMessage(e); if (grepl("^<text>:", m)) note("Line ", sub("^<text>:", "", m)) else note("Error", if (!is.null(k) && !identical(k[[1]], quote(eval))) paste0(" in ", deparse(k)[1]), ": ", m); "error" }, finally = cat("\001\n"))
+}
+options(device = function(...) webr::canvas(width = 504, height = 400, bg = "white"), width = 84, warn = 1)
+try({ webr::shim_install(); webr::library_shim(show_menu = FALSE) }, silent = TRUE)`;
+/* in R's worker: files by way of its maker, and R's own script from here */
+const INNER = (main) => { const wait = {}; let n = 0; addEventListener("message", (e) => { const m = e.data; if (!m || !m.hub) return; e.stopImmediatePropagation(); const w = wait[m.id]; delete wait[m.id]; if (w) m.buf ? w[0](m.buf) : w[1](new TypeError("offline")); });
+  const real = self.fetch.bind(self), kind = (u) => (/\.wasm$/.test(u) ? "application/wasm" : "application/octet-stream"), load = self.importScripts.bind(self);
+  self.fetch = async (u, o) => { const url = String(u && u.url || u); return url.startsWith(BASE) ? new Response(await new Promise((ok, no) => { wait[++n] = [ok, no]; postMessage({ hub: 1, id: n, url }); }), { headers: { "content-type": kind(url) } }) : real(u, o); };
+  self.importScripts = (...a) => a.forEach((u) => (/\/R\.js$/.test(u) ? (0, eval)(main) : load(u))); };
+start(msg, "R", async () => {
+  const B = NPM + "webr@0.6.1/dist/", [one, two] = await Promise.all([text(B + "webr-worker.js"), text(B + "R.js")]), Real = self.Worker;
+  self.XMLHttpRequest = class { open() {} send() { this.status = 200; this.responseText = ""; setTimeout(() => this.onload()); } }; // it looks for its worker's script, which is already here
+  self.Worker = class extends Real { constructor() { super("data:text/javascript;charset=utf-8," + encodeURIComponent("const BASE = " + JSON.stringify(NPM) + "; (" + INNER + ")(" + JSON.stringify(two) + ");\n" + one)); this.addEventListener("message", (e) => { const m = e.data; if (!m || !m.hub) return; e.stopImmediatePropagation(); ask(m.url).then((buf) => this.postMessage({ hub: 1, id: m.id, buf }, [buf]), () => this.postMessage({ hub: 1, id: m.id })); }); } };
+  const { WebR, ChannelType } = await mod(B + "webr.js", "\nvar location = new URL(\"https://localhost/\");"), R = new WebR({ baseUrl: B, channelType: ChannelType.PostMessage, interactive: false, RArgs: ["--quiet"] }); await R.init(); await R.evalRVoid(HUB);
+  let pic = null, all = []; const line1 = (k, s) => { const end = s.endsWith("\u0001"); if (end) s = s.slice(0, -1); say(k, s + (end ? "" : "\n")); };
+  (async () => { for await (const o of R.stream()) { if (o.type === "stdout") line1("out", o.data); else if (o.type === "stderr") line1("err", o.data); else if (o.type === "canvas") { if (o.data.event === "canvasNewPage") { pic = new OffscreenCanvas(1008, 800); all.push(pic); } else if (o.data.event === "canvasImage" && pic) pic.getContext("2d").drawImage(o.data.image, 0, 0); } } })();
+  return async (m, go) => {
+    go(); all = []; pic = null; const r = await R.evalRString(".hub$run(code, as.character(left)[-1])", { env: { code: m.code, left: ["", ...left] }, captureStreams: false, captureConditions: false, captureGraphics: false, withHandlers: false });
+    await new Promise((ok) => setTimeout(ok, 30)); flush();
+    for (const c of all) { const b = new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer()); let t = ""; for (let i = 0; i < b.length; i += 32768) t += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); postMessage({ t: "img", run, src: "data:image/png;base64," + btoa(t) }); }
+    return r;
+  };
+});
+</script>
+<script type="text/plain" id="cad">
+/* not a language: the reader of the 3D viewer for STEP, IGES and BREP drawings. OpenCASCADE is LGPL and stays a file of its own */
+start(msg, "The reader", async () => {
+  const B = NPM + "occt-import-js@0.0.23/dist/", make = (await mod(B + "occt-import-js.js", "\nexport default occtimportjs;")).default, occt = await make({ wasmBinary: await ask(B + "occt-import-js.wasm"), print: () => {}, printErr: () => {} });
+  return async (m, go) => {
+    go(); const r = occt[{ step: "ReadStepFile", iges: "ReadIgesFile", brep: "ReadBrepFile" }[m.code]](new Uint8Array(m.buf), null); if (!r || !r.success || !r.meshes.length) throw new Error("There is no shape in this file that can be shown.");
+    const T = [], L = r.meshes.map((x) => { const p = new Float32Array(x.attributes.position.array), q = x.attributes.normal ? new Float32Array(x.attributes.normal.array) : null, i = new Uint32Array(x.index.array); T.push(p.buffer, i.buffer); if (q) T.push(q.buffer); return { n: x.name || "", c: x.color || null, p, q, i, f: (x.brep_faces || []).filter((f) => f.color).map((f) => [f.first, f.last, f.color]) }; });
+    const tree = (o) => ({ n: o.name || "", m: o.meshes || [], k: (o.children || []).map(tree) }); postMessage({ t: "cad", run, L, tree: tree(r.root) }, T);
+  };
+});
+</script>
 <script>
 (function () {
   var W = {}, src = {};
+  var ON = { py: "py", js: "js", lua: "lua", ruby: "ruby", php: "php", c: "c", cpp: "c", r: "r", cad: "cad" }; // which worker runs a language
   function worker(lang) {
     if (W[lang]) return W[lang];
-    src[lang] = src[lang] || "data:text/javascript;charset=utf-8," + encodeURIComponent(document.getElementById(lang).textContent); // a frame without an origin can't start module workers from blob: addresses
+    src[lang] = src[lang] || "data:text/javascript;charset=utf-8," + encodeURIComponent((lang === "py" || lang === "js" ? "" : document.getElementById("kit").textContent) + document.getElementById(lang).textContent); // a frame without an origin can't start module workers from blob: addresses
     var w = W[lang] = new Worker(src[lang], { type: "module" });
-    w.onmessage = function (e) { e.data.lang = lang; parent.postMessage(e.data, "*"); };
+    w.onmessage = function (e) { var m = e.data; m.lang = lang; var T = []; if (m.t === "cad") m.L.forEach(function (x) { T.push(x.p.buffer, x.i.buffer); if (x.q) T.push(x.q.buffer); }); parent.postMessage(m, "*", T); };
     w.onerror = function (e) { parent.postMessage({ t: "crash", lang: lang, m: e.message || "" }, "*"); delete W[lang]; };
     return w;
   }
   addEventListener("message", function (e) {
     if (e.source !== parent) return; var m = e.data;
-    if (m.t === "stop") { if (W[m.lang]) { W[m.lang].terminate(); delete W[m.lang]; } return; }
-    if (m.t === "got") { if (W.py) W.py.postMessage(m, m.buf ? [m.buf] : []); return; }
-    if (m.t === "run" && (m.lang === "py" || m.lang === "js")) { if (m.lang === "js" && W.js) { W.js.terminate(); delete W.js; } worker(m.lang).postMessage(m); }
+    if (m.t === "stop") { var k = ON[m.lang]; if (W[k]) { W[k].terminate(); delete W[k]; } return; }
+    if (m.t === "got") { if (W[m.lang]) W[m.lang].postMessage(m, m.buf ? [m.buf] : []); return; }
+    if (m.t === "run" && ON[m.lang]) { if (m.lang === "js" && W.js) { W.js.terminate(); delete W.js; } worker(ON[m.lang]).postMessage(m, m.buf ? [m.buf] : []); }
   });
   parent.postMessage({ t: "ready" }, "*");
 })();

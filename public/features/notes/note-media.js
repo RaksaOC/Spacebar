@@ -86,5 +86,5 @@
       im.onerror = function () { URL.revokeObjectURL(u); no(new Error("That picture couldn't be opened.")); }; im.src = u;
     });
   }
-  window.NoteMedia = { record: record, photo: photo, busy: function () { return !!rec; }, time: fmt };
+  window.NoteMedia = { words: function (blob, before) { return send(blob, "Auto", before || "", 2); }, record: record, photo: photo, busy: function () { return !!rec; }, time: fmt };
 })();

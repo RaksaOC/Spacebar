@@ -1,5 +1,5 @@
 /* Home, its first screen: the search bar, the mascot with the projects around it (orbit.js), and the keys of what else there is. What comes below, and the header, are in projects.css */
-.hm-hero{position:relative;display:flex;flex-direction:column;height:calc(100dvh - var(--hh));min-height:540px;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+.hm-hero{position:relative;display:flex;flex-direction:column;height:calc(100dvh - var(--hh) - var(--tabs-h,0px));min-height:540px;padding-bottom:max(18px,env(safe-area-inset-bottom))}
 .hm-hero::before{content:"";position:absolute;z-index:-1;inset:-90px calc(50% - 50vw) 0;pointer-events:none;background:radial-gradient(1.5px 1.5px at 12% 38%,var(--ink) 98%,transparent),radial-gradient(1px 1px at 21% 76%,var(--ink) 98%,transparent),radial-gradient(1.5px 1.5px at 6% 58%,#ffc24a 98%,transparent),radial-gradient(1px 1px at 30% 14%,var(--ink) 98%,transparent),radial-gradient(1px 1px at 69% 11%,var(--ink) 98%,transparent),radial-gradient(1.5px 1.5px at 84% 78%,#ffc24a 98%,transparent),radial-gradient(1px 1px at 91% 26%,var(--ink) 98%,transparent),radial-gradient(1.5px 1.5px at 95% 62%,var(--ink) 98%,transparent),radial-gradient(1px 1px at 44% 90%,var(--ink) 98%,transparent),radial-gradient(46% 56% at 50% 46%,color-mix(in srgb,var(--br-key,#54a9ff) 20%,transparent),transparent);opacity:.8}
 .hm-sky{position:relative;flex:1;min-height:0}#rings{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#dust{position:absolute;left:calc(var(--px)*-1);top:calc(var(--hh)*-1);width:calc(100% + var(--px)*2);height:calc(100% + var(--hh));pointer-events:none}#rings ellipse{fill:none;stroke:url(#rgl);stroke-width:1.75}
 
@@ -71,10 +71,10 @@
 .ob-row{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;border-radius:8px;background:rgba(4,22,43,.1);color:inherit;text-decoration:none}.ob-row:hover{background:rgba(4,22,43,.2)}.ob-row b{flex:1;min-width:0;font-size:14.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ob-row small{font-size:12.5px;font-weight:600;white-space:nowrap}.ob-row svg{width:21px;height:21px}.ob-row i{width:17px;height:17px;border-radius:50%;background:var(--p);box-shadow:0 0 0 2px #04162b}
 
 /* what else there is: a key for each kind of note, and under them the game and the lessons */
-.hm-dock{position:relative;z-index:5;flex:none;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:9px;width:min(840px,100%);margin:8px auto 0}.hm-dock .hm-k{grid-column:span 2}.hm-keys{display:contents}
+.hm-dock{position:relative;z-index:5;flex:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;width:min(720px,100%);margin:8px auto 0}.hm-keys{display:contents}
 .hm-k{display:grid;justify-items:center;align-content:center;gap:6px;height:80px;padding:4px;--cap:var(--kc);--case:var(--ks);--gap:var(--kd);border-radius:13px;color:var(--ink);font:700 12.5px var(--f-body);text-decoration:none;cursor:pointer;-webkit-user-select:none;user-select:none}
 .hm-k:hover{--cap:color-mix(in srgb,var(--ink) 9%,var(--kc))}.hm-k svg{width:32px;height:32px;transition:transform .25s cubic-bezier(.2,.9,.3,1.4)}.hm-k:hover svg,.hm-big:hover svg{transform:translateY(-3px) rotate(-4deg)}
-.hm-big{grid-column:span 7;display:flex;align-items:center;gap:13px;height:74px;padding:0 20px 0 15px;--cap:var(--b);border-radius:13px;color:#04162b;text-decoration:none}.hm-big:hover{filter:brightness(1.06)}.hm-big svg{width:46px;height:46px;transition:transform .25s cubic-bezier(.2,.9,.3,1.4)}
+.hm-big{grid-column:span 3;display:flex;align-items:center;gap:13px;height:74px;padding:0 20px 0 15px;--cap:var(--b);border-radius:13px;color:#04162b;text-decoration:none}.hm-big:hover{filter:brightness(1.06)}.hm-big svg{width:46px;height:46px;transition:transform .25s cubic-bezier(.2,.9,.3,1.4)}
 .hm-big b{display:block;font:var(--dw,400) 25px/1.1 var(--f-display);text-transform:var(--lbl-tt,uppercase);white-space:nowrap}.hm-big span{min-width:0}.hm-big i{font-style:normal}.hm-big small{display:block;overflow:hidden;text-overflow:ellipsis;margin-top:3px;font-size:12.5px;font-weight:650;white-space:nowrap}.hm-big.game{--b:#ffb13d}.hm-big.less{--b:#ff93c1}
 :is(.hm-k,.hm-big):focus-visible{outline:3px solid var(--acc);outline-offset:3px}
 .hm-err{position:absolute;z-index:6;left:50%;bottom:8px;translate:-50% 0;width:min(420px,100%);border-radius:18px;background:var(--pop-bg);box-shadow:var(--sh)}.hm-err .hs{padding:18px}
@@ -89,7 +89,7 @@
 @media (max-height:760px) and (min-width:901px){.hm-k,.hm-big{height:62px}.hm-k{gap:3px}.hm-k svg{width:26px;height:26px}.hm-big svg{width:38px;height:38px}.hm-big b{font-size:22px}}
 
 /* no room for rings: the planets stand in rows, with the keys under them */
-.flat .hm-hero{height:auto;min-height:calc(100dvh - var(--hh))}
+.flat .hm-hero{height:auto;min-height:calc(100dvh - var(--hh) - var(--tabs-h,0px))}
 .flat .hm-sky{margin-inline:calc(var(--px)*-1);padding:14px var(--px) 16px}.flat .hm-sky,.flat .hm-hits{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));align-content:start;gap:20px 6px}
 .flat .hm-helm{position:relative;left:auto;top:auto!important;grid-column:1/-1;justify-self:center;margin:10px 0 34px}.flat .open .hm-helm{display:none}
 .flat .hm-hits{position:static;grid-column:1/-1}.flat .open :is(.ob,#rings){display:none}.flat .hm-hits{z-index:1}.flat .hm-ans{position:relative!important;left:auto;top:auto;translate:none;grid-column:1/-1;max-height:none}.flat .hm-sky:has(#ans:not([hidden])) .hm-helm{display:block;justify-self:center;margin:-34px 0 -62px}.flat .hm-ans .aa-log{padding:18px 18px 12px}
@@ -98,9 +98,9 @@
 .flat .ob-card{position:fixed;z-index:30;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));width:auto;max-width:480px;margin:auto}
 @media (max-width:900px){.hm-dock{gap:7px}.hm-big{height:62px;padding:0 10px;gap:9px}.hm-big svg{width:34px;height:34px}.hm-big b{font-size:19px}.hm-big small{margin-top:1px;font-size:11.5px}.hm-big i{display:none}.hm-k{height:62px;gap:3px;font-size:11px}.hm-k svg{width:25px;height:25px}}
 /* six keys fit on a phone; the spreadsheet is behind More there */
-@media (min-width:641px){.hm-more .hm-k[href$="new=sheet"]{display:none}}
-@media (max-width:640px){.hm-dock{grid-template-columns:repeat(12,minmax(0,1fr))}.hm-keys .hm-k[href$="new=sheet"]{display:none}.hm-big{grid-column:span 6;padding:0 5px 0 9px;gap:8px}.hm-top{grid-template-columns:1fr auto;gap:12px 8px}.hm-mid{grid-area:2/1/3/3;gap:9px}.hm-find{height:50px;padding-left:15px}.hm-find i{display:none}.hm-ai{width:48px;height:48px}}
+@media (max-width:640px){.hm-big{padding:0 5px 0 9px;gap:8px}.hm-top{grid-template-columns:1fr auto;gap:12px 8px}.hm-mid{grid-area:2/1/3/3;gap:9px}.hm-find{height:50px;padding-left:15px}.hm-find i{display:none}.hm-ai{width:48px;height:48px}}
 @media (prefers-reduced-motion:reduce){.hm-pad,.hm-find,.hm-find *,.hm-find::before,.hm-find::after,.hm-ai,.hm-helm,.hm-helm *,.ht,.ht>*,.ob>*,.ob-card,.ob-card *,.hm-k,.hm-k svg,.hm-big,.hm-big svg{transition:none;animation:none}}
 .hm-err.bare{background:none;box-shadow:none}
+@media (max-width:480px){.hm-keys [href$="new=sheet"] span{font-size:0}.hm-keys [href$="new=sheet"] span::after{content:"Sheet" / "";font-size:11px}}
 @media (max-width:700px){.hm-pad{padding:12px 12px 14px}.hm-more{grid-template-columns:1fr;gap:13px;width:calc(100vw - 16px)}.hm-more>div{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.hm-more .hm-k{height:86px;padding-top:9px;font-size:11.5px}.hm-more .hm-k svg{width:32px;height:32px}}
 @media (max-width:430px){.hm-top:has(.acct:not([hidden])+.acct-gear:not([hidden])) .lp-br b{display:none}}

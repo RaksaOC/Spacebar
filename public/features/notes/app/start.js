@@ -6,7 +6,7 @@ NotesApp.part(function (App) {
       ago = App.ago, aiEl = App.aiEl, app = App.app, applyEdPrefs = App.applyEdPrefs, applyWidths = App.applyWidths, beside = App.beside, busy = App.busy,
       clean = App.clean, closePops = App.closePops, download = App.download, dropNote = App.dropNote, esc = App.esc, filtered = App.filtered,
       hydrate = App.hydrate, ic = App.ic, inFolder = App.inFolder, isBlank = App.isBlank, isDeck = App.isDeck, keepLesson = App.keepLesson,
-      loadAll = App.loadAll, loadFiles = App.loadFiles, loadFolders = App.loadFolders, makeNote = App.makeNote, mountSort = App.mountSort,
+      loadAll = App.loadAll, loadFiles = App.loadFiles, loadFolders = App.loadFolders, makeNote = App.makeNote,
       newNote = App.newNote, noteText = App.noteText, openAi = App.openAi, openFile = App.openFile, openNote = App.openNote, openProject = App.openProject,
       paintFoot = App.paintFoot, paintScope = App.paintScope, paintTools = App.paintTools, paneGone = App.paneGone, paneLook = App.paneLook,
       panes = App.panes, persist = App.persist, popAt = App.popAt, projOf = App.projOf, renderSide = App.renderSide, root = App.root, save = App.save,
@@ -16,7 +16,6 @@ NotesApp.part(function (App) {
   /* for the other files */
   App.mapNote = mapNote;
 
-  mountSort();
   LessonStudio.attach({ bar: $(".top-r"), id: uid, ic: ic, esc: esc, ago: ago, slug: slug, toast: toast, busy: busy, download: download, file: lessonFile, keep: keepLesson, make: makeNote,
     map: mapNote, pop: popAt, small: small, row: $("#ls-bar"), full: lessonFull, picked: function () { if (!aiEl.hidden) paintScope(); }, askAi: function () { openAi(); paintScope(); var a = $("#ai-ask"); if (a) a.focus(); },
     copy: function (html, text) { var c = navigator.clipboard, done = function () { toast("Copied the lesson. Paste it anywhere."); }, no = function () { toast("Your browser wouldn\u2019t copy. Try again."); }; if (!c) return no(); if (!window.ClipboardItem) return c.writeText(text).then(done, no); c.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })]).then(done, function () { c.writeText(text).then(done, no); }); } });
@@ -36,6 +35,7 @@ NotesApp.part(function (App) {
   setTimeout(function () {
     var ab = $(".acct-btn"); if (ab) { ab.setAttribute("data-tip", "Account"); ab.setAttribute("data-hint", "Signed in, your notes follow you to every device"); }
   }, 0);
+  if (window.HubTabs) HubTabs.go = function (id) { if (small()) app.classList.remove("side-open"); openProject(id === "home" ? "" : id); };
   loadAll(); loadFolders(); applyWidths();
   HubGuest.start(function () {
     var u = { notes: 0, files: Object.keys(App.FILES).filter(function (k) { return !App.FILES[k].trashed; }).length, chars: 0 };
@@ -58,8 +58,7 @@ NotesApp.part(function (App) {
   else if (wantNote && App.N[wantNote]) { openNote(wantNote, false, App.N[wantNote].kind === "lesson" && location.hash.length > 1 ? { at: decodeURIComponent(location.hash.slice(1)) } : params.get("task") ? { task: params.get("task") } : undefined); history.replaceState(null, "", location.pathname); }
   else if (wantNote && StudyHubSync.first()) { App.wantLater = wantNote; showBlank(); } /* the address keeps its name until it has come */
   else if (wantNote) App.noteGone();
-  else if (params.get("clip")) { var clipUrl = params.get("clip").slice(0, 2000); history.replaceState(null, "", location.pathname); openProject(root()); setTimeout(function () { App.askClip($("#sf-more"), clipUrl); }, 600); }
-  else if (params.get("daily")) { history.replaceState(null, "", location.pathname); App.dailyNote(); if (!App.cur) showBlank(); }
+  else if (params.get("clip")) { var clipUrl = params.get("clip").slice(0, 2000); history.replaceState(null, "", location.pathname); openProject(root()); setTimeout(function () { App.askClip($("#tree-head"), clipUrl); }, 600); }
   else if (params.get("cards")) { history.replaceState(null, "", location.pathname); openProject(root()); App.studyCards(Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (n) { return !n.trashed && !n.kind; })); }
   else if (wantNew && TPL.some(function (t) { return t.id === wantNew; })) { history.replaceState(null, "", location.pathname); toProject(projOf(wantP)); var ttl = (params.get("title") || "").slice(0, 200); if (!newNote(wantNew, ttl ? { title: ttl, folder: root() || "home" } : { folder: root() || "home" })) openProject(root()); }
   else if (wantFile) { history.replaceState(null, "", location.pathname); showBlank(); U.sel = "file:" + wantFile; } /* it opens when the files are read */

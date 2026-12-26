@@ -15,6 +15,9 @@ export function sheets(buf) {
   return wb.SheetNames.map((n) => ({ name: n, html: XLSX.utils.sheet_to_html(wb.Sheets[n], { header: "", footer: "" }) }));
 }
 
+/* The same, as plain rows for the tools of a file */
+export function rowsOf(buf) { const wb = XLSX.read(buf, { type: "array", cellDates: true }); return wb.SheetNames.map((n) => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: "", blankrows: false }) })); }
+
 /* PowerPoint: the text and pictures of each slide, in order */
 export async function slides(buf) {
   const zip = await JSZip.loadAsync(buf);

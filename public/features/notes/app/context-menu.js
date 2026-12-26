@@ -111,7 +111,7 @@ NotesApp.part(function (App) {
         null, "Size",
         ["minus", "Small", size(33)], ["wide", "Medium", size(60)], ["expand", "Full width", size(100)],
         ["fit", "Its own shape", function () { App.IMG.shape(img); }],
-        null, ["crop", "Crop", function () { App.IMG.crop(img); }], ["filters", "Filters", function () { App.IMG.filters(img); }], ["download", "Download picture", function () { App.IMG.save(img); }], ["trash", "Delete picture", function () { App.IMG.remove(img); }]].filter(function (x, i, a) { return x !== null || (a[i - 1] !== null); }));
+        null, ["edit", "Edit picture", function () { App.IMG.edit(img); }], ["crop", "Crop", function () { App.IMG.crop(img); }], (img.closest(".emb") || img).hasAttribute("data-orig") ? ["restore", "Back to the original", function () { App.IMG.original(img); }] : false, ["download", "Download picture", function () { App.IMG.save(img); }], ["trash", "Delete picture", function () { App.IMG.remove(img); }]].filter(function (x) { return x !== false; }).filter(function (x, i, a) { return x !== null || (a[i - 1] !== null); }));
     }
     /* an equation */
     var mt = t.closest(".math"); if (mt && inEd && !ro) {
@@ -152,7 +152,7 @@ NotesApp.part(function (App) {
         items.push(null, "Turn into");
         ["text", "h1", "h2", "ul", "check"].forEach(function (id) { var it = slashItem(id); if (it) items.push(it); });
         items.push(null, "Insert");
-        ["table", "math", "diagram", "image", "hr", "date"].forEach(function (id) { var it = slashItem(id); if (it) items.push(it); });
+        ["table", "math", "diagram", "image", "hr"].forEach(function (id) { var it = slashItem(id); if (it) items.push(it); });
         items.splice(items.length - 2, 0, ["canvas", "Canvas", function () { App.ed.focus(); insertBoard(); }]);
       }
       return ctxAt(e, items);

@@ -42,7 +42,7 @@
     L.forEach(function (b) { b.start = moved && (spots[b.key] || start); });
     L.forEach(function (b, i) {
       var d = b.el = el("div", "ob" + (b.add ? " add" : b.rest ? " rest" : "")), a = b.a = el(b.add ? "button" : "a"); d.dataset.key = b.key; if (b.c) d.style.setProperty("--c", b.c);
-      if (paint3 && b.c) { b.cv = a.appendChild(el("canvas", "pl")); b.seed = seed(b.key); b.rgb = rgb(b.c); b.moon3 = (b.moons || []).slice(0, 3).map(rgb); } else a.innerHTML = ball(b, i); a.draggable = false; if (b.add) { a.type = "button"; a.setAttribute("aria-label", o.addName || "New project"); a.addEventListener("click", function () { opts.add(); }); } else { a.href = b.href; if (!b.rest) a.setAttribute("aria-labelledby", "obn" + i); } if (b.icon) a.insertAdjacentHTML("beforeend", b.icon);
+      if (paint3 && b.c) { b.cv = a.appendChild(el("canvas", "pl")); b.seed = seed(b.key); b.rgb = rgb(b.c); b.moon3 = (b.moons || []).slice(0, 3).map(rgb); } else a.innerHTML = ball(b, i); a.draggable = false; if (b.add) { a.type = "button"; a.setAttribute("aria-label", "New project"); a.addEventListener("click", function () { opts.add(); }); } else { a.href = b.href; if (!b.rest) a.setAttribute("aria-labelledby", "obn" + i); } if (b.icon) a.insertAdjacentHTML("beforeend", b.icon);
       if (b.rest) a.appendChild(el("i")); d.appendChild(a); if (b.n && !b.rest) d.appendChild(el("b", "", b.n)).id = "obn" + i; sky.appendChild(d); if (b.add || b.rest) return;
       var touch = false;
       a.addEventListener("pointerdown", function (e) { touch = e.pointerType !== "mouse"; });

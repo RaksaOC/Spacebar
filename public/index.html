@@ -34,11 +34,13 @@ h1.sb-brand{margin:0!important;padding:0!important;border:0!important;font-size:
 .slidebar .hub-ctl>.notes-btn svg{width:19px;height:19px;display:block}
 </style><script src="/shared/ui/tips.js" defer></script>
 </head><body>
+<script src="/shared/ui/tabs.js"></script>
 <link rel="stylesheet" href="/shared/styles/themes.css">
 <link rel="stylesheet" href="/shared/styles/keycap.css"><link rel="stylesheet" href="/shared/styles/keys.css">
 <link rel="stylesheet" href="/shared/styles/brand.css">
 <script src="/shared/ui/brand.js" defer></script>
 <link rel="stylesheet" href="/shared/styles/states.css">
+<link rel="stylesheet" href="/shared/styles/tabs.css">
 <script src="/shared/ui/states.js"></script>
 <script src="/shared/core/sync.js"></script>
 <script src="/features/lessons/lesson-format.js"></script>
@@ -84,7 +86,7 @@ h1{font-size:clamp(2.8rem,8vw,5.6rem);letter-spacing:calc(.005em * var(--lk,1))}
 .subjects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 /* Always 2 by 2: tighten the cards on narrow screens instead of stacking them */
 @media (max-width:760px){.subjects{gap:12px}.subjects .head{padding:14px 14px 16px;gap:10px}.subjects .body{padding:12px 14px 14px;gap:12px}.subjects .head h2{font-size:clamp(1.35rem,4.6vw,2rem)}.subjects .head p{font-size:.92rem}.subjects .stats{grid-template-columns:minmax(0,1fr)}.subjects .stats div{display:flex;align-items:baseline;gap:6px;padding:4px 8px}.subjects .stats b{font-size:20px}.subjects .chapters a{font-size:14px}}
-@media (max-width:600px){:root:not([data-cards="tiles"]) .subjects:not(.soon){grid-template-columns:minmax(0,1fr);gap:16px}.subjects .head{padding:18px 18px 20px}.subjects .body{padding:16px 18px 18px}.subjects .head h2{font-size:1.85rem}.subjects .head p{font-size:1rem}.subjects .stats{grid-template-columns:repeat(3,minmax(0,1fr))}.subjects .stats div{display:block;padding:8px 10px}.subjects .chapters a{font-size:15px;padding:9px 2px}.subjects .eyebrow,.subjects .go{font-size:13px}:root[data-cards="tiles"] .subjects .head{padding:14px}:root[data-cards="tiles"] .subjects .head h2{font-size:1.2rem;overflow-wrap:anywhere}}
+@media (max-width:600px){.subjects:not(.soon){grid-template-columns:minmax(0,1fr);gap:16px}.subjects .head{padding:18px 18px 20px}.subjects .body{padding:16px 18px 18px}.subjects .head h2{font-size:1.85rem}.subjects .head p{font-size:1rem}.subjects .stats{grid-template-columns:repeat(3,minmax(0,1fr))}.subjects .stats div{display:block;padding:8px 10px}.subjects .chapters a{font-size:15px;padding:9px 2px}.subjects .eyebrow,.subjects .go{font-size:13px}:root[data-cards="tiles"] .subjects .head{padding:14px}:root[data-cards="tiles"] .subjects .head h2{font-size:1.2rem;overflow-wrap:anywhere}}
 .subj{border:var(--bw2,2px) solid var(--box,var(--ink));display:grid;grid-template-rows:auto 1fr;min-width:0}
 .head{--pane:var(--bg);display:grid;gap:12px;padding:18px 20px 20px;color:var(--ink);background:var(--pane);text-decoration:none;border-bottom:var(--bw2,2px) solid var(--box,var(--ink));transition:background .15s,color .15s}
 .head:hover{--pane:var(--fill,var(--ink));color:var(--on-fill,var(--bg))}
@@ -142,46 +144,10 @@ h1{font-size:clamp(2.8rem,8vw,5.6rem);letter-spacing:calc(.005em * var(--lk,1))}
 html.subj-dragging,html.subj-dragging *{cursor:grabbing!important}
 html.subj-dragging .subjects>.subj *{pointer-events:none}
 @media (prefers-reduced-motion: reduce){.subjects>.subj{transition:none}}
-.cards-tabs{display:flex;gap:2px;margin-top:4px;padding:3px;border-radius:min(var(--r-in,0px),10px);background:var(--surface-2)}
-.cards-tabs button{flex:1;display:grid;place-items:center;height:32px;padding:0;margin:0;border:0;border-radius:min(var(--r-in,0px),8px);background:transparent;color:var(--muted);cursor:pointer;min-height:0;box-shadow:none;transition:background .15s,color .15s}
-.cards-tabs button:hover{color:var(--ink)}
-.cards-tabs button[aria-checked="true"]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18),inset 0 0 0 1px var(--line)}
-.cards-tabs button:focus-visible{outline:2px solid var(--hi,var(--ink));outline-offset:1px}
-.cards-tabs svg{width:18px;height:18px}
-/* wide: one per row, the summary on the left and the chapters on the right */
-:root[data-cards="wide"] .subjects{grid-template-columns:minmax(0,1fr)}
-:root[data-cards="wide"] .subj{grid-template-rows:none;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
-:root[data-cards="wide"] .subj .head{border-bottom:0;border-right:var(--bw2,2px) solid var(--box,var(--ink))}
-:root[data-look="frosted"][data-cards="wide"] .subj .head{border-right-color:var(--glass-edge)}
-@media (max-width:760px){:root[data-cards="wide"] .subj{grid-template-columns:minmax(0,1fr)}:root[data-cards="wide"] .subj .head{border-right:0;border-bottom:var(--bw2,2px) solid var(--box,var(--ink))}}
-/* compact: two per row, title and a two-line summary */
-:root[data-cards="compact"] .subj{grid-template-rows:1fr}
-:root[data-cards="compact"] .subj .motif,:root[data-cards="compact"] .subj .body{display:none}
-:root[data-cards="compact"] .subjects .subj .head{border-bottom:0;gap:8px;padding:16px 18px;align-content:start}
-:root[data-cards="compact"] .subjects .subj .head h2{font-size:clamp(1.3rem,2.2vw,1.85rem)}
-:root[data-cards="compact"] .subjects .subj .head p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.92rem}
-/* tiles: three per row, the picture and the title */
-:root[data-cards="tiles"] .subjects{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-:root[data-cards="tiles"] .subj{grid-template-rows:1fr}
-:root[data-cards="tiles"] .subj .body,:root[data-cards="tiles"] .subj .head p,:root[data-cards="tiles"] .subj .go{display:none}
-:root[data-cards="tiles"] .subjects .subj .head{border-bottom:0;gap:10px;padding:14px 16px 16px;align-content:start}
-:root[data-cards="tiles"] .subjects .subj .head h2{font-size:clamp(1.1rem,1.7vw,1.45rem)}
-:root[data-cards="tiles"] .subj .motif{order:-1;max-width:100%;margin-bottom:4px}
-@media (max-width:760px){:root[data-cards="tiles"] .subjects{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-/* list: one slim row each */
-:root[data-cards="list"] .subjects{grid-template-columns:minmax(0,1fr);gap:8px}
-:root[data-cards="list"] .subj{grid-template-rows:auto}
-:root[data-cards="list"] .subj .body,:root[data-cards="list"] .subj .motif{display:none}
-:root[data-cards="list"] .subjects .subj .head{border-bottom:0;grid-template-columns:minmax(0,17rem) minmax(0,1fr) auto;align-items:center;gap:2px 22px;padding:12px 18px}
-:root[data-cards="list"] .subj .eyebrow{grid-column:1;grid-row:1}
-:root[data-cards="list"] .subjects .subj .head h2{grid-column:1;grid-row:2;font-size:clamp(1.1rem,1.6vw,1.35rem)}
-:root[data-cards="list"] .subjects .subj .head p{grid-column:2;grid-row:1/3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.9rem;color:inherit;opacity:.8}
-:root[data-cards="list"] .subj .go{grid-column:3;grid-row:1/3;white-space:nowrap}
-@media (max-width:760px){:root[data-cards="list"] .subjects .subj .head{grid-template-columns:minmax(0,1fr)}:root[data-cards="list"] .subjects .subj .head p,:root[data-cards="list"] .subj .go{display:none}}
 .foot{font-size:13px;color:var(--muted);border-top:var(--bw15,1.5px) solid var(--box,var(--ink));padding-top:10px;margin:0}
 </style>
 <script>
-try{var t=localStorage.getItem("qc-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);var cs=localStorage.getItem("hub-cards");if(/^(wide|compact|tiles|list)$/.test(cs||""))document.documentElement.setAttribute("data-cards",cs);}catch(e){}
+try{var t=localStorage.getItem("qc-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}
 </script>
 
 <div class="wrap">

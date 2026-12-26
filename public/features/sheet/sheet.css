@@ -19,7 +19,7 @@
 .sx .sx-menus button{height:30px;padding:0 10px;border-radius:7px;color:var(--muted);font-weight:500}
 .sx .sx-menus button:is(:hover,[aria-expanded=true]){background:var(--c2);color:var(--ink)}
 .sx-who{margin-left:auto;font-size:12.5px;color:var(--muted);white-space:nowrap}
-.sx-right{display:flex;align-items:center;gap:2px}
+.sx-right{display:flex;align-items:center;gap:2px}.sx .sx-ai.sx-ai{--cap:var(--kat);--case:color-mix(in srgb,var(--ka) 70%,#000);display:inline-flex;align-items:center;gap:6px;height:36px;margin:4px 2px;padding:0 9px;border-radius:var(--kr,9px);color:var(--on-hi,var(--bg));font:750 13px/1 var(--f-body,system-ui);cursor:pointer}.sx .sx-ai svg{color:inherit;width:16px;height:16px}
 
 /* the tools */
 .sx-bar{flex:none;display:flex;align-items:center;gap:1px;padding:2px 12px 6px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}

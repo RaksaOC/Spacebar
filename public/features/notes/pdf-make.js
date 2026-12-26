@@ -27,7 +27,7 @@
     var win = doc.defaultView, oy = win.scrollY, atoms = [], add = function (r, keep) { if (r.height > 0 && r.width > 0) atoms.push([r.top + oy, r.bottom + oy, keep ? 1 : 0]); }, w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT), t;
     while ((t = w.nextNode())) { if (!t.nodeValue.trim() || t.parentElement.closest(".math,svg,style,.cols")) continue; var r = doc.createRange(); r.selectNodeContents(t); [].forEach.call(r.getClientRects(), function (x) { add(x); }); }
     all("img,.math,.pics,svg,canvas,tr,.cols,.fc", doc.body).forEach(function (x) { add(x.getBoundingClientRect()); }); all("h1,h2,h3", doc.body).forEach(function (x) { var q = x.getBoundingClientRect(); atoms.push([q.top + oy, q.bottom + oy + 34, 0]); }); all("pre,.callout,blockquote", doc.body).forEach(function (x) { var q = x.getBoundingClientRect(); if (q.height < H * 0.4) add(q); });
-    var out = [0], y = 0; while (y + H < total) { var c = y + H, n = 0, moved = true; while (moved && n++ < 60) { moved = false; for (var i = 0; i < atoms.length; i++) { var a = atoms[i]; if (a[0] < c - 0.5 && a[1] > c + 0.5 && a[1] - a[0] < H * 0.95 && a[0] > y + H * 0.15) { c = a[0]; moved = true; } } } c = Math.floor(c); out.push(c); y = c; } return out;
+    var out = [0], y = 0, B = all("[data-break]", doc.body).map(function (x) { return Math.floor(x.getBoundingClientRect().top + oy); }).filter(function (v) { return v > 1 && v < total - 1; }), must = function () { return B.filter(function (v) { return v > y + 1 && v <= y + H + 1; })[0]; }; while (y + H + 5 < total || must() != null) { var stop = must(); if (stop != null) { out.push(stop); y = stop; continue; } var c = y + H, n = 0, moved = true; while (moved && n++ < 60) { moved = false; for (var i = 0; i < atoms.length; i++) { var a = atoms[i]; if (a[0] < c - 0.5 && a[1] > c + 0.5 && a[1] - a[0] < H * 0.95 && a[0] > y + H * 0.15) { c = a[0]; moved = true; } } } c = Math.floor(c); out.push(c); y = c; } return out;
   }
   function words(doc) {
     var oy = doc.defaultView.scrollY, out = [], w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT), t, put = function (s, r) { if (r && r.width > 0.5 && r.height > 1) out.push({ s: s, x: r.left, y: r.top + oy, w: r.width, h: r.height }); };
@@ -98,5 +98,5 @@
     await new Promise(function (ok, no) { im.onload = ok; im.onerror = no; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s); }); if (im.decode) await im.decode().catch(function () {}); if (WEBKIT) await pause(200);
     var c = document.createElement("canvas"); c.width = w * sc; c.height = h * sc; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); return c;
   }
-  window.HubPdf = { fromPage: fromPage, fromSheets: fromSheets, styles: styles, shot: shot };
+  window.HubPdf = { cuts: cuts, fromPage: fromPage, fromSheets: fromSheets, styles: styles, shot: shot };
 })();
