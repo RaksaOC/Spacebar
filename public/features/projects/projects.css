@@ -8,6 +8,7 @@
 .hm-page section+section{margin-top:clamp(34px,6vh,56px)}#recent{scroll-margin-top:100px}.pj{scroll-margin:110px 0 20px}
 .hm-h{display:flex;align-items:center;gap:10px;min-height:40px;margin-bottom:16px}.hm-h h2{flex:1;min-width:0;margin:0;font:var(--dw,400) 30px/1.1 var(--f-display);text-transform:var(--lbl-tt,uppercase);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hm-h h2 a{color:var(--muted);text-decoration:none;border-radius:6px}.hm-h h2 a:hover{color:var(--ink)}.hm-h h2 a.over{color:var(--ink);box-shadow:0 0 0 3px var(--br-key,#54a9ff)}.hm-h h2 a::after{content:"/";margin:0 .35em;opacity:.5}
+.td-row{display:flex;flex-wrap:wrap;gap:12px}.td-i{display:grid;gap:3px;min-width:150px;max-width:300px;padding:12px 16px;border:1.5px solid var(--nb);border-radius:14px;background:var(--surface,var(--bg));color:var(--ink);text-decoration:none}.td-i:hover{border-color:var(--ink)}.td-i b,.td-i small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.td-i b{font-size:15.5px}.td-i small{color:var(--muted);font-weight:600}.td-i.late small{color:#e03131}
 .hm-h .btn{min-height:38px}.hm-h .btn svg{width:16px;height:16px}.hm-sort{width:40px;padding:0!important}
 .mi.off svg{visibility:hidden}.mi.on{font-weight:700}
 /* Tidy keeps its own colours, as in the notes' sort menu */

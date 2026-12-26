@@ -50,7 +50,7 @@ NotesApp.part(function (App) {
   function space() { if (App.PANE || !App.SHARED) return; var s = App.SPACES[App.root() || "home"]; HubLive.project(s ? { share: s.id, item: App.cur && !App.cur.trashed && App.spaceOf(App.cur) === s ? App.cur.id : "" } : null); var L = s && HERE[s.id] || []; if (!L.length && hereEl.hidden) return; App.shareParts().then(function () { HubHere.paint(hereEl, L, { title: function (i) { var x = App.N[i] || App.FILES[i]; return x ? (x.title || x.name || "").trim() || "Untitled" : ""; }, open: function (i) { if (App.N[i]) openNote(i); else if (App.FILES[i]) App.openFile(i); } }); }).catch(function () {}); }
   App.space = space;
   function liveRoom() {
-    if (!window.HubLive) return; space(); var sp = App.cur && App.spaceOf(App.cur), on = App.cur && !App.cur.trashed && App.SHARED && ((App.SHARED[App.cur.id] && SHEDIT[App.cur.id]) || (sp && sp.edit));
+    App.talkRoom(); if (!window.HubLive) return; space(); var sp = App.cur && App.spaceOf(App.cur), on = App.cur && !App.cur.trashed && App.SHARED && ((App.SHARED[App.cur.id] && SHEDIT[App.cur.id]) || (sp && sp.edit));
     if (on) { HubLive.join({ note: App.cur.id }); HubLive.carets(function () { return App.ed; }, paper); sharedPics(); } else { HubLive.leave(); HubLive.who([]); faces = ""; liveShow(); if (window.StudyHubSync) StudyHubSync.quick(false); }
   }
   document.addEventListener("selectionchange", function () { if (HubLive.here() && App.ed.contains(document.activeElement)) HubLive.at(NoteMerge.spot(App.ed)); });
@@ -71,6 +71,7 @@ NotesApp.part(function (App) {
     if (m.t === "files") { if (m.agent || !m.by) agentFiles(); if (m.by !== HubLive.id) filesSoon(); }
     if (m.t === "lesson" && m.by !== HubLive.id) LessonStore.sync(m.id);
     if (m.t === "who" && App.cur && m.note === App.cur.id) { var L = HubLive.who(m.list); faces = HubLive.faces(L); StudyHubSync.quick(L.length > 0); liveShow(); }
+    if (m.t === "talk") App.talkSaid(m);
     if (m.t === "here") { HERE[m.share] = m.list; space(); }
     if (m.t === "shared") { App.SHARED = null; loadShared().then(liveRoom, function () {}); }
     if (m.t === "ask") toast(m.name + " asks to open \u201c" + m.title.slice(0, 40) + "\u201d", "Answer", function () { if (m.kind === "project") App.shareProject(m.item); else if (App.N[m.item]) { openNote(m.item); App.shareNote(); } });

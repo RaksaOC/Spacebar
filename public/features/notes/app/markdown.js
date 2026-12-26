@@ -11,6 +11,7 @@ NotesApp.part(function (App) {
     s = s.replace(/`([^`]+)`/g, function (m, c) { codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
     s = esc(s);
     s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, a, u) { u = u.replace(/&amp;/g, "&"); return safeUrl(u, true) ? '<img src="' + esc(u) + '" alt="' + a + '">' : m; });
+    s = s.replace(/\[\[([^\[\]|#]+)(#[^\[\]|]*)?(?:\|([^\[\]]+))?\]\]/g, function (m, t, h, as) { var d = document.createElement("textarea"); d.innerHTML = t; var n = App.noteByTitle(d.value); return n ? '<a href="#note=' + n.id + '">' + (as || t) + "</a>" : m; });
     s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, t, u) { u = u.replace(/&amp;/g, "&"); return safeUrl(u) ? '<a href="' + esc(u) + '">' + t + "</a>" : m; });
     s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '$1<a href="$2">$2</a>');
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/__([^_]+)__/g, "<strong>$1</strong>")
@@ -81,7 +82,7 @@ NotesApp.part(function (App) {
       else if (t === "P") { flushInl(); var p = mdInl(c).trim(); if (p) s += p + "\n\n"; }
       else if (t === "UL" || t === "OL") { flushInl(); s += mdList(c, depth) + "\n"; }
       else if (t === "BLOCKQUOTE") { flushInl(); s += mdBlocks(c, depth).trim().split("\n").map(function (l) { return "> " + l; }).join("\n") + "\n\n"; }
-      else if (t === "DIV" && c.classList.contains("callout")) { flushInl(); s += ("**" + (CALLOUT_NAME[c.getAttribute("data-kind")] || "Note") + ":** " + mdBlocks(c, depth).trim()).split("\n").map(function (l) { return "> " + l; }).join("\n") + "\n\n"; }
+      else if (t === "DIV" && c.classList.contains("callout")) { flushInl(); s += ((c.getAttribute("data-kind") === "fold" ? "" : "**" + (CALLOUT_NAME[c.getAttribute("data-kind")] || "Note") + ":** ") + mdBlocks(c, depth).trim()).split("\n").map(function (l) { return "> " + l; }).join("\n") + "\n\n"; }
       else if (t === "PRE") { flushInl(); s += "```\n" + c.textContent.replace(/\n$/, "") + "\n```\n\n"; }
       else if (t === "HR") { flushInl(); s += "---\n\n"; }
       else if (t === "TABLE") { flushInl(); s += mdTable(c) + "\n\n"; }
@@ -104,6 +105,7 @@ NotesApp.part(function (App) {
       else if (t === "EM" || t === "I") s += wrapMd("*", inner());
       else if (t === "S" || t === "STRIKE" || t === "DEL") s += wrapMd("~~", inner());
       else if (t === "CODE") s += "`" + c.textContent + "`";
+      else if (t === "A" && App.linkedNote(c)) { var ln = App.N[App.linkedNote(c)], lt = ln && ln.title.trim(), li = c.textContent; s += "[[" + (lt && lt !== li ? lt + "|" : "") + li + "]]"; }
       else if (t === "A") s += "[" + inner() + "](" + (c.getAttribute("href") || "") + ")";
       else if (t === "BR") s += "  \n";
       else if (t === "IMG") s += "![" + (c.getAttribute("alt") || "") + "](" + (c.getAttribute("src") || "") + ")";
@@ -124,8 +126,8 @@ NotesApp.part(function (App) {
         else if (c.nodeType === 1 && c.tagName === "P") text += mdInl(c) + " ";
         else text += c.nodeType === 3 ? c.nodeValue.replace(/\s+/g, " ") : mdInl({ childNodes: [c] });
       });
-      var mark = list.tagName === "OL" ? (n++) + ". " : chk ? "- [" + (li.getAttribute("data-checked") === "true" ? "x" : " ") + "] " : "- ";
-      s += "  ".repeat(depth) + mark + text.trim() + "\n" + nested;
+      var day = chk && li.getAttribute("data-due"), mark = list.tagName === "OL" ? (n++) + ". " : chk ? "- [" + (li.getAttribute("data-checked") === "true" ? "x" : " ") + "] " : "- ";
+      s += "  ".repeat(depth) + mark + text.trim() + (day ? " \u{1F4C5} " + day : "") + "\n" + nested;
     });
     return s;
   }

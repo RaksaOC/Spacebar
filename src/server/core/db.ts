@@ -70,6 +70,10 @@ export function getDb(): DatabaseSync {
       id INTEGER PRIMARY KEY, share_id TEXT NOT NULL REFERENCES shares(id) ON DELETE CASCADE, t INTEGER NOT NULL, user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
       name TEXT NOT NULL, what TEXT NOT NULL, item TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS share_log_share ON share_log(share_id, t);
+    CREATE TABLE IF NOT EXISTS share_talk (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, note_id TEXT NOT NULL, by_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      re TEXT NOT NULL, quote TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS share_talk_note ON share_talk(user_id, note_id, created);
     CREATE TABLE IF NOT EXISTS share_files (
       share_id TEXT NOT NULL REFERENCES shares(id) ON DELETE CASCADE, file_id TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL,
       PRIMARY KEY (share_id, file_id));

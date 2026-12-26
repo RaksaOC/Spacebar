@@ -20,7 +20,7 @@ const config: NextConfig = {
   output: "standalone", // small self-contained server for the Docker image
   /* the old address: links go on to the new one. Left alone there: carry.html (hands saved work over), and /api and sw.js for pages still open */
   async redirects() {
-    return [...["studyhub.chanraksa.com", "y4t1.chanraksa.com"].map((value) => ({ source: "/:path((?!carry\\.|api/|sw\\.js).*)", has: [{ type: "host" as const, value }], destination: "https://spacebar.chanraksa.com/:path", permanent: true })), ...PAGES.map((p) => ({ source: fileOf(p), destination: `/${p}`, permanent: true })), ...WERE.flatMap((p) => [`/${p}`, `/${p}.html`, `/exam-${p}`, `/exam-${p}.html`].map((source) => ({ source, destination: `/lessons?l=${p}`, permanent: false }))), ...MOVED];
+    return [...["studyhub.chanraksa.com", "y4t1.chanraksa.com"].map((value) => ({ source: "/:path((?!carry\\.|shared/core/carry\\.js|api/|sw\\.js).*)", has: [{ type: "host" as const, value }], destination: "https://spacebar.chanraksa.com/:path", permanent: true })), ...PAGES.map((p) => ({ source: fileOf(p), destination: `/${p}`, permanent: true })), ...WERE.flatMap((p) => [`/${p}`, `/${p}.html`, `/exam-${p}`, `/exam-${p}.html`].map((source) => ({ source, destination: `/lessons?l=${p}`, permanent: false }))), ...MOVED];
   },
   async rewrites() {
     return { beforeFiles: [{ source: "/", destination: "/landing.html" }, { source: "/s/:id", destination: "/share.html" }, { source: "/p/:id", destination: "/phone.html" }, { source: "/admin/note", destination: "/share.html" }, ...PAGES.map((p) => ({ source: `/${p}`, destination: fileOf(p) }))], afterFiles: [], fallback: [] };

@@ -58,6 +58,9 @@ NotesApp.part(function (App) {
   else if (wantNote && App.N[wantNote]) { openNote(wantNote, false, App.N[wantNote].kind === "lesson" && location.hash.length > 1 ? { at: decodeURIComponent(location.hash.slice(1)) } : undefined); history.replaceState(null, "", location.pathname); }
   else if (wantNote && StudyHubSync.first()) { App.wantLater = wantNote; showBlank(); } /* the address keeps its name until it has come */
   else if (wantNote) App.noteGone();
+  else if (params.get("clip")) { var clipUrl = params.get("clip").slice(0, 2000); history.replaceState(null, "", location.pathname); openProject(root()); setTimeout(function () { App.askClip($("#sf-more"), clipUrl); }, 600); }
+  else if (params.get("daily")) { history.replaceState(null, "", location.pathname); App.dailyNote(); if (!App.cur) showBlank(); }
+  else if (params.get("cards")) { history.replaceState(null, "", location.pathname); openProject(root()); App.studyCards(Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (n) { return !n.trashed && !n.kind; })); }
   else if (wantNew && TPL.some(function (t) { return t.id === wantNew; })) { history.replaceState(null, "", location.pathname); toProject(projOf(wantP)); var ttl = (params.get("title") || "").slice(0, 200); if (!newNote(wantNew, ttl ? { title: ttl, folder: root() || "home" } : { folder: root() || "home" })) openProject(root()); }
   else if (wantFile) { history.replaceState(null, "", location.pathname); showBlank(); U.sel = "file:" + wantFile; } /* it opens when the files are read */
   else if (wantP && (wantP === "home" || projOf(wantP) === wantP)) { history.replaceState(null, "", location.pathname); openProject(wantP === "home" ? "" : wantP); }
