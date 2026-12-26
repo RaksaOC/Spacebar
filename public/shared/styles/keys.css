@@ -20,6 +20,8 @@
 /* the note, file or folder you are on */
 :root:root:root:root :is(.tr-row.on,.rc-it.on,.fold.on){--cap:var(--kat);--case:color-mix(in srgb,var(--ka) 78%,#000);--gap:var(--case);border-radius:var(--kr,9px);color:var(--on-hi,var(--bg));font-weight:700}
 :root:root:root:root :is(.tr-row.on,.rc-it.on,.fold.on) :is(svg,.t,.s,.m,.ct,.nm,button){color:inherit}
+:root:root:root:root .tr-row.on{padding-block:.5px;margin-bottom:calc(8px - var(--wt) - var(--wf))}
+:root:root:root:root .cv-b.on{--cap:var(--acc);--case:color-mix(in srgb,var(--acc) 78%,#000);--gap:var(--case)}@supports (color:oklch(from red l c h)){:root:root:root:root .cv-b.on{--cap:oklch(from var(--acc) max(l,.24) c h)}}
 :root:root:root:root .tr-row.on .ni .ni-pg{fill:currentColor}:root:root:root:root .tr-row.on .ni [stroke="#fff"]{stroke:var(--ka)}:root:root:root:root .tr-row.on .ni [fill="#fff"]{fill:var(--ka)}:root:root:root:root .tr-row.on .ni-ring{stroke:currentColor}
 :root:root:root:root :is(.tr-row,.rc-it,.fold){transition:translate .1s}:root:root:root:root :is(.tr-row,.rc-it,.fold):active{translate:0 2px}
 :root:root:root:root .tr-row.on .acts button:hover{background:color-mix(in srgb,currentColor 16%,transparent)}
