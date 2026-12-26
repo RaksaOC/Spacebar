@@ -12,7 +12,7 @@
 :root[data-theme="dark"]{--kc:color-mix(in srgb,var(--ink) 15%,var(--bg));--ks:color-mix(in srgb,var(--ink) 7%,var(--bg));--kd:color-mix(in srgb,var(--bg) 60%,#000);--kl:color-mix(in srgb,var(--ink) 38%,var(--bg))}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--kc:color-mix(in srgb,var(--ink) 15%,var(--bg));--ks:color-mix(in srgb,var(--ink) 7%,var(--bg));--kd:color-mix(in srgb,var(--bg) 60%,#000);--kl:color-mix(in srgb,var(--ink) 38%,var(--bg))}}
 
-:is(.keycap,.btn,.dd:not(:where(.dd-ft,.dd-icon)),.hd-btn,.fvc-b,.ai-rb,.ai-a,.ai-send,.dck-b,.qd-end,.tpl,.gst-p,.wh-b,.xq-opt,.q button.opt,.seg button[aria-checked="true"],.gone a,.tr-row.on,.rc-it.on,.fold.on,.dd-tidy,.hm-tidy,.tk-go,.hm-find,.hm-hits>:is(.ask,.new),.wings>.ht:not(.ask,.new),.ob-card :is(.ib,.ob-row),.hm-k,.hm-big,.gt-k,.rw-b span,.fx-c button,#co-go,.ls-o,.ls-key,.tidy-go,.lp-go>span,.lp-btn.big,.lp-foot a,.cards .card,.bento>.bx2,.hero-key,.fin-key):not(#_#_){
+:is(.keycap,.btn,.dd:not(:where(.dd-ft,.dd-icon)),.hd-btn,.fvc-b,.ai-rb,.ai-a,.ai-send,.dck-b,.qd-end,.tpl,.gst-p,.wh-b,.xq-opt,.q button.opt,.seg button[aria-checked="true"],.gone a,.tr-row.on,.rc-it.on,.fold.on,.cv-b.on,.dd-tidy,.hm-tidy,.tk-go,.hm-find,.hm-hits>:is(.ask,.new),.wings>.ht:not(.ask,.new),.ob-card :is(.ib,.ob-row),.hm-k,.hm-big,.gt-k,.rw-b span,.fx-c button,#co-go,.ls-o,.ls-key,.tidy-go,.lp-go>span,.lp-btn.big,.lp-foot a,.cards .card,.bento>.bx2,.hero-key,.fin-key):not(#_#_){
   --wt:calc(var(--k1,2px)*var(--pt,1));--ws:calc(var(--k2,3px)*var(--ps,1));--wf:calc(var(--k3,6px)*var(--pf,1));--wg:calc(var(--kg,1px)*var(--pg,1));
   border:solid;border-width:var(--wt) var(--ws) var(--wf);border-color:rgba(255,255,255,calc(.16 + .2*var(--pz,0))) rgba(0,0,0,calc(.05 + .1*var(--pz,0))) rgba(0,0,0,calc(.16 + .18*var(--pz,0))) transparent;
   background:var(--dish,linear-gradient(transparent 0 0)) padding-box,linear-gradient(var(--cap,var(--kc)) 0 0) padding-box,var(--wall,linear-gradient(transparent 0 0)) border-box,
@@ -32,7 +32,7 @@
 /* the giant ones on the front page grow with their letters */
 :is(.hero-key,.fin-key){--k1:.026em;--k2:.046em;--k3:.084em;--kg:max(2px,.011em);--kw:max(2.5px,.014em)}
 /* a row you are on, and the chosen one of a few, stay slim */
-.tr-row.on,.rc-it.on,.fold.on{--k2:2px;--k3:4px;--kw:0px}.qd-end{--k2:2px;--k3:4px}.seg button[aria-checked="true"]{--k1:1px;--k2:2px;--k3:3px}
+.cv-pill .cv-b.on,.cv-seg .cv-b.on{--k1:1px;--k2:2px;--k3:3px}.qd-end{--k2:2px;--k3:4px}.seg button[aria-checked="true"]{--k1:1px;--k2:2px;--k3:3px}
 @media (max-width:860px){.cards .card,.bento>.bx2,.lp-foot a{--k1:5px;--k2:8px;--k3:15px;--kg:2.5px}.hm-k,.hm-big{--k2:3px;--k3:8px;--kg:1.5px}}
 @media (prefers-reduced-motion:reduce){:is(.keycap,.btn,.dd,.hd-btn,.fvc-b,.ai-rb,.tpl,.dck-b,.ai-a,.xq-opt,.hm-k,.hm-big,.hm-find):not(#_#_){transition:none}}
 
