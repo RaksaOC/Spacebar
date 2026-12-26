@@ -250,13 +250,13 @@
       box.appendChild(ws);
     }
     box.appendChild(menu); ctl.prepend(box);
-    /* someone who isn't signed in has no menu: Settings is a button beside Sign in */
-    gear = document.createElement("button"); gear.type = "button"; gear.className = "btn acct-gear"; gear.title = "Settings"; gear.setAttribute("aria-label", "Settings"); gear.innerHTML = MI.gear; gear.addEventListener("click", function () { api.settings("look"); }); box.after(gear);
+    /* Settings: right of the account */
+    gear = document.createElement("button"); gear.type = "button"; gear.className = "btn acct-gear"; gear.title = "Settings"; gear.setAttribute("aria-label", "Settings"); gear.innerHTML = MI.gear; gear.addEventListener("click", function () { api.settings(user ? "" : "look"); }); btn.after(gear);
     btn.addEventListener("click", function () { if (!user) return signIn(); open(menu.hidden); });
     menu.addEventListener("click", function (e) {
       var a = e.target.closest("[data-acct]"); if (!a) return; var k = a.dataset.acct;
       if (k === "out") { a.disabled = true; a.style.opacity = 0.5; return signOut(); }
-      open(false); if (k === "set") api.settings(); if (k === "ai") api.settings("ai");
+      open(false); if (k === "ai") api.settings("ai");
     });
     /* composedPath: opening redraws the button, so the clicked element may no longer be inside it */
     document.addEventListener("click", function (e) { if (!menu.hidden && (e.composedPath ? e.composedPath().indexOf(box) < 0 : !box.contains(e.target))) open(false); });
@@ -272,8 +272,8 @@
     if (window.HubWrapped) return HubWrapped.open(); var need = [["NoteClean", "/features/notes/note-clean.js"], ["PetArt", "/features/focus/pet-art.js"], ["HubWrapped", "/features/focus/wrapped.js"]].filter(function (x) { return !window[x[0]]; });
     wait(need.reduce(function (p, x) { return p.then(function () { return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = x[1]; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }); }, Promise.resolve())).then(function () { HubWrapped.open(); }, function () { toast("That didn\u2019t load. Check your connection."); });
   }
-  /* Settings (settings.js), at a section: me, look, ai, act, write, keys, agents, data or about */
-  api.settings = function (k, o) { need("HubStates", "/shared/ui/states.js", function () { need("HubSettings", "/features/settings/settings.js", function () { HubSettings.open(k, o); }); }); };
+  /* Settings (settings.js), at a section: me, look, ai, act, write, keys, data, about, faq, privacy, terms or credits. "agents" is a part of ai */
+  api.settings = function (k, o) { need("HubSelect", "/shared/ui/select.js", function () { need("HubStates", "/shared/ui/states.js", function () { need("HubSettings", "/features/settings/settings.js", function () { HubSettings.open(k, o); }); }); }); };
   /* the on-screen keyboard, when it was left open */
   addEventListener("load", function () { try { if (window.top !== window.self || !localStorage.getItem("sync:keyboard")) return; } catch (e) { return; } import("/features/keyboard/keyboard.js").then(function (m) { if (!m.isOpen()) m.open(); }).catch(function () { /* no connection */ }); });
   /* the scripts and styles of Settings, before anyone asks, so it opens at once */
@@ -303,15 +303,15 @@
   function paint() {
     mark();
     if (!box) return;
-    box.hidden = !enabled && !user; gear.hidden = !!user;
+    box.hidden = !enabled && !user; if (box.hidden) box.after(gear); else btn.after(gear);
     if (!user) { btn.innerHTML = G + "<span>Sign in</span>"; btn.setAttribute("aria-label", "Sign in to save your work"); btn.removeAttribute("aria-expanded"); menu.hidden = true; return; }
     var first = (user.name || user.email || "?").split(" ")[0];
     var av = user.picture ? '<img class="acct-av" alt="" referrerpolicy="no-referrer" src="' + esc(user.picture) + '">' : '<span class="acct-av">' + esc(first[0]) + "</span>";
     btn.innerHTML = av + '<span class="acct-nm">' + esc(first) + "</span>";
     btn.setAttribute("aria-label", "Account: " + (user.name || user.email));
     btn.setAttribute("aria-expanded", menu.hidden ? "false" : "true");
-    var it = function (k, t) { return '<button type="button" data-acct="' + k + '">' + MI[k === "set" ? "gear" : k] + t + "</button>"; };
-    menu.innerHTML = '<div class="acct-who"><b>' + esc(user.name) + "</b><small>" + esc(user.email) + '</small></div><button type="button" class="acct-cr" data-acct="ai">' + (cr ? crRow() : "") + "</button><hr>" + it("set", "Settings") + "<hr>" + it("out", "Sign out");
+    var it = function (k, t) { return '<button type="button" data-acct="' + k + '">' + MI[k] + t + "</button>"; };
+    menu.innerHTML = '<div class="acct-who"><b>' + esc(user.name) + "</b><small>" + esc(user.email) + '</small></div><button type="button" class="acct-cr" data-acct="ai">' + (cr ? crRow() : "") + "</button><hr>" + it("out", "Sign out");
   }
   function toast(t) {
     var d = document.createElement("div"); d.className = "acct-toast"; d.setAttribute("role", "status"); d.textContent = t;

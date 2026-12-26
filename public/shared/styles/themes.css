@@ -104,7 +104,7 @@
 :root[data-look] .plist span.ans,:root[data-look] .plist span.ptr,:root[data-look] .toks span.chg{border-color:var(--fill)}
 :root[data-look] .pipe span{border-color:var(--ctl);padding-inline:12px}
 :root[data-look] .pipe span.cur{border-color:var(--fill)}
-:root[data-look] .btn,:root[data-look] select,:root[data-look] input[type=number],:root[data-look] input[type=text],:root[data-look] textarea,:root[data-look] .q button.opt{border-color:var(--ctl)}
+:root[data-look] .btn,:root[data-look] :is(select,hub-select),:root[data-look] input[type=number],:root[data-look] input[type=text],:root[data-look] textarea,:root[data-look] .q button.opt{border-color:var(--ctl)}
 :root[data-look] .btn,:root[data-look] .q button.opt{transition:background .12s,border-color .12s,color .12s}
 :root[data-look] .btn{border-radius:var(--r-btn);background:var(--card);padding-inline:14px}
 :root[data-look] .btn.sm{padding-inline:10px}
@@ -112,7 +112,7 @@
 :root[data-look] .btn.primary,:root[data-look] .btn.on{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
 :root[data-look] .btn.primary:hover,:root[data-look] .btn.on:hover{background:var(--fill);filter:brightness(1.08)}
 :root[data-look] .flipnav .btn,:root[data-look] .qnav .btn{padding-inline:16px}
-:root[data-look] select,:root[data-look] input[type=number],:root[data-look] input[type=text]{border-radius:var(--r-in);background:var(--card)}
+:root[data-look] :is(select,hub-select),:root[data-look] input[type=number],:root[data-look] input[type=text]{border-radius:var(--r-in);background:var(--card)}
 :root[data-look] textarea:not(.cv-ta):not(.ann-note-text):not(.ta-plain){border-radius:min(var(--r-in),14px)}
 :root[data-look] textarea:not(.cv-ta):not(.ann-note-text):not(.ta-plain){background:var(--code-bg)!important;color:var(--code-ink)!important;border-color:var(--ctl)!important}
 :root[data-look] .q button.opt{border-radius:min(var(--r-in),14px);background:var(--card);padding:9px 13px}
@@ -240,7 +240,7 @@
 :root[data-look="frosted"] .btn:hover{background:var(--card)}
 :root[data-look="frosted"] .btn.primary,:root[data-look="frosted"] .btn.on{background:linear-gradient(180deg,color-mix(in srgb,var(--fill) 90%,#fff),var(--fill));color:var(--on-fill);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 14px color-mix(in srgb,var(--fill) 32%,transparent)}
 :root[data-look="frosted"] .q button.opt{background:var(--glass-strong);border-color:var(--glass-edge);box-shadow:inset 0 1px 0 var(--glass-line)}
-:root[data-look="frosted"] select,:root[data-look="frosted"] input[type=number],:root[data-look="frosted"] input[type=text]{border-color:var(--glass-edge);box-shadow:inset 0 1px 3px rgba(0,0,0,.08)}
+:root[data-look="frosted"] :is(select,hub-select),:root[data-look="frosted"] input[type=number],:root[data-look="frosted"] input[type=text]{border-color:var(--glass-edge);box-shadow:inset 0 1px 3px rgba(0,0,0,.08)}
 :root[data-look="frosted"] .chapter-head{background:radial-gradient(80% 130% at 85% 0%,rgba(255,255,255,.22),transparent 60%),linear-gradient(135deg,#1a7fd0,var(--band-bg) 50%,#4b47c8);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),var(--pop)}
 :root[data-look="frosted"] .subj .head{border-bottom-color:var(--glass-edge)}
 :root[data-look="frosted"] .progress-pill,:root[data-look="frosted"] .xe-sticky,:root[data-look="frosted"] .look-list{background:var(--glass-strong);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-color:var(--glass-edge)}
@@ -380,6 +380,6 @@ nav.toc .look-btn,nav.toc .dl-btn,nav.toc .tts-go{min-height:40px}
 /* the bar on the home page stays on two lines: the name, then account, theme, notes and quiz */
 @media (max-width:520px){.slidebar .hub-ctl{flex-wrap:nowrap!important}.slidebar .hub-ctl .look{flex:1 1 0;min-width:0}.slidebar .acct-nm,.slidebar .hub-ctl>.rq-sep{display:none}.slidebar .acct-btn[aria-label^="Account"]{min-width:44px;justify-content:center}}
 /* fingers need bigger targets than a mouse */
-@media (pointer:coarse){button.btn{min-height:40px}button.btn.sm{min-height:36px;min-width:40px}main select:not(.xq-blank){min-height:40px}main input[type=range]{min-height:32px}.qdots{gap:12px!important}.qdots button{position:relative}.qdots button::before{content:"";position:absolute;inset:-11px -8px}.slidebar .btn,.slidebar .notes-btn,.slidebar .rq-btn{min-height:44px;min-width:44px!important}.toc a{padding-top:9px;padding-bottom:9px}main input[type=checkbox],main input[type=radio]{width:18px;height:18px}}
+@media (pointer:coarse){button.btn{min-height:40px}button.btn.sm{min-height:36px;min-width:40px}main :is(select,hub-select):not(.xq-blank){min-height:40px}main input[type=range]{min-height:32px}.qdots{gap:12px!important}.qdots button{position:relative}.qdots button::before{content:"";position:absolute;inset:-11px -8px}.slidebar .btn,.slidebar .notes-btn,.slidebar .rq-btn{min-height:44px;min-width:44px!important}.toc a{padding-top:9px;padding-bottom:9px}main input[type=checkbox],main input[type=radio]{width:18px;height:18px}}
 /* nothing pushes a lesson sideways: long code wraps, wide formulas scroll by themselves, the read-aloud button stays beside its heading */
 @media (max-width:960px){main h2:has(>.tts-here),main h3:has(>.tts-here){padding-right:40px}main :not(pre)>code{overflow-wrap:anywhere}main .mx-w{display:inline-block;max-width:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle}main li,main p,main td{min-width:0}}

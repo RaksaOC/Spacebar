@@ -305,7 +305,7 @@
     root.addEventListener("pointerdown", function (e) { if (pop && !pop.contains(e.target) && !pop.by.contains(e.target)) shut(); }, true);
     /* keys: the canvas has its own; what it leaves over turns the pages */
     root.addEventListener("keydown", function (e) {
-      e.stopPropagation(); if (e.defaultPrevented || e.target.closest("input,textarea,select")) return; var strip = e.target.closest(".dck-l"), to = { ArrowRight: at + 1, ArrowDown: at + 1, PageDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, PageUp: at - 1, Home: 0, End: D.pages.length - 1 }[e.key];
+      e.stopPropagation(); if (e.defaultPrevented || e.target.closest("input,textarea,hub-select")) return; var strip = e.target.closest(".dck-l"), to = { ArrowRight: at + 1, ArrowDown: at + 1, PageDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, PageUp: at - 1, Home: 0, End: D.pages.length - 1 }[e.key];
       if (e.key === "Escape") { if (pop) { e.preventDefault(); shut(); } return; } if (pop && pop.contains(e.target)) return; if (to != null && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (e.altKey && strip) return moveTo(at, to); return go(to, !!strip); }
       if (strip) { if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); del(at); } if (e.key === "h") hide(at); if (e.key === "Enter") { e.preventDefault(); go(at); } }
     });

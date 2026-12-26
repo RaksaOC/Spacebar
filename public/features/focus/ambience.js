@@ -1,5 +1,5 @@
 /* Living backgrounds: a moving scene, faint, in the notes page itself: no sheet on top, the text sits right on it. Everything is drawn here, nothing is downloaded.
-   "Sky" follows the real sun, moon and stars over Phnom Penh, worked out from the time. HubAmbience.open() shows the card.
+   "Sky" follows the real sun, moon and stars over Phnom Penh, worked out from the time. HubAmbience.open() shows the card, inside() the same for Settings, show(on) turns it off or back on.
    Kept in localStorage "hub-ambience": { id, mix: how strong the picture is (%), sound, hour: null = live }. */
 (function () {
   "use strict";
@@ -283,10 +283,14 @@
   /* each has its own sound (shared/ui/sound.js), off until someone wants it */
   function hear() { if (window.HubSound) HubSound.scene(S.sound === true ? S.id || "" : ""); }
   function sound(v) { S.sound = v; keep(); hear(); }
-  function pick(id) { S.id = id; keep(); apply(); hear(); }
-  function open() {
+  function pick(id) { if (!id && X[S.id]) S.was = S.id; S.id = id; keep(); apply(); hear(); }
+  function open() { HubDock.card("Living background", choices(), null, 720); }
+  function inside(after) { return HubDock.inside(choices(after)); }
+  function show(v) { if (v !== !!X[S.id]) pick(v ? X[S.was] ? S.was : "sky" : ""); }
+  /* after: in Settings, where a switch above it turns it off: called when that may have changed */
+  function choices(after) {
     style(); var adding = false, oops = "", GO = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; };
-    HubDock.card("Living background", function (box, card) {
+    return function (box, card) {
       /* the last tile: your own picture, or the place to add one */
       var mine = function () {
         var m = box.querySelector(".ac-m"), has = !!S.img; if (!m) return; m.innerHTML = (has ? '<button type="button" data-id="own" aria-pressed="' + (S.id === "own") + '"><canvas width="232" height="145"></canvas>' + (PIC || OWN.away ? "" : '<i class="ac-w"></i>') + "<span>" + (OWN.away && !PIC ? "Couldn\u2019t load" : "Your image") + "</span></button>" + '<div class="ac-t"><button type="button" data-up title="Change image" aria-label="Change image">' + GO('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>') + '</button><button type="button" data-rm title="Remove image" aria-label="Remove image">' + GO('<path d="M6 6l12 12M18 6L6 18"/>') + "</button></div>" : '<button type="button" class="no" data-up' + (adding ? " disabled" : "") + "><span>" + (adding ? '<i class="ac-w"></i>' : GO('<path d="M12 6v12M6 12h12"/>')) + (adding ? "Adding\u2026" : "Your image") + "</span></button>");
@@ -296,19 +300,19 @@
       var paint = function () {
         var n = new Date(when() + 252e5), mins = n.getUTCHours() * 60 + n.getUTCMinutes(); box.querySelectorAll("[data-id]").forEach(function (b) { b.setAttribute("aria-pressed", (S.id || "") === b.dataset.id); });
         box.querySelector(".ac-o").innerHTML = !X[S.id] ? "" : (S.id === "sky" ? '<div class="hd-r"><label>Time</label><input type="range" data-r="hour" min="0" max="1439" value="' + mins + '" aria-label="Time of day"><span class="ac-s" style="min-width:40px">' + hm(mins) + '</span><button type="button" class="hd-btn' + (S.hour == null ? " pri" : "") + '" data-live style="height:32px">Live</button></div>' : "") +
-          '<div class="hd-r"><label>Strength</label><input type="range" data-r="mix" min="6" max="' + (S.id === "own" ? 100 : 80) + '" value="' + S.mix + '" aria-label="Strength"><label class="hd-sw"><input type="checkbox" role="switch" data-snd' + (S.sound ? " checked" : "") + "><span>Sound</span></label></div>"; var snd = box.querySelector("[data-snd]"); if (snd && !(window.HubSound && HubSound.scenes[S.id])) snd.closest("label").remove(); mine(); card.place();
+          '<div class="hd-r"><label>Strength</label><input type="range" data-r="mix" min="6" max="' + (S.id === "own" ? 100 : 80) + '" value="' + S.mix + '" aria-label="Strength"><label class="hd-sw"><input type="checkbox" role="switch" data-snd' + (S.sound ? " checked" : "") + "><span>Sound</span></label></div>"; var snd = box.querySelector("[data-snd]"); if (snd && !(window.HubSound && HubSound.scenes[S.id])) snd.closest("label").remove(); mine(); card.place(); if (after) after();
       };
-      box.innerHTML = '<div class="ac-g"><button type="button" class="no" data-id=""><span>None</span></button>' + Object.keys(X).filter(function (k) { return k !== "own"; }).map(function (k) { return '<button type="button" data-id="' + k + '"><canvas width="232" height="145"></canvas><span>' + X[k].n + "</span></button>"; }).join("") + '<div class="ac-m"></div></div><p class="ac-no" role="alert" hidden></p><div class="ac-o"></div>';
+      box.innerHTML = '<div class="ac-g">' + (after ? "" : '<button type="button" class="no" data-id=""><span>None</span></button>') + Object.keys(X).filter(function (k) { return k !== "own"; }).map(function (k) { return '<button type="button" data-id="' + k + '"><canvas width="232" height="145"></canvas><span>' + X[k].n + "</span></button>"; }).join("") + '<div class="ac-m"></div></div><p class="ac-no" role="alert" hidden></p><div class="ac-o"></div>';
       /* little live-looking pictures, drawn by the scenes themselves, one after another */
-      var todo = [].slice.call(box.querySelectorAll("canvas")); (function next() { var c = todo.shift(); if (!c || !c.isConnected) return; var g = c.getContext("2d"), k = 232 / 640; g.setTransform(k, 0, 0, k, 0, 0); try { X[c.parentNode.dataset.id].make(640, 400)(g, 27); } catch (e) {} setTimeout(next, 0); })();
+      var todo = [].slice.call(box.querySelectorAll("canvas")); setTimeout(function next() { var c = todo.shift(); if (!c || !c.isConnected) return; var g = c.getContext("2d"), k = 232 / 640; g.setTransform(k, 0, 0, k, 0, 0); try { X[c.parentNode.dataset.id].make(640, 400)(g, 27); } catch (e) {} setTimeout(next, 0); }, 0);
       box.addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; oops = "";
         if (b.hasAttribute("data-rm")) { drop(); return paint(); }
         if (b.hasAttribute("data-up")) { var i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.onchange = function () { if (!i.files[0]) return; adding = true; mine(); take(i.files[0]).catch(function (x) { oops = x.message; }).then(function () { adding = false; if (box.isConnected) paint(); }); }; return i.click(); }
         if (b.dataset.id != null) { pick(b.dataset.id); paint(); } if (b.hasAttribute("data-live")) { S.hour = null; keep(); paint(); } });
       box.addEventListener("input", function (e) { var r = e.target.dataset.r; if (r === "mix") { S.mix = +e.target.value; keep(); document.documentElement.style.setProperty("--amb-o", S.mix / 100); } if (r === "hour") { S.hour = +e.target.value / 60; keep(); e.target.nextElementSibling.textContent = hm(+e.target.value); box.querySelector("[data-live]").classList.remove("pri"); if (calm.matches) frame(performance.now(), true); } });
       box.addEventListener("change", function (e) { if (e.target.hasAttribute("data-snd")) sound(e.target.checked); }); paint();
-    }, null, 720);
+    };
   }
-  window.HubAmbience = { open: open, sound: sound, scenes: X, id: function () { return X[S.id] ? S.id : ""; }, sun: sun };
+  window.HubAmbience = { open: open, inside: inside, show: show, sound: sound, scenes: X, id: function () { return X[S.id] ? S.id : ""; }, sun: sun };
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", apply); else setTimeout(apply, 0); if (S.sound === true && X[S.id] && document.getElementById("main")) hear();
 })();

@@ -79,7 +79,7 @@
       p.then(function () { if (cut) remove(im); else A.toast("Picture copied"); }, function () { A.toast("This picture can\u2019t be copied. Try downloading it instead."); });
     }
     ["copy", "cut"].forEach(function (t) { document.addEventListener(t, function (e) {
-      if (!sel || !valid(sel) || e.defaultPrevented || document.querySelector("dialog[open],.ni-crop") || (e.target.closest && e.target.closest("input,textarea,select"))) return; var s = getSelection(); if (s && String(s).trim()) return;
+      if (!sel || !valid(sel) || e.defaultPrevented || document.querySelector("dialog[open],.ni-crop") || (e.target.closest && e.target.closest("input,textarea,hub-select"))) return; var s = getSelection(); if (s && String(s).trim()) return;
       e.preventDefault(); copy(sel, t === "cut" && !A.locked());
     }); });
     /* the file behind a picture. One written in the note itself, or already loaded, is read here: shared pages let nothing but the server be fetched */

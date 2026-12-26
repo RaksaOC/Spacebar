@@ -74,6 +74,7 @@ NotesApp.part(function (App) {
     var html = (opt.html != null ? opt.html : t.html).replace(/data-board="NEW"/g, function () { return 'data-board="' + uid() + '"'; });
     var n = { id: uid(), title: opt.title != null ? opt.title : (t.title || ""), html: html, subject: sj, folder: fid, tags: [], pinned: false, created: now, updated: now, trashed: 0 };
     if (t.id === "canvas") n.kind = "canvas"; if (t.id === "tasks" || t.id === "sheet") n.kind = t.id;
+    if (opt.board && n.kind === "canvas") { var bd = uid(); n.boards = {}; n.boards[bd] = opt.board; n.html = '<div class="emb" data-kind="board" data-board="' + bd + '"></div>'; }
     if (t.id === "deck") { var lk = jget("hub-present", {}) || {}; n.kind = "deck"; if (!jset(DPFX + n.id, opt.deck || HubDeck.fresh(lk.tpl, lk.dark))) { toast("Your browser is out of room. Use fewer or smaller pictures."); return null; } }
     if (opt.quiet) { App.N[n.id] = n; persist(n); renderSide(); return n; }
     if (fid) U.open[fid] = true;

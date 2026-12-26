@@ -10,7 +10,7 @@
   function css() {
     if (document.getElementById("vr-css")) return; var s = document.createElement("style"); s.id = "vr-css";
     s.textContent = ".vrec{flex:none;margin:0 12px 8px;border:1px solid var(--nb);border-radius:16px;padding:12px 14px;background:var(--card-bg,var(--bg));display:grid;gap:10px}.vrec-r{display:flex;align-items:center;gap:8px}.vrec-dot{width:10px;height:10px;border-radius:50%;background:#e03131;flex:none}.vrec.rec .vrec-dot{animation:vr-p 1.4s infinite ease-in-out}@keyframes vr-p{50%{opacity:.25}}.vrec-r b{font-size:15px;font-variant-numeric:tabular-nums}.vrec-st{flex:1;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
-      ".vrec canvas{width:100%;height:36px;display:block}.vrec-tx{font-size:13px;line-height:1.5;max-height:84px;overflow:auto;color:var(--ink)}.vrec-tx:empty{display:none}.vrec button,.vrec select{font:650 12.5px var(--f-body,system-ui);border:1px solid var(--nb);background:var(--bg);color:var(--ink);border-radius:99px;padding:6px 13px;cursor:pointer}.vrec button.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc,#fff)}.vrec button:disabled{opacity:.5;cursor:default}.vrec select{padding:5px 8px}@media (prefers-reduced-motion:reduce){.vrec.rec .vrec-dot{animation:none}}";
+      ".vrec canvas{width:100%;height:36px;display:block}.vrec-tx{font-size:13px;line-height:1.5;max-height:84px;overflow:auto;color:var(--ink)}.vrec-tx:empty{display:none}.vrec button,.vrec hub-select{font:650 12.5px var(--f-body,system-ui);border:1px solid var(--nb);background:var(--bg);color:var(--ink);border-radius:99px;padding:6px 13px;cursor:pointer}.vrec button.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc,#fff)}.vrec button:disabled{opacity:.5;cursor:default}.vrec hub-select{min-height:0;padding:5px 8px}@media (prefers-reduced-motion:reduce){.vrec.rec .vrec-dot{animation:none}}";
     document.head.appendChild(s);
   }
   function mimeOf() { return ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].filter(function (m) { return window.MediaRecorder && MediaRecorder.isTypeSupported(m); })[0] || ""; }
@@ -30,7 +30,7 @@
   function start(o, stream, mime) {
     css(); var c = rec.card, lang = "Auto"; try { lang = localStorage.getItem("hub-voice-lang") || "Auto"; } catch (e) {}
     c.className = "vrec rec";
-    c.innerHTML = '<div class="vr-r"><span class="vr-dot"></span><b>0:00</b><span class="vr-st" role="status">Recording</span><select aria-label="Language spoken" title="Language spoken">' + ["Auto", "English", "Khmer"].map(function (l) { return "<option" + (l === lang ? " selected" : "") + ' value="' + l + '">' + (l === "Auto" ? "Any language" : l) + "</option>"; }).join("") + '</select></div><canvas height="36"></canvas><div class="vr-tx"></div><div class="vr-r"><button type="button" class="pri" data-n="done">Finish</button><button type="button" data-n="pause">Pause</button><span style="flex:1"></span><button type="button" data-n="cancel">Discard</button></div>';
+    c.innerHTML = '<div class="vrec-r"><span class="vrec-dot"></span><b>0:00</b><span class="vrec-st" role="status">Recording</span><hub-select aria-label="Language spoken" title="Language spoken">' + ["Auto", "English", "Khmer"].map(function (l) { return "<option" + (l === lang ? " selected" : "") + ' value="' + l + '">' + (l === "Auto" ? "Any language" : l) + "</option>"; }).join("") + '</hub-select></div><canvas height="36"></canvas><div class="vrec-tx"></div><div class="vrec-r"><button type="button" class="pri" data-n="done">Finish</button><button type="button" data-n="pause">Pause</button><span style="flex:1"></span><button type="button" data-n="cancel">Discard</button></div>';
     o.host.before(c);
     var $ = function (q) { return c.querySelector(q); }, st = $(".vrec-st"), tx = $(".vrec-tx"), part = null, partT = 0, full = [], text = [], missing = 0, waiting = 0, chain = Promise.resolve(), secs = 0, t0 = Date.now(), paused = false, over = false, raf = 0;
     var opt = { audioBitsPerSecond: 32000 }; if (mime) opt.mimeType = mime;
@@ -41,7 +41,7 @@
       r._end = new Promise(function (ok) { r.onstop = function () {
         ok(); if (c._dead || !bits.length || Date.now() - from < 500 || (an && ac.state === "running" && r._peak < 0.015)) return; /* nothing but silence */
         var b = new Blob(bits, { type: r.mimeType || mime || "audio/webm" }), i = text.push("") - 1; waiting++; say();
-        chain = chain.then(function () { return send(b, $("select").value, text.slice(0, i).join(" "), 3); }).then(function (t) { text[i] = t; }, function () { missing++; text[i] = "[a part is missing here]"; }).then(function () { waiting--; if (!c._dead) { tx.textContent = text.join(" ").trim().slice(-700); tx.scrollTop = tx.scrollHeight; say(); } });
+        chain = chain.then(function () { return send(b, $("hub-select").value, text.slice(0, i).join(" "), 3); }).then(function (t) { text[i] = t; }, function () { missing++; text[i] = "[a part is missing here]"; }).then(function () { waiting--; if (!c._dead) { tx.textContent = text.join(" ").trim().slice(-700); tx.scrollTop = tx.scrollHeight; say(); } });
       }; });
       r._peak = 0; r.start(); part = r; clearTimeout(partT);
       partT = setTimeout(function () { if (part === r && !paused && !over) { begin(); r.stop(); } }, PART); /* the next part starts before this one stops: no words fall between */
@@ -68,7 +68,7 @@
       });
     }
     stream.getAudioTracks()[0].addEventListener("ended", finish); /* the microphone was unplugged */
-    $("select").addEventListener("change", function (e) { try { localStorage.setItem("hub-voice-lang", e.target.value); } catch (x) {} });
+    $("hub-select").addEventListener("change", function (e) { try { localStorage.setItem("hub-voice-lang", e.target.value); } catch (x) {} });
     c.addEventListener("click", function (e) {
       var b = e.target.closest("[data-n]"); if (!b) return;
       if (b.dataset.n === "done") finish();

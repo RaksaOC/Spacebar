@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="/features/projects/welcome.css">
 <link rel="stylesheet" href="/shared/styles/states.css">
 <link rel="stylesheet" href="/shared/styles/tabs.css">
+<script src="/shared/ui/select.js"></script>
 <script src="/shared/ui/states.js"></script>
 <script src="/shared/core/sync.js"></script>
 <script src="/shared/ui/themes.js"></script>
@@ -66,7 +67,8 @@
       <h1 class="sr">What’s on your mind?</h1>
       <div class="hm-sky" id="sky">
         <svg id="rings" aria-hidden="true"></svg>
-        <div class="hm-helm" id="helm" aria-hidden="true"><div><img src="logo.svg" alt="" draggable="false"></div></div>
+        <div class="hm-helm" id="helm" aria-hidden="true"><div><svg class="sk-h" viewBox="-26 20 292 198"><g fill="none" stroke="var(--s1)" stroke-width="14"><ellipse cx="120" cy="129" rx="129" ry="36" transform="rotate(-8 120 129)"/></g><g fill="var(--s2)"><rect x="24" y="90" width="30" height="54" rx="14"/><rect x="186" y="90" width="30" height="54" rx="14"/><rect x="56" y="172" width="128" height="38" rx="15"/></g><circle cx="120" cy="112" r="83" fill="var(--s1)"/><rect x="60" y="64" width="120" height="92" rx="38" fill="var(--s3)"/><path d="M86 94h36M86 112h68M86 130h52" stroke="var(--s1)" stroke-width="10" stroke-linecap="round"/><path d="M-7.4 134.6A129 36 0 0 0 247.4 134.6" transform="rotate(-8 120 129)" fill="none" stroke="var(--s2)" stroke-width="14"/></svg></div></div>
+        <div class="hm-sk" id="skel" aria-hidden="true"><u></u><i style="--x:0.95;--y:0.31;--s:84px"><b></b></i><i style="--x:0.34;--y:0.94;--s:92px"><b></b></i><i style="--x:-0.42;--y:0.91;--s:66px"><b></b></i><i style="--x:-0.96;--y:-0.28;--s:50px"><b></b></i><i style="--x:-0.44;--y:-0.9;--s:44px"><b></b></i><i style="--x:0.5;--y:-0.87;--s:54px"><b></b></i></div>
         <div class="hm-crumb" id="crumb" hidden><button type="button" class="btn bk" id="crumb-b" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span class="hm-here" id="crumb-p" aria-hidden="true"></span><h2 id="crumb-n"></h2></div>
         <div class="hm-hits" id="hits" role="listbox" aria-label="Found" hidden></div>
         <div class="hm-ans" id="ans" hidden></div>

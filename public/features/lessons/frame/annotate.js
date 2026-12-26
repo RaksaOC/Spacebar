@@ -54,7 +54,7 @@
   function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 
   /* ================================================================ the page's text */
-  var SKIPT="mjx-container,script,style,svg,noscript,template,textarea,input,select,button,.tts-here,.tts-ui,.ann-ui";
+  var SKIPT="mjx-container,script,style,svg,noscript,template,textarea,input,select,hub-select,button,.tts-here,.tts-ui,.ann-ui";
   function index(){
     var nodes=[],starts=[],parts=[],pos=0;
     var w=document.createTreeWalker(main,NodeFilter.SHOW_TEXT,{acceptNode:function(n){var p=n.parentElement;return !p||p.closest(SKIPT)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT;}});

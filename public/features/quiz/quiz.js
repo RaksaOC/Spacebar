@@ -247,7 +247,7 @@
         parts.forEach((p, i) => {
           if (i % 2 === 0) { h += p; return; }
           const k = +p, b = q.blanks[k], v = st.v[k], ok = fillOK(b, v), cls = ctx.locked ? (ok ? ' right' : ' wrong') : '';
-          if (b.opts) h += '<select class="xq-blank' + cls + '" data-b="' + k + '" aria-label="Blank ' + (k + 1) + '"' + (ctx.locked ? ' disabled' : '') + '><option value="">Choose…</option>' + st.shuf[k].map(o => '<option value="' + o + '"' + (String(v) === String(o) ? ' selected' : '') + '>' + esc(b.opts[o]) + '</option>').join('') + '</select>';
+          if (b.opts) h += '<hub-select class="xq-blank' + cls + '" data-b="' + k + '" aria-label="Blank ' + (k + 1) + '"' + (ctx.locked ? ' disabled' : '') + '><option value="">Choose…</option>' + st.shuf[k].map(o => '<option value="' + o + '"' + (String(v) === String(o) ? ' selected' : '') + '>' + esc(b.opts[o]) + '</option>').join('') + '</hub-select>';
           else h += '<input class="xq-blank' + cls + '" data-b="' + k + '" type="text" inputmode="' + (b.num !== undefined ? 'decimal' : 'text') + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Blank ' + (k + 1) + '" style="width:' + (b.w || (b.num !== undefined ? 8 : 13)) + 'ch" value="' + esc(v === undefined ? '' : v) + '"' + (ctx.locked ? ' disabled' : '') + '>';
           if (ctx.locked) h += mark(ok) + (ok ? '' : ' <span class="xq-fix inl">' + esc(fillAnswer(b)) + '</span>');
         });

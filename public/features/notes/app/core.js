@@ -69,6 +69,8 @@ NotesApp.part(function (App) {
     longer: '<path d="M4 6h16M4 10.5h16M4 15h16M4 19.5h10"/>',
     smile: '<circle cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01M8.5 14.5a4.5 4.5 0 0 0 7 0"/>',
     summary: '<path d="M5 5h14M5 9.5h14M5 14h9M5 18.5h5"/>',
+    teach: '<circle cx="12" cy="10.500" r="7.500"/><rect x="7.500" y="7.500" width="9" height="6.500" rx="3"/><path d="M10.500 10.700h.01M13.500 10.700h.01M7 21h10"/>',
+    turn: '<path d="M4 9V7a2 2 0 0 1 2-2h12M15 2l3 3-3 3M20 15v2a2 2 0 0 1-2 2H6M9 22l-3-3 3-3"/>',
     book: '<path d="M4 19.5V6a2 2 0 0 1 2-2h13v14H6a2 2 0 0 0-2 2v0a1.5 1.5 0 0 0 1.5 1.5H19M8.5 8h6"/>',
     quiz: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8h.01"/>',
     cards: '<rect x="3" y="7.5" width="13" height="12" rx="2"/><path d="M8 7.5V6a1.5 1.5 0 0 1 1.5-1.5h10A1.5 1.5 0 0 1 21 6v9a1.5 1.5 0 0 1-1.5 1.5H16"/>',

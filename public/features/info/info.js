@@ -43,7 +43,13 @@
       body.replaceChildren(document.importNode(m, true)); d.setAttribute("aria-label", m.querySelector("h1").textContent); figures(d.getRootNode()); body.scrollTop = 0; body.focus();
     }).catch(function () { location.href = path; });
   }
+  /* the page written out in a box of Settings, without a dialog of its own */
+  function into(box, path) {
+    var root = box.shadowRoot || box.attachShadow({ mode: "open" }), css = el("link"), put = el("div", "in set"); css.rel = "stylesheet"; css.href = HREF; root.replaceChildren(); if (SHEET) root.adoptedStyleSheets = [SHEET]; else root.append(css);
+    put.innerHTML = '<div class="sk" role="status" aria-label="Loading">' + "<i></i>".repeat(9) + "</div>"; root.append(put);
+    return page(path).then(function (t) { var m = new DOMParser().parseFromString(t, "text/html").querySelector("main"); ["h1", ".back", ".ft"].forEach(function (q) { var x = m.querySelector(q); if (x) x.remove(); }); put.replaceChildren(document.importNode(m, true)); figures(root); });
+  }
   document.addEventListener("click", wanted);
   document.addEventListener("pointerover", function (e) { var a = e.target.closest && e.target.closest("a"); if (a && a.origin === location.origin && PAGE.test(a.pathname)) page(a.pathname).catch(function () { /* the click says so */ }); }, { passive: true });
-  window.HubInfo = { open: open };
+  window.HubInfo = { open: open, into: into, PAGE: PAGE };
 })();

@@ -47,10 +47,9 @@
   function forProject(p, b) { return [[PEN, "Rename", function () { rename(p, b); }], { now: p.c, name: "Colour", f: function (c) { recolor(p, c); } }, [SHARE, "Share", function () { share(p); }], [FOLD, "Move to folder\u2026", function () { where(b, p); }]].concat(p.id ? [[BIN, "Delete", function () { ask(p); }]] : []); }
   function forGroup(g, b) { return [[PEN, "Rename", function () { nameGroup(g, null, b); }], { now: g.c || "", none: 1, name: "Colour", f: function (c) { var G = groups(); G.forEach(function (x) { if (x.id === g.id) { if (c) x.c = c; else delete x.c; } }); if (jset(GK, G)) paint(); } }, [BIN, "Delete folder", function () { dropGroup(g); }]]; }
   function card(p) {
-    var d = el("div", "pj"), a = el("a"), b = el("button", "ib"), items = function () { return forProject(p, b); };
-    d.style.setProperty("--c", p.c); d.dataset.id = p.id || "home"; a.href = "notes?project=" + (p.id || "home"); a.draggable = false; a.appendChild(el("div", "pj-bk"));
-    p.notes.sort(function (x, y) { return y.updated - x.updated; }).slice(0, 3).forEach(function (n) { var s = el("span", "pj-sh"); s.setAttribute("aria-hidden", "true"); s.appendChild(el("b", "", String(n.title || "").trim() || "Untitled")); s.appendChild(el("span", "", words(n.html))); a.appendChild(s); });
-    a.appendChild(front(naming && !naming.sky && naming.p && naming.p.id === p.id ? naming : p.n, about(p))); d.appendChild(a); d.appendChild(more(b, p, items));
+    var d = el("div", "pj nb"), a = el("a"), b = el("button", "ib"), items = function () { return forProject(p, b); }, cv = front(naming && !naming.sky && naming.p && naming.p.id === p.id ? naming : p.n, about(p)), pl = el("i");
+    d.style.setProperty("--c", p.c); d.dataset.id = p.id || "home"; a.href = "notes?project=" + (p.id || "home"); a.draggable = false; a.append(el("div", "nb-pg"), el("div", "nb-rb"), cv); cv.classList.add("nb-cv"); pl.style.setProperty("--pc", p.c); pl.innerHTML = HomeOrbit.badge(p.c, "p" + p.id); cv.prepend(pl);
+    d.appendChild(a); d.appendChild(more(b, p, items));
     d.addEventListener("contextmenu", function (e) { e.preventDefault(); options(b, items()); });
     dragOf(d, p);
     return d;
@@ -95,7 +94,7 @@
   function orbit(L, G, first) {
     var home = L.filter(function (p) { return !p.g; }).map(projectPlanet).concat(G.map(function (g) { return groupPlanet(g, L); })).sort(late), it = home.filter(function (b) { return b.g && b.key === way[0]; })[0] || null; way = it ? [it.key] : [];
     var B = it ? L.filter(function (p) { return p.g === it.g.id; }).sort(late).map(projectPlanet) : home; HomeOrbit.draw(first ? [] : B, { at: way.join(), of: it ? it.key : orbit.was, rest: it ? it.href : "#all",
-      add: first ? null : function () { make(it ? it.g.id : null); }, still: function () { return !!menu; }, menu: function (b, at) { options(at, b.p ? forProject(b.p, at) : forGroup(b.g, at)); }, ready: function (b, d) { if (b.p) dragOf(d, b.p); else if (b.g) dropOn(d, b.g.id); } }); orbit.was = it ? it.key : "";
+      wait: first === "wait", add: first ? null : function () { make(it ? it.g.id : null); }, still: function () { return !!menu; }, menu: function (b, at) { options(at, b.p ? forProject(b.p, at) : forGroup(b.g, at)); }, ready: function (b, d) { if (b.p) dragOf(d, b.p); else if (b.g) dropOn(d, b.g.id); } }); orbit.was = it ? it.key : "";
     /* where you are, with the way back */
     var c = $("crumb"); c.hidden = !it; HomeOrbit.here($("crumb-p"), it); if (it) $("crumb-n").textContent = it.n;
     var e = $("err"); e.hidden = !first; if (first === "wait") { if (!e.querySelector(".hs-say")) e.innerHTML = '<span class="hs-say" role="status">Loading</span>'; } else if (first) e.replaceChildren(HubStates.problem(null, StudyHubSync.again));

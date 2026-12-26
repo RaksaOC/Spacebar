@@ -6,7 +6,7 @@
    Users never see which one answered: every stream is rebuilt to plain text events, errors are our own
    words, and the assistant doesn't name a model or company. */
 
-import { GROQ_STT, GROQ_TEXT, OPENROUTER_MODELS, QUICK } from "@/server/ai/models";
+import { GROQ_STT, GROQ_TEXT, OPENROUTER_MODELS, QUICK, VOICES } from "@/server/ai/models";
 import { aiDone, type AiUse } from "@/server/ai/usage";
 
 export type Part = { text?: string; inlineData?: { mimeType: string; data: string } };
@@ -128,6 +128,40 @@ export async function speechToText(audio: Uint8Array<ArrayBuffer>, mime: string,
   }
   aiDone(use, { status: 0 });
   return null;
+}
+
+/* Words read out, as one wav. Two hosts share a request, so they sound like one talk; the others are one voice. A number: it failed, with that status. */
+export type Line = { w: "a" | "b"; t: string };
+const CAST = {
+  hosts: { a: ["Sulafat", "warm and relaxed, explaining to a friend"], b: ["Puck", "curious and lively"] },
+  teller: { a: ["Achird", "clear, friendly and lively, explaining"] },
+  astronaut: { a: ["Leda", "small, curious and playful"] },
+} as const;
+export async function textToSpeech(cast: keyof typeof CAST, lines: Line[], use?: AiUse): Promise<Uint8Array<ArrayBuffer> | number> {
+  const key = process.env.GEMINI_API_KEY; let was = 502; if (!key) { aiDone(use, { status: 0 }); return was; }
+  const C: Record<string, readonly [string, string]> = CAST[cast], two = cast === "hosts" && new Set(lines.map((l) => l.w)).size === 2, name = (w: string) => (w === "b" ? "Ben" : "Ada");
+  const parts = lines.map((l) => ({ text: l.t, speech_metadata: { ...(two ? { speaker: name(l.w) } : {}), style: (C[l.w] ?? C.a)[1] } }));
+  const speechConfig = two ? { multiSpeakerVoiceConfig: { speakerVoiceConfigs: ["a", "b"].map((w) => ({ speaker: name(w), voiceConfig: { prebuiltVoiceConfig: { voiceName: C[w][0] } } })) } } : { voiceConfig: { voice: (C[lines[0].w] ?? C.a)[0] } };
+  for (const model of VOICES) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(90_000),
+      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseModalities: ["AUDIO"], speechConfig } }),
+    }).catch(() => null);
+    if (r?.ok) {
+      const j = (await r.json().catch(() => ({}))) as { candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[]; usageMetadata?: Chunk["usageMetadata"] };
+      const d = j.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+      if (d?.data) { aiDone(use, { status: 1, provider: "Gemini", model, tin: j.usageMetadata?.promptTokenCount ?? null, tout: j.usageMetadata?.candidatesTokenCount ?? null }); return wavOf(Buffer.from(d.data, "base64"), Number(/rate=(\d+)/.exec(d.mimeType ?? "")?.[1]) || 24_000); }
+      was = 502;
+    } else { was = r?.status === 429 ? 429 : 502; if (r) await failure(r, "Gemini voice"); }
+    use?.fails.push(`Gemini ${r?.status ?? "down"}`);
+  }
+  aiDone(use, { status: 0 }); return was;
+}
+/* bare 16 bit sound gets the 44 bytes that make it a wav */
+function wavOf(b: Buffer, rate: number): Uint8Array<ArrayBuffer> {
+  if (b.subarray(0, 4).toString("latin1") === "RIFF") return new Uint8Array(b);
+  const h = Buffer.alloc(44); h.write("RIFF", 0); h.writeUInt32LE(36 + b.length, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(b.length, 40);
+  return new Uint8Array(Buffer.concat([h, b]));
 }
 
 async function toMessages(o: Opts, groqKey?: string): Promise<Msg[]> {

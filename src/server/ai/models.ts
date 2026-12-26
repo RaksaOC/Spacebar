@@ -6,5 +6,7 @@ export const QUICK = "gemini-3.5-flash-lite";
 export const WRITER = process.env.LESSON_MODEL || "gemini-3.6-flash", WRITER_ALSO = ["gemini-3.8-flash", QUICK];
 /** Groq: text, and speech to text. */
 export const GROQ_TEXT = "openai/gpt-oss-20b", GROQ_STT = "whisper-large-v3-turbo";
+/** Gemini: reads words out, the cheap one first. */
+export const VOICES = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
 /** OpenRouter: only free ones, the account has no credit. */
 export const OPENROUTER_MODELS = ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "openrouter/free"];

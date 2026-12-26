@@ -1,17 +1,17 @@
-/* A lesson from a PDF. The pages are read on this device; the AI (src/app/api/lesson-make) first makes a plan, which the person can change, then writes one chapter
+/* A lesson from a PDF, or from a note: { name, note: [its words, in parts] }, which has no pages to show or to take pictures from. The pages are read on this device; the AI (src/app/api/lesson-make) first makes a plan, which the person can change, then writes one chapter
    at a time with its quiz, and an exam. Its demos are run once in a sealed frame before anyone sees them: one that breaks goes back to be fixed.
    LessonMake.open(file, { post, ic, el, store, add(null, fill), toast }) */
 (function () {
   "use strict";
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }, F = window.LessonFormat;
   var CSS = ".lm{width:min(620px,calc(100vw - 24px))}.lm .dlg-b{display:grid;gap:14px}.lm label{display:grid;gap:6px;font-weight:700;font-size:13.5px}.lm input,.lm textarea{font:inherit;font-weight:500;font-size:14.5px;color:var(--ink);background:var(--bg);border:1px solid var(--nb);border-radius:10px;padding:9px 12px;min-width:0}.lm textarea{min-height:76px;resize:vertical}.lm p{margin:0;color:var(--muted);font-size:14px}.lm .bad{color:var(--ink);font-weight:600}.lm-f{display:flex;gap:10px;justify-content:flex-end;align-items:center}.lm-f span{margin-right:auto;font-size:13px;color:var(--muted)}" +
-    ".lm-cs{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:46vh;overflow:auto}.lm-cs li{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}.lm-cs .pg{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted)}.lm-cs .pg input{width:54px;text-align:center;padding:9px 4px}" +
+    ".lm-cs{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:46vh;overflow:auto}.lm-cs li{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}.lm-cs .pg:not([hidden]){display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted)}.lm-cs .pg input{width:54px;text-align:center;padding:9px 4px}" +
     ".lm-go li{grid-template-columns:22px 1fr auto;font-size:14.5px;padding:7px 2px}.lm-go i{width:16px;height:16px;border-radius:50%;border:2px solid var(--nb)}.lm-go .on i{border-color:var(--acc);border-right-color:transparent;animation:lm-s .8s linear infinite}.lm-go .ok i{background:var(--acc);border-color:var(--acc)}.lm-go .no i{border-style:dashed}.lm-go small{color:var(--muted);font-size:13px}@keyframes lm-s{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.lm-go .on i{animation:none}}@media (max-width:560px){.lm-cs:not(.lm-go) li{grid-template-columns:1fr auto}.lm-cs:not(.lm-go) li .pg{grid-row:2}}";
 
   function open(file, X) {
     if (!document.getElementById("lm-css")) { var st = document.createElement("style"); st.id = "lm-css"; st.textContent = CSS; document.head.appendChild(st); }
     var d = X.el("dialog", "dlg lm"), task = null, doc = null, T = [], plan = null, wish = "", ctrl = new AbortController(), over = false, working = false;
-    d.innerHTML = '<div class="dlg-h"><h3>Lesson from a PDF</h3><button class="ib" type="button" data-x aria-label="Close">' + X.ic("x") + '</button></div><div class="dlg-b"></div>'; var body = d.querySelector(".dlg-b");
+    d.innerHTML = '<div class="dlg-h"><h3>Lesson from a ' + (file.note ? "note" : "PDF") + '</h3><button class="ib" type="button" data-x aria-label="Close">' + X.ic("x") + '</button></div><div class="dlg-b"></div>'; var body = d.querySelector(".dlg-b");
     document.body.appendChild(d); d.showModal();
     var leave = function (e) { if (working) e.preventDefault(); }; addEventListener("beforeunload", leave);
     d.addEventListener("cancel", function (e) { if (working) e.preventDefault(); }); d.querySelector("[data-x]").addEventListener("click", function () { d.close(); });
@@ -21,7 +21,7 @@
 
     /* ---------- the document ---------- */
     body.innerHTML = "<p>Reading the pages\u2026</p>";
-    import("/viewers/pdf.js").then(function (v) { return v.open(file); }).then(function (t) { task = t; t.onPassword = function () { fail(new Error("This PDF has a password. Save a copy without one first.")); t.destroy(); }; return t.promise; }).then(function (x) {
+    if (file.note) { file.note.forEach(function (t, i) { T[i + 1] = t; }); doc = { numPages: file.note.length, getPage: function () { return Promise.reject(new Error()); } }; ask(); } else import("/viewers/pdf.js").then(function (v) { return v.open(file); }).then(function (t) { task = t; t.onPassword = function () { fail(new Error("This PDF has a password. Save a copy without one first.")); t.destroy(); }; return t.promise; }).then(function (x) {
       doc = x; if (doc.numPages > 400) throw new Error("This PDF has " + doc.numPages + " pages. Split it into parts of up to 400.");
       var n = 1; return (function next() { if (over || n > doc.numPages) return; return doc.getPage(n).then(function (p) { return p.getTextContent(); }).then(function (c) { var y = null, s = ""; c.items.forEach(function (i) { if (y !== null && Math.abs(i.transform[5] - y) > 2 && !/\n$/.test(s)) s += "\n"; s += i.str + (i.hasEOL ? "\n" : ""); y = i.transform[5]; }); T[n] = s.replace(/[ \t]+/g, " ").trim(); body.firstChild.textContent = "Reading page " + n + " of " + doc.numPages; n++; return next(); }); })();
     }).then(function () { if (!over) ask(); }).catch(fail);
@@ -35,12 +35,12 @@
     }
     function b64(b) { return new Promise(function (ok, no) { var f = new FileReader(); f.onload = function () { ok(f.result.split(",")[1]); }; f.onerror = no; f.readAsDataURL(b); }); }
     /* small pictures for the AI: the pages with the least words first, those say the most with a picture */
-    function looks(a, b, max, width) { var L = []; for (var i = a; i <= b; i++) L.push(i); L.sort(function (x, y) { return (T[x] || "").length - (T[y] || "").length; }); L = L.slice(0, max).sort(function (x, y) { return x - y; }); return L.reduce(function (p, n) { return p.then(function (o) { return over ? o : draw(n, width, null, "image/jpeg", 0.6).then(function (r) { return b64(r.blob); }).then(function (s) { o.push({ n: n, data: s }); return o; }, function () { return o; }); }); }, Promise.resolve([])); }
+    function looks(a, b, max, width) { if (file.note) return Promise.resolve([]); var L = []; for (var i = a; i <= b; i++) L.push(i); L.sort(function (x, y) { return (T[x] || "").length - (T[y] || "").length; }); L = L.slice(0, max).sort(function (x, y) { return x - y; }); return L.reduce(function (p, n) { return p.then(function (o) { return over ? o : draw(n, width, null, "image/jpeg", 0.6).then(function (r) { return b64(r.blob); }).then(function (s) { o.push({ n: n, data: s }); return o; }, function () { return o; }); }); }, Promise.resolve([])); }
 
     /* ---------- what they want ---------- */
     function ask() {
       body.innerHTML = '<p></p><label>Anything it should do?<textarea maxlength="1000" placeholder="Focus on the exam topics, explain the maths slowly, keep it short\u2026"></textarea></label><div class="lm-f"><span></span><button type="button" class="btn primary">Plan it</button></div>';
-      body.firstChild.textContent = file.name + ", " + doc.numPages + (doc.numPages === 1 ? " page" : " pages"); fetch("/api/credits", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { var s = body.querySelector(".lm-f span"); if (c && s) s.textContent = c.left.toLocaleString() + " AI credits left"; }).catch(function () {});
+      body.firstChild.textContent = file.note ? file.name : file.name + ", " + doc.numPages + (doc.numPages === 1 ? " page" : " pages"); fetch("/api/credits", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { var s = body.querySelector(".lm-f span"); if (c && s) s.textContent = c.left.toLocaleString() + " AI credits left"; }).catch(function () {});
       body.querySelector("textarea").focus(); body.querySelector(".primary").addEventListener("click", function () {
         wish = body.querySelector("textarea").value.trim(); body.innerHTML = "<p>Reading it and planning the chapters\u2026</p>"; var n = doc.numPages, words = T.join("").length, all = text(1, n); if (all.length > 380000) { var each = Math.floor(380000 / n); all = ""; for (var i = 1; i <= n; i++) all += "[Page " + i + "]\n" + (T[i] || "").slice(0, each) + "\n\n"; }
         (words / n < 150 ? looks(1, n, 20, 560) : Promise.resolve([])).then(function (P) { return post({ step: "outline", count: n, text: all, wish: wish, pages: P }); }).then(function (o) { if (over) return; plan = o; review(); }).catch(fail);
@@ -51,7 +51,7 @@
       var N = doc.numPages; body.innerHTML = '<label>Title<input data-t maxlength="200"></label><ol class="lm-cs"></ol><div class="lm-f"><span></span><button type="button" class="btn primary">Make the lesson</button></div>'; body.querySelector("[data-t]").value = F.bare(plan.title); var ol = body.querySelector("ol"), note = body.querySelector(".lm-f span");
       var count = function () { var k = ol.children.length; body.querySelector(".primary").disabled = !k; note.textContent = k ? "About " + (k * 30 + 5) + " credits" : ""; };
       plan.chapters.slice(0, 14).forEach(function (c) {
-        var li = X.el("li", "", '<input data-c maxlength="200" aria-label="Chapter"><span class="pg">p. <input data-a inputmode="numeric" aria-label="First page"> \u2013 <input data-b inputmode="numeric" aria-label="Last page"></span><button class="ib" type="button" aria-label="Leave out">' + X.ic("x") + "</button>"); li._c = c; var p = Array.isArray(c.pages) ? c.pages : [1, N];
+        var li = X.el("li", "", '<input data-c maxlength="200" aria-label="Chapter"><span class="pg"' + (file.note ? " hidden" : "") + '>p. <input data-a inputmode="numeric" aria-label="First page"> \u2013 <input data-b inputmode="numeric" aria-label="Last page"></span><button class="ib" type="button" aria-label="Leave out">' + X.ic("x") + "</button>"); li._c = c; var p = Array.isArray(c.pages) ? c.pages : [1, N];
         li.querySelector("[data-c]").value = F.bare(c.title); li.querySelector("[data-a]").value = Math.max(1, Math.min(N, +p[0] || 1)); li.querySelector("[data-b]").value = Math.max(1, Math.min(N, +p[1] || N)); li.querySelector("button").addEventListener("click", function () { li.remove(); count(); }); ol.appendChild(li);
       }); count();
       body.querySelector(".primary").addEventListener("click", function () {
@@ -67,7 +67,7 @@
       function chapter(i) {
         var c = C[i], n = i + 1, a = c.pages[0], b = c.pages[1]; li(i, "on", "writing");
         return looks(a, b, 16, 640).then(function (P) { return post({ step: "chapter", outline: plan, i: i, wish: wish, text: text(a, b), pages: P }); }).then(function (r) { li(i, "on", "pictures"); return figures(r.blocks, pics).then(function () { return r.blocks; }); }).then(function (B) {
-          li(i, "on", "quiz"); var ch = { id: "ch" + n, num: "Chapter " + n, title: esc(c.title), refs: ["Pages " + a + "\u2013" + b], blocks: B };
+          li(i, "on", "quiz"); var ch = { id: "ch" + n, num: "Chapter " + n, title: esc(c.title), refs: file.note ? [] : ["Pages " + a + "\u2013" + b], blocks: B };
           return post({ step: "quiz", text: F.chapterText(ch), wish: wish }).catch(function (e) { if (e.name === "AbortError") throw e; return {}; }).then(function (q) {
             var k = B.filter(function (x) { return x.type === "section"; }).length + 1; if (q.quiz && q.quiz.length) B.push({ type: "section", id: F.newId(), title: n + "." + k + " Check yourself", blocks: [{ type: "quiz", id: F.newId(), quiz: String(n) }] });
             if (Array.isArray(q.recap) && q.recap.length) B.push({ type: "recap", id: F.newId(), title: "Chapter " + n + " in short", blocks: [{ type: "list", id: F.newId(), items: q.recap.map(String) }] }); made[i] = { ch: ch, quiz: q.quiz }; li(i, "ok");

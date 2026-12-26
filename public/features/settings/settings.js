@@ -1,4 +1,4 @@
-/* Settings: one dialog for what used to be spread over menus. HubSettings.open("look") opens it at a section; sync.js loads this file the
+/* Settings: one dialog for everything that can be set, and what there is to read about the app. HubSettings.open("look") opens it at a section; sync.js loads this file the
    first time someone asks for it. What a setting does stays where it was (themes.js, focus-timer.js, notes/app, offline.js, backup.js,
    connect.js): this file only shows it and changes the same saved values. */
 (function () {
@@ -10,19 +10,20 @@
   var I = {
     me: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5"/>', look: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.5 0 2-1 1.6-2.2-.5-1.5.3-2.8 2-2.8h1.9c1.9 0 3-1.3 3-3.2 0-5-3.8-8.8-8.5-8.8z"/><path d="M8 11h.01M11 7.5h.01M15.5 8.5h.01" stroke-width="2.8"/>',
     ai: '<path d="M12 3.5l2 6.5 6.5 2-6.5 2-2 6.5-2-6.5-6.5-2 6.5-2z"/>', act: '<rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01" />',
-    write: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>', keys: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>', agents: '<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 8V4.5M9 13h.01M15 13h.01M2.5 12.5v3M21.5 12.5v3"/>',
+    write: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>', keys: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>',
     data: '<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>', about: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
-    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', moon: '<path d="M20.4 14.5A8.5 8.5 0 0 1 9.5 3.6a8.5 8.5 0 1 0 10.9 10.9z"/>', sys: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6"/>', to: '<path d="M9 5l7 7-7 7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>'
+    "new": '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7 4.5S10 2.5 12 7c2-4.5 5-4 5-2.5S15 7 12 7"/>', faq: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.5M12 16.5h.01"/>', privacy: '<path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2.2 2.2L15.2 10"/>', terms: '<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M9.5 12h6M9.5 16h6"/>', credits: '<path d="M12 20s-7.5-4.5-7.5-10A4 4 0 0 1 12 7.5 4 4 0 0 1 19.5 10c0 5.5-7.5 10-7.5 10z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', moon: '<path d="M20.4 14.5A8.5 8.5 0 0 1 9.5 3.6a8.5 8.5 0 1 0 10.9 10.9z"/>', sys: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
   var ic = function (n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[n] + "</svg>"; };
   function el(t, c, h) { var e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; if (t === "button") e.type = "button"; return e; }
   var asked = {}; function load(has, src) { return window[has] ? Promise.resolve() : asked[src] || (asked[src] = new Promise(function (ok, no) { var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = function () { delete asked[src]; no(); }; document.head.appendChild(s); })); }
 
   /* ---------- the controls ---------- */
-  function row(name, sub, c) { var r = el("div", "r"), t = el("span", "", "<b>" + esc(name) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "")); r.appendChild(t); if (c) { r.appendChild(c); if (/^(select|button)$/i.test(c.tagName) && !c.textContent.trim() || c.tagName === "SELECT") c.setAttribute("aria-label", name); } main.appendChild(r); return r; }
+  function row(name, sub, c) { var r = el("div", "r"), t = el("span", "", "<b>" + esc(name) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "")); r.appendChild(t); if (c) { r.appendChild(c); if (c.tagName === "HUB-SELECT" || c.tagName === "BUTTON" && !c.textContent.trim()) c.setAttribute("aria-label", name); } main.appendChild(r); return r; }
   function btn(t, f, cls) { var b = el("button", "keycap" + (cls ? " " + cls : ""), esc(t)); b.addEventListener("click", function () { f(b); }); return b; }
-  function toggle(on, f) { var b = el("button", "sw"); b.setAttribute("role", "switch"); b.setAttribute("aria-checked", !!on); b.addEventListener("click", function () { on = !on; b.setAttribute("aria-checked", on); var r = f(on); if (r && r.then) r.then(function (v) { on = !!v; b.setAttribute("aria-checked", on); }); }); return b; }
-  function pick(list, v, f) { var s = el("select"); list.forEach(function (o) { var x = el("option"); x.value = o[0]; x.textContent = o[1]; x.selected = String(o[0]) === String(v); s.appendChild(x); }); s.addEventListener("change", function () { f(s.value); }); return s; }
+  function toggle(on, f) { var b = el("button", "sw"); b.setAttribute("role", "switch"); b.setAttribute("aria-checked", !!on); b.addEventListener("click", function () { on = !on; b.setAttribute("aria-checked", on); var r = f(on); if (r && r.then) r.then(function (v) { on = !!v; b.setAttribute("aria-checked", on); }); }); b.set = function (v) { on = !!v; b.setAttribute("aria-checked", on); }; return b; }
+  function pick(list, v, f) { var s = el("hub-select"); list.forEach(function (o) { var x = el("option"); x.value = o[0]; x.textContent = o[1]; x.selected = String(o[0]) === String(v); s.appendChild(x); }); s.addEventListener("change", function () { f(s.value); }); return s; }
   /* one of a few; arrow keys move between them */
   function group(box, name, v, f) {
     var B = [].slice.call(box.children), set = function (x) { v = x; B.forEach(function (b) { var on = b.dataset.v === v; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; }); }; box.setAttribute("role", "radiogroup"); box.setAttribute("aria-label", name); B.forEach(function (b) { b.setAttribute("role", "radio"); }); set(v);
@@ -51,7 +52,7 @@
   /* ---------- the sections ---------- */
   /* a switch: the colour of its stem and of its housing. And the profiles of keycap.css */
   var CAPS = [["space", "Spacebar"], ["cherry", "Cherry"], ["oem", "OEM"], ["sa", "SA"], ["mt3", "MT3"], ["kat", "KAT"], ["dsa", "DSA"], ["xda", "XDA"], ["mda", "MDA"], ["low", "Low profile"], ["pudding", "Pudding"], ["type", "Typewriter"]];
-  var IN = function () { return !!A.user(); }, LABEL = { notes: "Notes AI", lesson: "Lesson AI", ask: "Ask first", voice: "Voice notes", photo: "Photo to text", all: "Ask all my notes", "lesson-make": "Making lessons" };
+  var IN = function () { return !!A.user(); }, LABEL = { notes: "Notes AI", lesson: "Lesson AI", ask: "Ask first", voice: "Voice notes", photo: "Photo to text", all: "Ask all my notes", "lesson-make": "Making lessons", teach: "Teach it back", "note-make": "Turn into", say: "Voices" };
   /* the profiles: each tile wears its own */
   function keycaps() {
     var R = document.documentElement, k = el("div", "kbc", CAPS.map(function (c) { return '<button type="button" data-v="' + c[0] + '" data-caps="' + c[0] + '"><i aria-hidden="true"><b class="keycap">Q</b><b class="keycap">W</b><b class="keycap go">\u21b5</b></i><span>' + c[1] + "</span></button>"; }).join("")); head("Keycaps");
@@ -60,12 +61,27 @@
       [].forEach.call(k.querySelectorAll('[data-v="' + v + '"] .keycap'), function (b, i) { setTimeout(function () { b.classList.add("hit"); if (window.HubSound && HubSound.prefs().on) HubSound.tap(i === 2 ? "enter" : 1); setTimeout(function () { b.classList.remove("hit"); }, 110); }, i * 90); });
     }));
   }
-  function sounds() {
-    var H = HubSound, p = H.prefs(), vol = el("input"); head("Switch sounds"); row("Sound", "While you type", toggle(p.on, function (v) { H.set("on", v); if (v) H.run(H.prefs().sw); }));
+  function sounds(box) {
+    var H = HubSound, p = H.prefs(), vol = el("input"), was = main; main = box;
     /* a click plays a few keys, on or off */
     var g = el("div", "kbs", H.switches.map(function (s) { return '<button type="button" data-v="' + s[0] + '">' + H.look(s[0]) + "<span><b>" + esc(s[1]) + "</b><small>" + s[2] + "</small></span></button>"; }).join("")); main.appendChild(group(g, "Switches", p.sw, function (v) { H.set("sw", v); H.run(v); }));
-    vol.type = "range"; vol.min = 5; vol.max = 100; vol.value = p.vol; vol.setAttribute("aria-label", "Volume"); vol.addEventListener("input", function () { H.set("vol", +vol.value); }); vol.addEventListener("change", function () { H.run(H.prefs().sw); }); row("Volume", "", vol);
+    vol.type = "range"; vol.min = 5; vol.max = 100; vol.value = p.vol; vol.setAttribute("aria-label", "Volume"); vol.addEventListener("input", function () { H.set("vol", +vol.value); }); vol.addEventListener("change", function () { H.run(H.prefs().sw); }); row("Volume", "", vol); main = was;
+    return { on: function () { return H.prefs().on; }, set: function (v) { H.set("on", v); if (v) H.run(H.prefs().sw); } };
   }
+  /* a part of a section with a switch of its own, faded while that is off. What is in it comes when it is nearly in sight.
+     get: its scripts, or a function that fetches them; fill(box, say) puts it there and gives { on(), set(v) }; it calls say() when it may have been turned on or off in another way */
+  function part(name, on, get, fill) {
+    var p = el("section", "pt"), box = el("div", "in"), api = null, wait = null, sw = toggle(on, function (v) { p.classList.toggle("off", !v); bring().then(function () { api.set(v); say(); }, function () { say(); }); }), h = el("div", "pt-h", "<h3>" + esc(name) + "</h3>"); sw.setAttribute("aria-label", name); h.appendChild(sw); p.append(h, box); p.classList.toggle("off", !on); main.appendChild(p);
+    function say() { var v = api ? !!api.on() : false; if (sw.getAttribute("aria-checked") !== String(v)) sw.set(v); p.classList.toggle("off", !v); }
+    function bring() {
+      return wait || (wait = (typeof get === "function" ? get() : get.reduce(function (q, f) { return q.then(function () { return load(f[0], f[1]); }); }, Promise.resolve())).then(function (m) { box.textContent = ""; api = typeof get === "function" ? fill(box, m) : fill(box, function () { if (api) say(); }); say(); }, function (e) { wait = null; box.replaceChildren(HubStates.problem(new TypeError("no script"), bring)); throw e; }));
+    }
+    box.appendChild(HubStates.skeleton("list", 3)); var eye = new IntersectionObserver(function (e) { if (e.some(function (x) { return x.isIntersecting; })) { eye.disconnect(); bring().catch(function () { /* the box says so */ }); } }, { root: main, rootMargin: "400px" }); eye.observe(p);
+  }
+  /* something that is styled by the page: it stays outside the shadow root, and shows in the box */
+  var slots = 0; function light(box, x) { var s = el("slot"); s.name = x.slot = "p" + ++slots; root.host.appendChild(x); box.appendChild(s); }
+  /* one of the pages about the app, written out here */
+  function page(k) { return function () { need("HubInfo", "/features/info/info.js", function () { var b = el("div"), go = function () { HubInfo.into(b, "/" + k).catch(function () { var n = el("div"); b.replaceWith(n); b = n; n.appendChild(HubStates.problem(new TypeError("no page"), function () { var m = el("div"); b.replaceWith(m); b = m; go(); })); }); }; main.appendChild(b); go(); }); }; }
   var S = [
     ["me", "Account", function () {
       var u = A.user(); if (!u) { row("You\u2019re not signed in", "Your notes stay in this browser", btn("Sign in", function () { A.signIn(); }, "go")); return; }
@@ -77,20 +93,25 @@
     ["look", "Appearance", function () {
       var L = window.HubLooks; if (!L) return;
       row("Mode", "", seg("Mode", [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["", "System", "sys"]], L.mode(), function (v) { L.setMode(v); paintLooks(); }));
-      row("Pets", "", btn("Choose", card("HubPet", [["PetArt", "/features/focus/pet-art.js"], ["HubPet", "/features/focus/pet.js"]]))); row("Background", "", btn("Choose", card("HubAmbience", [["HubAmbience", "/features/focus/ambience.js"]])));
-      row("On-screen keyboard", "", btn(document.querySelector(".kb") ? "Close" : "Open", function (b) { b.disabled = true; import("/features/keyboard/keyboard.js").then(function (m) { close(); m.open(toast); }).catch(function () { b.disabled = false; fail(); }); }));
       var g = el("div", "lk", L.list.map(function (l) { return '<button type="button" data-v="' + l.id + '" title="' + esc(l.note) + '"><i></i><span>' + esc(l.name) + "</span></button>"; }).join("")); head("Theme"); main.appendChild(group(g, "Theme", L.now(), function (v) { L.choose(v); }));
       function paintLooks() { ink(); [].forEach.call(g.children, function (b, i) { var c = L.list[i].sw[L.dark() ? "d" : "l"], s = b.firstChild.style; s.setProperty("--a", c[0]); s.setProperty("--b", c[1]); s.setProperty("--c", L.list[i].id ? c[2] : c[1]); }); } paintLooks();
-      keycaps(); need("HubSound", "/shared/ui/sound.js", sounds);
+      keycaps();
+      part("Switch sounds", !!get("hub-sound", {}).on, [["HubSound", "/shared/ui/sound.js"]], sounds);
+      part("On-screen keyboard", !!document.querySelector(".kb"), function () { return import("/features/keyboard/keyboard.js"); }, function (box, m) { light(box, m.inside()); return { on: m.isOpen, set: function (v) { if (v !== m.isOpen()) m.open(toast); } }; });
+      var dock = ["HubDock", "/shared/ui/dock-card.js"], pets = get("hub-pets", {});
+      part("Pets", !pets.hide && !!(pets.on || []).length, [dock, ["PetArt", "/features/focus/pet-art.js"], ["HubPet", "/features/focus/pet.js"]], function (box, say) { light(box, HubPet.inside(say)); return { on: HubPet.shown, set: HubPet.show }; });
+      part("Background", !!get("hub-ambience", {}).id, [dock, ["HubAmbience", "/features/focus/ambience.js"]], function (box, say) { light(box, HubAmbience.inside(say)); return { on: function () { return !!HubAmbience.id(); }, set: HubAmbience.show }; });
     }],
-    ["ai", "AI usage", function () {
-      var box = el("div"); main.appendChild(box);
-      HubStates.load(box, { wait: "page", n: 6, small: true, get: function () { return HubStates.fetch("/api/credits"); }, show: function (j) {
+    ["ai", "AI", function (o) {
+      var box = el("div"), ag; if (IN()) main.appendChild(box);
+      if (IN()) HubStates.load(box, { wait: "page", n: 6, small: true, get: function () { return HubStates.fetch("/api/credits"); }, show: function (j) {
         var n = function (x) { return x.toLocaleString("en"); }, by = j.by || [], top = by.length ? by[0].n : 1;
         box.innerHTML = '<p class="big"><b>' + n(j.left) + "</b><span>of " + n(j.limit) + ' credits left</span></p><i class="bar"><s style="width:' + Math.round(100 * j.left / (j.limit || 1)) + '%"></s></i><p class="sub">Starts again on ' + new Date(j.resets).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" }) + "</p>" +
           (by.length ? '<h3>This month</h3><div class="by">' + by.map(function (x) { return "<span>" + esc(LABEL[x.tool] || x.tool) + '</span><i><s style="width:' + Math.max(3, Math.round(100 * x.n / top)) + '%"></s></i><b>' + n(x.n) + "</b>"; }).join("") + "</div>" : "");
       } });
-    }, IN],
+      /* the AI agents that can get into the notes, and how to add one */
+      head("Agents"); ag = main.lastChild; ag.classList.add("ag"); need("HubConnect", "/features/account/connect.js", function () { var b = el("div"); main.appendChild(b); HubConnect.into(b); if (o === "agents") ag.scrollIntoView(); });
+    }],
     ["act", "Activity", function () {
       need("HubFocus", "/features/focus/focus-timer.js", function () { var F = HubFocus, h = el("div", "heat", F.stats()), s = F.prefs(); if (!root.getElementById("ft-css")) { var c = document.getElementById("ft-css"); if (c) root.insertBefore(c.cloneNode(true), D); } main.appendChild(h);
         head("Focus timer"); [["f", "Focus"], ["s", "Short break"], ["l", "Long break"]].forEach(function (x) { row(x[1], "", step(s[x[0]], 1, 180, "min", function (v) { F.set(x[0], v); })); });
@@ -110,7 +131,6 @@
       var box = el("div", "ks"), show = function (v) { (v === "les" ? load("AnnTools", "/features/lessons/frame/ann-tools.js") : Promise.resolve()).then(function () { var K = v === "les" ? AnnTools.TOOLS.map(function (t) { return [t.n, t.k]; }).concat([["Back to Select", "Esc"], ["Undo / redo", MOD + "Z / " + (MAC ? "\u21e7\u2318Z" : "Ctrl+Y")], ["Search this lesson", "Space or /"], ["AI assistant", MOD + "J"], ["Show or hide the list", MOD + "\\"], ["New note", "Alt+N"]]) : N; box.innerHTML = K.map(function (k) { return "<div><span>" + esc(k[0]) + "</span><kbd>" + esc(k[1]) + "</kbd></div>"; }).join(""); }, fail); };
       var s = seg("Shortcuts for", [["note", "Notes"], ["les", "Lessons"]], o || "note", show); s.style.width = "max-content"; main.appendChild(s); main.appendChild(box); show(o || "note");
     }],
-    ["agents", "Agents", function () { need("HubConnect", "/features/account/connect.js", function () { var box = el("div"); main.appendChild(box); HubConnect.into(box); }); }],
     ["data", "Data", function () {
       var app = el("div"), more = [["LessonFormat", "/features/lessons/lesson-format.js"], ["LessonStore", "/features/lessons/lesson-store.js"], ["NoteClean", "/features/notes/note-clean.js"], ["HubBackup", "/shared/core/backup.js"]], ready = function (f) { return function () { more.reduce(function (p, x) { return p.then(function () { return load(x[0], x[1]); }); }, Promise.resolve()).then(f, function () { toast("That didn\u2019t load. Check your connection."); }); }; };
       row("Back up all notes", "Notes and folders in one file, without your files", btn("Download", ready(function () { HubBackup.save(toast); }))); var rs = btn("Choose a file", ready(function () { HubBackup.pick(toast); })); rs.addEventListener("pointerenter", ready(function () {}), { once: true }); row("Restore a backup", "Newer notes here are kept", rs);
@@ -122,15 +142,17 @@
         var was = main, mb = function (b) { return b && b < 1048576 ? "under 1 MB" : Math.round(b / 1048576) + " MB"; }; main = fr; fr.textContent = ""; row("Files in your account", mb(x[0].used) + " of " + mb(x[0].max) + ", up to " + mb(x[0].one) + " each");
         if (x[1].length) { var b = btn("Save to my account", function () { b.disabled = true; HubFiles.claim().then(paintF); }); row(x[1].length + (x[1].length === 1 ? " file is" : " files are") + " only in this browser", "", b); } main = was; } }); }; paintF(); }
     }],
-    ["about", "About", function () { var tr = el("button", "r lnk", "<span><b>Take the tour</b></span>" + ic("to")); tr.addEventListener("click", function () { try { sessionStorage.setItem("hub-tour", "{}"); } catch (e) { return fail(); } location.href = "/projects"; }); main.appendChild(tr); var nw = el("button", "r lnk", "<span><b>What\u2019s new</b></span>" + ic("to")); nw.addEventListener("click", function () { load("HubNews", "/features/news/news.js").then(function () { var d = main.closest("dialog"); if (d) d.close(); HubNews.open(); }, fail); }); main.appendChild(nw); [["about", "About Spacebar"], ["faq", "Questions"], ["privacy", "Privacy"], ["terms", "Terms"], ["credits", "Credits"]].forEach(function (p) { var r = el("button", "r lnk", "<span><b>" + p[1] + "</b></span>" + ic("to")); r.addEventListener("click", function () { load("HubInfo", "/features/info/info.js").then(function () { HubInfo.open("/" + p[0]); }, fail); }); main.appendChild(r); }); }]
+    ["about", "About", function () {
+      row("Take the tour", "", btn("Start", function () { try { sessionStorage.setItem("hub-tour", "{}"); } catch (e) { return fail(); } location.href = "/projects"; })); page("about")();
+    }],
+    ["new", "What\u2019s new", function () { need("HubNews", "/features/news/news.js", function () { var b = el("div"), x = el("div"); HubNews.into(x); light(b, x); row("With pictures", "", btn("Play", function () { close(); HubNews.open(); })); main.appendChild(b); }); }],
+    ["faq", "Questions", page("faq")], ["privacy", "Privacy", page("privacy")], ["terms", "Terms", page("terms")], ["credits", "Credits", page("credits")]
   ];
   /* a section that needs a script of its own: it shows that it's on its way, and has "Try again" when it doesn't come */
   function need(has, src, f) {
     var my = turn, box = el("div"); if (!window[has]) main.appendChild(box);
     HubStates.load(box, { wait: "page", n: 5, small: true, get: function () { return load(has, src).catch(function () { throw new TypeError("no script"); }); }, show: function () { if (my !== turn) return; box.remove(); f(); } });
   }
-  /* the card a tool opens at the bottom of the page: settings makes room for it */
-  function card(has, files) { return function (b) { b.disabled = true; [["HubDock", "/shared/ui/dock-card.js"]].concat(files).reduce(function (p, f) { return p.then(function () { return load(f[0], f[1]); }); }, Promise.resolve()).then(function () { close(); window[has].open(); }, function () { b.disabled = false; fail(); }); }; }
   function fail() { toast("That didn\u2019t load. Check your connection."); }
 
   /* ---------- the dialog ---------- */
@@ -138,9 +160,10 @@
   var SHEET = null, HREF = "/features/settings/settings.css", KEYS = "/shared/styles/keycap.css"; if (window.CSSStyleSheet && "replaceSync" in CSSStyleSheet.prototype) Promise.all([KEYS, HREF].map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw r; return r.text(); }); })).then(function (t) { var s = new CSSStyleSheet(); s.replaceSync(t.join("\n")); SHEET = s; }).catch(function () { /* the link does it */ });
   function ink() { var h = root.host, d = window.HubLooks ? HubLooks.dark() : document.documentElement.getAttribute("data-theme") === "dark"; h.toggleAttribute("data-dark", d); h.toggleAttribute("data-ink", d && !getComputedStyle(document.documentElement).getPropertyValue("--hi").trim()); }
   function show(k, o) {
+    if (k === "agents") { k = "ai"; o = "agents"; }
     var s = S.filter(function (x) { return x[0] === k && (!x[3] || x[3]()); })[0] || S[1]; now = s[0]; turn++; if (window.HubApp) HubApp.changed = null;
     [].forEach.call(root.querySelectorAll("nav button"), function (b) { if (b.dataset.s === now) { b.setAttribute("aria-current", "page"); b.scrollIntoView({ block: "nearest", inline: "center" }); } else b.removeAttribute("aria-current"); });
-    main.textContent = ""; main.scrollTop = 0; main.appendChild(el("h2", "", s[1])); s[2](o);
+    main.textContent = ""; main.scrollTop = 0; root.host.replaceChildren(); main.appendChild(el("h2", "", s[1])); s[2](o);
   }
   function close() { if (D) D.close(); }
   function open(k, o) {
@@ -148,7 +171,7 @@
     var host = el("div"), css = el("link"); root = host.attachShadow({ mode: "open" }); css.rel = "stylesheet"; css.href = HREF; if (!SHEET) { var kc = el("link"); kc.rel = "stylesheet"; kc.href = KEYS; root.append(kc); }
     D = el("dialog", "", '<nav aria-label="Settings"><h1>Settings</h1>' + S.filter(function (s) { return !s[3] || s[3](); }).map(function (s) { return '<button type="button" data-s="' + s[0] + '">' + ic(s[0]) + s[1] + "</button>"; }).join("") + '</nav><main tabindex="-1"></main><button type="button" class="x" aria-label="Close" title="Close">' + ic("x") + "</button>");
     D.setAttribute("aria-label", "Settings"); main = D.querySelector("main"); HubStates.dress(root); if (SHEET) { root.adoptedStyleSheets = [SHEET]; root.append(D); } else root.append(css, D); document.body.appendChild(host); var d = D;
-    d.addEventListener("click", function (e) { var b = e.target.closest("[data-s]"); if (b) return show(b.dataset.s); if (e.target === d || e.target.closest(".x")) d.close(); });
+    d.addEventListener("click", function (e) { var a = e.composedPath().filter(function (x) { return x.tagName === "A"; })[0], to = a && !e.metaKey && !e.ctrlKey && a.origin === location.origin && /^\/(about|faq|privacy|terms|credits|connect)$/.exec(a.pathname); if (to) { e.preventDefault(); return show(to[1] === "connect" ? "agents" : to[1]); } var b = e.target.closest("[data-s]"); if (b) return show(b.dataset.s); if (e.target === d || e.target.closest(".x")) d.close(); });
     d.addEventListener("close", function () { D = null; turn++; if (window.HubApp) HubApp.changed = null; host.remove(); }); host.addEventListener("keydown", function (e) { e.stopPropagation(); }); /* the page has keys of its own */
     var go = function () { if (D !== d || d.open) return; d.showModal(); ink(); show(k || (IN() ? "me" : "look"), o); main.focus(); }; if (SHEET) go(); else css.onload = css.onerror = go;
   }

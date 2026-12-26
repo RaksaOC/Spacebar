@@ -303,7 +303,7 @@ NotesApp.part(function (App) {
   /* a picture pasted while nothing is being typed in, or in the title, still goes into the note */
   document.addEventListener("paste", function (e) {
     if (e.defaultPrevented || !App.cur || App.cur.trashed || !e.clipboardData || app.classList.contains("file-mode") || document.querySelector("dialog[open]")) return;
-    if (e.target !== titleEl && e.target !== document.body && !(paper.contains(e.target) && !e.target.closest("input,textarea,select"))) return;
+    if (e.target !== titleEl && e.target !== document.body && !(paper.contains(e.target) && !e.target.closest("input,textarea,hub-select"))) return;
     var ps = NoteClean.pics(e.clipboardData); if (!ps.length) return; e.preventDefault(); attachFiles(ps, App.noteSpot());
   });
   /* dropping files into a note: no big overlay, just a caret where the file will land */

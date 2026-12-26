@@ -68,7 +68,7 @@ NotesApp.part(function (App) {
   document.addEventListener("contextmenu", function (e) {
     var t = e.target;
     if (!t.closest || e.shiftKey) return; /* Shift + right-click still gives the browser's menu */
-    if (t.closest("input,textarea,select,.cv,.sx,.sx-pop,iframe,.pop")) return; /* text boxes keep spell check; canvases and spreadsheets have their own */
+    if (t.closest("input,textarea,hub-select,.cv,.sx,.sx-pop,iframe,.pop")) return; /* text boxes keep spell check; canvases and spreadsheets have their own */
     if (t.closest("#tree .tr-row")) return; /* rows: the tree's own menu */
     e.preventDefault();
     var embEl = t.closest(".emb"), inEd = App.ed && (App.ed.contains(t) || t === App.ed || paper.contains(t) && t.closest(".ed"));

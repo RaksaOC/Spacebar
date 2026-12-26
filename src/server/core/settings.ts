@@ -9,6 +9,8 @@ export const SETTINGS = {
   costPhoto: { group: "What AI costs", name: "Photo to text", unit: "credits", def: 2, min: 0, max: 1000 },
   costLesson: { group: "What AI costs", name: "A step of making a lesson", unit: "credits", def: 5, min: 0, max: 1000 },
   costChapter: { group: "What AI costs", name: "A lesson chapter", unit: "credits", def: 25, min: 0, max: 1000 },
+  costMake: { group: "What AI costs", name: "The words of a podcast, poster or video", unit: "credits", def: 4, min: 0, max: 1000 },
+  costSay: { group: "What AI costs", name: "About a minute read out", unit: "credits", def: 3, min: 0, max: 1000 },
   /* Cloudflare lets no more than 100 MB through at once */
   fileMb: { group: "Files", name: "Biggest file", unit: "MB", def: 50, min: 1, max: 95 },
   filesMb: { group: "Files", name: "Files for each user", unit: "MB", def: 500, min: 10, max: 100_000 },

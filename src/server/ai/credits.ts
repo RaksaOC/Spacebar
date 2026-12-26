@@ -7,7 +7,7 @@ import { type Setting, setting } from "@/server/core/settings";
 
 export const monthly = (): number => setting("credits");
 /* by the name the tool has in ai_log. A recording sends a piece a minute; a lesson chapter is a long answer */
-const COST: Record<string, Setting> = { photo: "costPhoto", "photo-text": "costPhoto", make: "costLesson", "lesson-make": "costLesson", "lesson-make:chapter": "costChapter" };
+const COST: Record<string, Setting> = { photo: "costPhoto", "photo-text": "costPhoto", make: "costLesson", "lesson-make": "costLesson", "lesson-make:chapter": "costChapter", "note-make": "costMake", "say:hosts": "costSay", "say:teller": "costSay" };
 export const costOf = (tool: string, action = ""): number => { const k = COST[`${tool}:${action}`] ?? COST[tool]; return k ? setting(k) : 1; };
 
 const month = (t = Date.now()): string => new Date(t).toISOString().slice(0, 7);
