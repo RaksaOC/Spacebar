@@ -10,6 +10,7 @@ NotesApp.part(function (App) {
   App.addFiles = addFiles; App.bytes = bytes; App.closeViewer = closeViewer; App.createFile = createFile; App.downloadFile = downloadFile;
   App.extOf = extOf; App.fileDel = fileDel; App.fileGet = fileGet; App.fileIcon = fileIcon; App.fileKind = fileKind; App.fileMeta = fileMeta;
   App.loadFiles = loadFiles; App.openFile = openFile; App.pickFiles = pickFiles; App.purgeFile = purgeFile; App.renderFile = renderFile;
+  App.renderBlob = function (host, blob, name) { return renderFile(host, { id: "", name: name, type: blob.type, size: blob.size, att: true, _b: blob }, false); };
   App.saveBlob = saveBlob; App.trashFile = trashFile;
 
   App.FILES = {};
@@ -26,17 +27,21 @@ NotesApp.part(function (App) {
     });
   };
   var EXT = {
-    image: "png jpg jpeg gif webp avif bmp ico svg apng jfif", video: "mp4 webm mov m4v ogv mkv", audio: "mp3 wav ogg oga m4a aac flac opus weba",
-    pdf: "pdf", model: "glb gltf obj stl ply fbx 3mf dae usdz", word: "docx", sheet: "xlsx xlsm xlsb xls ods csv tsv numbers", slides: "pptx", zip: "zip",
-    md: "md markdown", code: "txt json js mjs cjs ts tsx jsx py java c cpp cc h hpp cs go rs rb php html htm css scss xml yaml yml toml ini cfg conf sh bash zsh sql log tex r m swift kt dart lua pl vue svelte bat ps1 ipynb srt vtt env"
+    image: "png jpg jpeg gif webp avif bmp ico svg apng jfif tif tiff tga exr hdr psd heic heif", video: "mp4 webm mov m4v ogv mkv", audio: "mp3 wav ogg oga m4a aac flac opus weba",
+    pdf: "pdf", model: "glb gltf obj stl ply fbx 3mf dae usdz usd usda usdc 3ds amf wrl vrml vox pcd xyz vtk vtp lwo md2 bvh gcode nc step stp iges igs brep brp", word: "docx odt rtf", sheet: "xlsx xlsm xlsb xls ods csv tsv numbers", slides: "pptx", zip: "zip tar gz tgz jar cbz apk",
+    draw: "dxf", map: "geojson topojson kml kmz gpx tcx shp", sky: "fits fit fts", font: "ttf otf woff woff2", book: "epub", mail: "eml ics ical vcf mbox", nb: "ipynb",
+    md: "md markdown mdx mkd", code: "txt text json json5 jsonc jsonl ndjson js mjs cjs ts mts cts tsx jsx py pyw pyi java c cpp cc cxx h hh hpp cs csx go rs rb php phtml html htm xhtml css scss sass less xml xsl xsd plist yaml yml toml ini cfg conf properties env sh bash zsh fish sql psql log tex sty cls bib r rmd m mm swift kt kts dart lua pl pm vue svelte astro bat cmd ps1 psm1 srt vtt " +
+      "scala sc groovy gradle clj cljs cljc edn hs lhs ml mli fs fsx fsi ex exs erl hrl elm jl nim zig v sv svh vhd vhdl asm s f f90 f95 for pas pp dpr cob cbl ada adb ads lisp lsp el scm rkt pro d cr coffee tcl awk sed vb vbs bas abap apex cls sol cairo move wgsl glsl hlsl vert frag shader metal cl cu cuh proto graphql gql prisma tf tfvars hcl nix cmake mk make dockerfile rst adoc org tikz mmd mermaid puml dot gv diff patch lock gitignore editorconfig htaccess nginx pug jade haml hbs ejs liquid twig jinja j2 razor cshtml svgz qs mips pgn po reg ino pde ahk au3 applescript"
   };
   var EXT_KIND = {}; Object.keys(EXT).forEach(function (k) { EXT[k].split(" ").forEach(function (e) { EXT_KIND[e] = k; }); });
-  var KIND_NAME = App.KIND_NAME = { image: "Picture", video: "Video", audio: "Audio", pdf: "PDF", model: "3D model", word: "Word document", sheet: "Spreadsheet", slides: "Slides", zip: "Zip archive", md: "Markdown", code: "Text", other: "File" };
-  var KIND_COLOR = { image: "#12b886", video: "#e64980", audio: "#f59f00", pdf: "#e03131", model: "#7950f2", word: "#1c7ed6", sheet: "#2f9e44", slides: "#f76707", zip: "#868e96", md: "#15aabf", code: "#15aabf", other: "currentColor" };
-  var KIND_ICON = { image: "fimg", video: "fvid", audio: "faud", pdf: "fdoc", model: "f3d", word: "fdoc", sheet: "fsheet", slides: "fslide", zip: "fzip", md: "fcode", code: "fcode", other: "file" };
+  var KIND_NAME = App.KIND_NAME = { image: "Picture", video: "Video", audio: "Audio", pdf: "PDF", model: "3D model", word: "Word document", sheet: "Spreadsheet", slides: "Slides", zip: "Archive", draw: "Drawing", map: "Map", sky: "Sky image", font: "Font", book: "Book", mail: "Mail", nb: "Notebook", md: "Markdown", code: "Text", other: "File" };
+  var EXT_NAME = { ics: "Calendar", ical: "Calendar", vcf: "Contacts", html: "Web page", htm: "Web page", csv: "Table", tsv: "Table", json: "JSON", srt: "Subtitles", vtt: "Subtitles", gcode: "3D print", nc: "Machine code", gpx: "Track", tcx: "Track", bvh: "Movement", rtf: "Document", odt: "Document" };
+  function kindName(m) { return EXT_NAME[extOf(m.name)] || KIND_NAME[fileKind(m.name, m.type)]; }
+  var KIND_COLOR = { image: "#12b886", video: "#e64980", audio: "#f59f00", pdf: "#e03131", model: "#7950f2", word: "#1c7ed6", sheet: "#2f9e44", slides: "#f76707", zip: "#868e96", draw: "#1098ad", map: "#37b24d", sky: "#5f3dc4", font: "#495057", book: "#d9480f", mail: "#1971c2", nb: "#f08c00", md: "#15aabf", code: "#15aabf", other: "currentColor" };
+  var KIND_ICON = { image: "fimg", video: "fvid", audio: "faud", pdf: "fdoc", model: "f3d", word: "fdoc", sheet: "fsheet", slides: "fslide", zip: "fzip", draw: "f3d", map: "fimg", sky: "fimg", font: "fdoc", book: "fdoc", mail: "fdoc", nb: "fcode", md: "fcode", code: "fcode", other: "file" };
   function extOf(name) { var m = /\.([a-z0-9]+)$/i.exec(name || ""); return m ? m[1].toLowerCase() : ""; }
   function fileKind(name, type) {
-    var k = EXT_KIND[extOf(name)]; if (k) return k;
+    var k = EXT_KIND[extOf(name)]; if (k) return k; if (/^(dockerfile|makefile|gemfile|rakefile|procfile|jenkinsfile|license|readme|\.[\w-]+rc)$/i.test(name || "")) return "code";
     type = type || "";
     if (/^image\//.test(type)) return "image"; if (/^video\//.test(type)) return "video"; if (/^audio\//.test(type)) return "audio";
     if (type === "application/pdf") return "pdf"; if (/^text\//.test(type)) return "code";
@@ -94,7 +99,9 @@ NotesApp.part(function (App) {
       (m.att ? "" : '<button type="button" class="fvc-b" data-fvc="reveal">' + ic("folderOpen") + "Show in files</button>") + "</div></div>";
     var rb = host.querySelector('[data-fvc="reveal"]'); if (rb) rb.addEventListener("click", function (e) { e.stopPropagation(); App.revealFile(m.id); });
   }
-  function renderFile(host, m, compact) {
+  /* got(v): what the viewer can be asked to do, for the tools */
+  function renderFile(host, m, compact, got) {
+    got = got || function () {};
     var dead = false, kills = [];
     var kill = function () { dead = true; kills.forEach(function (f) { try { f(); } catch (e) {} }); kills = []; };
     var away = function () { host.replaceChildren(HubStates.empty({ icon: navigator.onLine === false ? "offline" : "empty", title: navigator.onLine === false ? "You\u2019re offline" : "This file isn\u2019t here yet", text: fileAway(), small: true, go: ["Try again", function () { host.replaceChildren(HubStates.skeleton("file")); Promise.resolve(HubFiles.sync()).then(function () { if (!dead) { if (m) start(); else away(); } }); }] })); };
@@ -102,12 +109,16 @@ NotesApp.part(function (App) {
     if (!m) { if (App.filesReady) away(); return kill; }
     var K = fileKind(m.name, m.type), ext = extOf(m.name);
     start(); return kill;
-    function start() { fileGet(m.id).then(function (r) {
+    function start() { (m._b ? Promise.resolve({ blob: m._b }) : fileGet(m.id)).then(function (r) {
       if (dead) return;
       if (!r || !r.blob) return away();
       var blob = r.blob, url = URL.createObjectURL(blob); kills.push(function () { URL.revokeObjectURL(url); });
       var fail = function () { if (dead) return; fvCard(host, K, m, url, "This " + KIND_NAME[K].toLowerCase() + " couldn\u2019t be opened here", "It may be damaged, or made by an app this browser can\u2019t read. You can still download it and open it on your computer."); };
-      if (K === "image") host.innerHTML = '<img class="fv-media" src="' + url + '" alt="' + esc(m.name) + '">';
+      var view = function () { return import("/features/files/views.js").then(function (v) { if (dead) return; return v.open(host, blob, { kind: K, ext: ext, name: m.name, compact: !!compact, app: toolApp() }).then(function (h) { if (dead) return h && h.destroy && h.destroy(); if (h && h.destroy) kills.push(h.destroy); got(h); }); }).catch(function (e) { console.warn(e); fail(); }); };
+      if (K === "image") {
+        var pic = function (u) { host.innerHTML = '<img class="fv-media" src="' + u + '" alt="' + esc(m.name) + '">'; };
+        if (/^(tiff?|tga|exr|hdr|psd|heic|heif)$/.test(ext)) import("/viewers/pics.js").then(function (v) { return v.png(blob, ext); }).then(function (b) { if (dead) return; var u = URL.createObjectURL(b); kills.push(function () { URL.revokeObjectURL(u); }); pic(u); }).catch(fail); else { pic(url); host.firstChild.addEventListener("error", fail); }
+      }
       else if (K === "video") kills.push(HubPlayer.mount(host, { url: url, kind: "video", title: m.name, onError: fail }));
       else if (K === "audio") kills.push(HubPlayer.mount(host, { url: url, kind: "audio", title: m.name, onError: fail }));
       else if (K === "pdf") {
@@ -117,9 +128,10 @@ NotesApp.part(function (App) {
       else if (K === "model") {
         host.innerHTML = '<div class="fv-model"><span class="fv-hint">' + (compact ? "Drag to turn · right-drag to move · open full size to zoom" : "Drag to turn · scroll to zoom · right-drag to move") + "</span></div>";
         var box = host.firstChild;
-        Promise.all([import("/viewers/model.js"), blob.arrayBuffer()]).then(function (a) { if (dead) return; return a[0].mount(box, a[1], ext, { wheel: !compact }).then(function (v) { if (dead) return v.destroy(); kills.push(v.destroy); }); }).catch(fail);
-      } else if (K === "word") {
-        Promise.all([import("/viewers/office.js"), blob.arrayBuffer()]).then(function (a) { return a[0].docx(a[1]); }).then(function (h) { if (dead) return; host.innerHTML = '<div class="fv-doc ed">' + clean(h) + "</div>"; }).catch(fail);
+        Promise.all([import("/viewers/model.js"), blob.arrayBuffer()]).then(function (a) { if (dead) return; return a[0].mount(box, a[1], ext, { wheel: !compact }).then(function (v) { if (dead) return v.destroy(); kills.push(v.destroy); got(v); }); }).catch(fail);
+      } else if (/^(draw|map|sky|font|book|mail|nb|zip)$/.test(K)) view();
+      else if (K === "word") {
+        import("/features/files/words.js").then(function (v) { return v.toHtml(blob, ext); }).then(function (h) { if (dead) return; host.innerHTML = '<div class="fv-doc ed">' + clean(h) + "</div>"; }).catch(fail);
       } else if (K === "sheet") {
         Promise.all([import("/viewers/office.js"), blob.arrayBuffer()]).then(function (a) { return a[0].sheets(a[1]); }).then(function (sh) {
           if (dead) return;
@@ -133,15 +145,10 @@ NotesApp.part(function (App) {
           sl.forEach(function (s) { s.images.forEach(function (u) { kills.push(function () { URL.revokeObjectURL(u); }); }); });
           host.innerHTML = '<div class="fv-slides">' + (sl.map(function (s, i) { return '<section class="fv-slide"><h4>Slide ' + (i + 1) + "</h4>" + s.texts.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("") + (s.images.length ? '<div class="ims">' + s.images.map(function (u) { return '<img src="' + u + '" alt="">'; }).join("") + "</div>" : "") + "</section>"; }).join("") || '<div class="fv-load">No slides found.</div>') + "</div>";
         }).catch(fail);
-      } else if (K === "zip") {
-        Promise.all([import("/viewers/office.js"), blob.arrayBuffer()]).then(function (a) { return a[0].zipList(a[1]); }).then(function (ls) {
-          if (dead) return;
-          host.innerHTML = '<ul class="fv-zip">' + ls.slice(0, 2000).map(function (f) { return "<li><span>" + esc(f.name) + "</span><small>" + bytes(f.size) + "</small></li>"; }).join("") + "</ul>";
-        }).catch(fail);
       } else if (K === "md" || K === "code") {
         blob.slice(0, 2e6).text().then(function (t) {
           if (dead) return;
-          if (K === "md") host.innerHTML = '<div class="fv-doc ed">' + clean(mdToHtml(t, true)) + "</div>";
+          if (K === "md") showText(host, "md", ext, t, compact);
           else if (ext === "csv" || ext === "tsv") host.innerHTML = '<pre class="fv-code"></pre>', host.firstChild.textContent = t;
           else { host.innerHTML = '<pre class="fv-code"></pre>'; host.firstChild.textContent = t + (blob.size > 2e6 ? "\n\n… (only the first 2 MB is shown)" : ""); }
         }).catch(fail);
@@ -171,6 +178,11 @@ NotesApp.part(function (App) {
     }).catch(function () { toast("Your browser wouldn't save that. It may be out of space."); });
   }
   /* Monaco (the VS Code editor), loaded the first time a code file opens */
+  /* TypeScript without its types, by the code editor's own TypeScript */
+  if (window.HubCode) HubCode.toJs = function (code) { return loadMonaco().then(function (M) {
+    var T = M.languages.typescript, m = M.editor.createModel(code, "typescript", M.Uri.parse("inmemory://run/" + uid() + ".ts")); T.typescriptDefaults.setCompilerOptions(Object.assign({}, T.typescriptDefaults.getCompilerOptions(), { target: 99, module: 99, removeComments: false }));
+    return T.getTypeScriptWorker().then(function (w) { return w(m.uri); }).then(function (c) { return c.getEmitOutput(m.uri.toString()); }).then(function (o) { return o.outputFiles[0].text.replace(/^export \{\};?\s*$/m, ""); }).finally(function () { m.dispose(); });
+  }); };
   var MONACO = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min", monacoP = null;
   function loadMonaco() {
     if (monacoP) return monacoP;
@@ -180,9 +192,9 @@ NotesApp.part(function (App) {
       sc.onload = function () {
         window.require.config({ paths: { vs: MONACO + "/vs" } });
         window.require(["vs/editor/editor.main"], function () {
+          import("/features/files/langs.js").then(function (l) { l.register(window.monaco); }).catch(function () {}).then(function () { ok(window.monaco); });
           /* the AMD loader's define.amd would make the file viewers' bundled libraries register with it instead of loading */
           if (window.define && window.define.amd) window.define.amd = undefined;
-          ok(window.monaco);
         }, no);
       };
       sc.onerror = no; document.head.appendChild(sc);
@@ -200,7 +212,7 @@ NotesApp.part(function (App) {
     M.editor.defineTheme("hub", { base: darkUi() ? "vs-dark" : "vs", inherit: true, rules: R, colors: { "editor.background": bg, "editor.foreground": ink, "editorLineNumber.foreground": mix("var(--ink)", 34, "var(--bg)"), "editorLineNumber.activeForeground": ink, "editor.lineHighlightBackground": mix("var(--ink)", 5, "var(--bg)"), "editor.lineHighlightBorder": mix("var(--ink)", 5, "var(--bg)"), "editorCursor.foreground": hex(acc), "editor.selectionBackground": mix(acc, 32, "var(--bg)"), "editor.inactiveSelectionBackground": mix(acc, 18, "var(--bg)"), "editorIndentGuide.background1": mix("var(--ink)", 12, "var(--bg)"), "editorIndentGuide.activeBackground1": mix("var(--ink)", 30, "var(--bg)"), "editorGutter.background": bg, "minimap.background": bg, "editorWidget.background": hex("var(--surface-2)"), "editorWidget.border": hex("var(--nb)"), "editorSuggestWidget.background": hex("var(--surface-2)"), "editorSuggestWidget.selectedBackground": mix(acc, 30, "var(--surface-2)"), "editorHoverWidget.background": hex("var(--surface-2)"), "input.background": bg, "input.foreground": ink, "focusBorder": hex(acc), "scrollbarSlider.background": mix("var(--ink)", 20, "var(--bg)") + "99", "scrollbarSlider.hoverBackground": mix("var(--ink)", 34, "var(--bg)") + "aa", "editorOverviewRuler.border": bg, "editorBracketMatch.background": mix(acc, 26, "var(--bg)"), "editorBracketMatch.border": hex(acc), "editorBracketHighlight.foreground1": mix(acc, 70, "var(--ink)"), "editorBracketHighlight.foreground2": hex("var(--hl-typ)"), "editorBracketHighlight.foreground3": hex("var(--hl-num)") } });
     p.remove(); M.editor.setTheme("hub");
   }
-  function editFile(host, m, K) {
+  function editFile(host, m, K, ready) {
     var dead = false, mon = null, edr = null, model = null, t0 = 0, pending = null, ob = null;
     host.classList.add("fv-edit");
     var state = function (t) { var x = $("#viewer .fv-state"); if (x) x.textContent = t; };
@@ -208,7 +220,7 @@ NotesApp.part(function (App) {
       return HubFiles.write(m.id, new Blob([text], { type: m.type || "text/plain" })).then(function (r) {
           if (!r) return; var f = App.FILES[m.id]; if (f) { f.size = r.size; f.updated = r.updated; f.v = r.v; }
           var sz = $('.tr-file[data-id="' + m.id + '"] .sz', treeEl); if (sz) sz.textContent = bytes(r.size);
-          var sm = $("#viewer .fv-head small"); if (sm && !dead) sm.textContent = KIND_NAME[K] + " · " + bytes(r.size) + (pathText(m.folder) ? " · " + pathText(m.folder) : "");
+          var sm = $("#viewer .fv-head small"); if (sm && !dead) sm.textContent = kindName(m) + " · " + bytes(r.size) + (pathText(m.folder) ? " · " + pathText(m.folder) : "");
           if (!dead) state("Saved");
       }).catch(function () { state("Couldn\u2019t save"); });
     }
@@ -217,22 +229,22 @@ NotesApp.part(function (App) {
     var open = function () {
       host.replaceChildren(HubStates.skeleton("page")); host.firstChild.classList.add("pad");
       fileGet(m.id).then(function (r) { if (!r || !r.blob) throw 0; return r.blob.text(); }).then(function (text) {
-      if (dead) return;
+      if (dead) return; if (ready) ready(null, text);
       loadMonaco().then(function (M) {
         if (dead) return;
         mon = M; hubTheme(M); host.innerHTML = '<div class="fv-mon"></div>';
         model = M.editor.createModel(text, undefined, M.Uri.parse("file:///" + m.id + "/" + encodeURIComponent(m.name)));
-        edr = M.editor.create(host.firstChild, { model: model, theme: "hub", automaticLayout: true, fontSize: 13.5, fontFamily: '"JetBrains Mono", ui-monospace, Menlo, monospace', minimap: { enabled: true }, scrollBeyondLastLine: false, wordWrap: K === "md" ? "on" : "off", tabSize: 4, padding: { top: 12 }, smoothScrolling: true });
+        edr = M.editor.create(host.firstChild, { model: model, theme: "hub", automaticLayout: true, fontSize: 13.5, fontFamily: '"JetBrains Mono", ui-monospace, Menlo, monospace', minimap: { enabled: !LIVE.test(extOf(m.name)) }, scrollBeyondLastLine: false, wordWrap: K === "md" ? "on" : "off", tabSize: 4, padding: { top: 12 }, smoothScrolling: true });
         edr.onDidChangeModelContent(function () { changed(function () { return model.getValue(); }); });
         edr.addCommand(M.KeyMod.CtrlCmd | M.KeyCode.KeyS, function () { flush(); state("Saved"); });
         ob = new MutationObserver(function () { requestAnimationFrame(function () { if (!dead) hubTheme(M); }); });
         ob.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-look"] });
-        edr.focus();
+        edr.focus(); edit1 = { M: M, edr: edr, model: model, m: m }; if (ready) ready(edit1);
       }).catch(function () {
         if (dead) return;
         host.innerHTML = '<textarea class="fv-ta" spellcheck="false" aria-label="' + esc(m.name) + '"></textarea>';
         var ta = host.firstChild; ta.value = text;
-        ta.addEventListener("input", function () { changed(function () { return ta.value; }); });
+        ta.addEventListener("input", function () { changed(function () { return ta.value; }); if (ready) ready(null, ta.value); });
         ta.addEventListener("keydown", function (e) { if (e.key === "Tab") { e.preventDefault(); document.execCommand("insertText", false, "    "); } });
       });
     }).catch(function () { if (!dead) host.replaceChildren(HubStates.empty({ icon: navigator.onLine === false ? "offline" : "empty", title: navigator.onLine === false ? "You\u2019re offline" : "This file isn\u2019t here yet", text: fileAway(), go: ["Try again", open] })); });
@@ -240,12 +252,53 @@ NotesApp.part(function (App) {
     return function () { flush(); dead = true; if (ob) ob.disconnect(); if (edr) edr.dispose(); if (model) model.dispose(); };
   }
 
+  /* ---------- text next to how it looks ---------- */
+  var LIVE = /^(md|markdown|mdx|mkd|html?|xhtml|csv|tsv|mmd|mermaid|jsonl?|ndjson)$/, live = null, edit1 = null, view1 = null, tools = null;
+  function prefs() { try { return JSON.parse(localStorage.getItem("hub-file-view") || "{}"); } catch (e) { return {}; } }
+  function keepPref(k, v) { var p = prefs(); p[k] = v; try { localStorage.setItem("hub-file-view", JSON.stringify(p)); } catch (e) {} }
+  function showText(host, K, ext, t, compact) { return import("/features/files/views.js").then(function (v) { return v.text(host, t, { ext: K === "md" ? "md" : ext, compact: !!compact, app: toolApp() }); }).catch(function (e) { console.warn(e); }); }
+  function editLive(host, m, K) {
+    var ext = extOf(m.name), can = LIVE.test(ext); if (!can) return editFile(host, m, K);
+    host.classList.add("fv-live"); host.innerHTML = '<div class="fv-l"></div><div class="fv-r"></div>'; var L = host.firstChild, R = host.lastChild, last = null, t0 = 0, sub = null, how = "";
+    var show = function () { if (how !== "edit" && last != null) showText(R, K, ext, last); }, kill = editFile(L, m, K, function (e, t) {
+      if (e) { sub = e.model.onDidChangeContent(function () { last = e.model.getValue(); clearTimeout(t0); t0 = setTimeout(show, 260); }); if (how === "view") e.edr.getDomNode().blur && document.activeElement && document.activeElement.blur(); return; }
+      var first = last == null; last = t; clearTimeout(t0); t0 = setTimeout(show, first ? 0 : 260);
+    });
+    live = { look: function (v, quiet) { if (small() && v === "both") v = "view"; how = v; host.setAttribute("data-look", v); $$('#viewer [data-fv="look"]').forEach(function (b) { b.setAttribute("aria-checked", b.dataset.v === v); }); if (!quiet) keepPref("look", v); show(); } };
+    live.look(prefs().look || (small() ? "view" : "both"), true);
+    return function () { clearTimeout(t0); if (sub) sub.dispose(); kill(); if (R._end) R._end(); };
+  }
+
+  /* ---------- the tools of a file (features/files) ---------- */
+  var asTool = null;
+  function toolApp() {
+    if (asTool) return asTool; asTool = Object.create(App);
+    asTool.KIND_IC = function (m) { return KIND_ICON[fileKind(m.name, m.type)] || "file"; };
+    asTool.HubFilesWrite = function (id, blob) { return HubFiles.write(id, blob).then(function (r) { var f = App.FILES[id]; if (r && f) { f.size = r.size; f.updated = r.updated; f.v = r.v; } return r; }); };
+    asTool.makeFolder = function (n, parent) { var f = { id: uid(), n: String(n).slice(0, 60), c: App.nextColor(), parent: spot(parent) }; App.FOLDERS.push(f); App.saveFolders(); U.open[f.id] = true; if (f.parent) U.open[f.parent] = true; saveU(); return f.id; };
+    /* a picture of text, written down as Markdown */
+    asTool.readPhoto = function (f) { return NoteMedia.photo(f).then(function (p) { var m = { last: { action: "photo", opt: {} }, out: "" }; return App.aiFetch(m, null, "/api/photo-text", { data: p.data, mime: p.mime }).then(function () { var d = el("div"); d.innerHTML = clean(m.out); return App.toMd(d); }); }); };
+    return asTool;
+  }
+  function openTools(id) {
+    var fid = String(U.sel || "").replace(/^file:/, ""), m = App.FILES[fid], v = $("#viewer"), b = $('[data-fv="tools"]', v); if (!m || !b || tools) return;
+    var box = el("aside"), body = $(".fv-body", v), stage = null, my = tools = { box: box, h: null }; box.setAttribute("aria-label", "Tools"); box.className = "ft"; v.appendChild(box); v.classList.add("has-ft"); b.classList.add("on"); b.setAttribute("aria-pressed", "true"); box.appendChild(HubStates.skeleton("list"));
+    var ctx = { m: m, kind: fileKind(m.name, m.type), ext: extOf(m.name).replace("jpeg", "jpg"), app: toolApp(), stage: body, view: function () { return view1; }, editor: function () { return edit1 && edit1.m === m ? edit1 : null; }, close: function () { closeTools(); keepPref("tools", 0); b.focus(); },
+      blob: function () { if (edit1 && edit1.m === m) return Promise.resolve(new Blob([edit1.model.getValue()], { type: m.type || "text/plain" })); return fileGet(fid).then(function (r) { if (!r || !r.blob) throw new Error("This file isn\u2019t here yet."); return r.blob; }); },
+      stageOn: function (x) { if (!stage) { stage = el("div"); stage.className = "ft-stage"; body.appendChild(stage); body.classList.add("staged"); body.scrollTop = 0; } if (stage.firstChild !== x) stage.replaceChildren(x); return stage; }, stageOff: function () { if (stage) { stage.remove(); stage = null; body.classList.remove("staged"); } } };
+    my.off = ctx.stageOff; if (/^(tiff?|tga|exr|hdr|psd|heic|heif)$/.test(ctx.ext)) ctx.decode = function (b) { return import("/viewers/pics.js").then(function (p) { return p.canvas(b, ctx.ext); }); };
+    import("/features/files/tools.js").then(function (t) { if (tools !== my) return; box.innerHTML = ""; return t.mount(box, ctx); }).then(function (h) { if (!h) return; if (tools !== my) return h.destroy(); my.h = h; if (id) h.start(id); })
+      .catch(function (e) { console.warn(e); if (tools === my) box.replaceChildren(HubStates.error({ title: "The tools couldn\u2019t load", small: true, go: ["Try again", function () { closeTools(); openTools(id); }] })); });
+  }
+  function closeTools() { if (!tools) return; var t = tools, v = $("#viewer"), b = $('[data-fv="tools"]', v); tools = null; if (t.h) t.h.destroy(); t.off(); t.box.remove(); v.classList.remove("has-ft"); if (b) { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); } }
+  App.fileTools = function (id) { if (U.sel !== "file:" + id || $("#viewer").hidden) openFile(id); if (!tools) openTools(); };
+
   /* a file opened from the tree fills the page */
   var viewerKill = null, backNote = null;
   function leaveFile() { var b = backNote; closeViewer(); if (b && App.N[b] && !App.N[b].trashed) App.openNote(b); else App.pickNext(); }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && app.classList.contains("file-mode") && !App.pops.length && !document.fullscreenElement && !document.querySelector("dialog[open],.hp.fs") && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !e.target.closest(".fv-edit")) { e.preventDefault(); leaveFile(); } });
   function closeViewer() {
-    if (viewerKill) { viewerKill(); viewerKill = null; }
+    closeTools(); if (viewerKill) { viewerKill(); viewerKill = null; } view1 = live = edit1 = null;
     var v = $("#viewer"); if (!v.hidden) { v.hidden = true; v.innerHTML = ""; }
     app.classList.remove("file-mode");
   }
@@ -257,14 +310,15 @@ NotesApp.part(function (App) {
     $("#blank").hidden = true; app.classList.remove("no-note"); app.classList.add("file-mode");
     var K = fileKind(m.name, m.type), v = $("#viewer");
     v.hidden = false;
-    v.innerHTML = '<div class="fv-head">' + fileIcon(K, "fi") + '<h2 data-fv="name" data-tip="Rename">' + esc(m.name) + "</h2><small>" + esc(KIND_NAME[K]) + " · " + bytes(m.size) + (pathText(m.folder) ? " · " + esc(pathText(m.folder)) : "") + (HubFiles.only(m) ? " · " + HubFiles.only(m) : "") + '</small><span class="sp"></span>' +
-            '<button type="button" class="ib" data-fv="download" aria-label="Download" data-tip="Download">' + ic("download") + "</button>" +
+    v.innerHTML = '<div class="fv-head">' + fileIcon(K, "fi") + '<h2 data-fv="name" data-tip="Rename">' + esc(m.name) + "</h2><small>" + esc(kindName(m)) + " · " + bytes(m.size) + (pathText(m.folder) ? " · " + esc(pathText(m.folder)) : "") + (HubFiles.only(m) ? " · " + HubFiles.only(m) : "") + '</small><span class="sp"></span>' +
+            (m.trashed ? "" : '<button type="button" class="btn ft-open" data-fv="tools" aria-pressed="false">' + ic("wand") + "<span>Tools</span></button>") + '<button type="button" class="ib" data-fv="download" aria-label="Download" data-tip="Download">' + ic("download") + "</button>" +
       '<button type="button" class="ib" data-fv="more" aria-label="More" data-tip="More">' + ic("more") + '</button><button type="button" class="ib" data-fv="close" aria-label="Close" data-tip="Close (Esc)">' + ic("x") + '</button></div><div class="fv-body"></div>';
     var editable = (K === "code" || K === "md") && m.size < 5e6;
     if (editable) {
-      $(".fv-head .sp", v).insertAdjacentHTML("afterend", '<span class="fv-state"></span>' + (K === "md" ? '<button type="button" class="btn" data-fv="mdview" data-tip="Preview">' + ic("notes") + "Preview</button>" : ""));
-      viewerKill = editFile($(".fv-body", v), m, K);
-    } else viewerKill = renderFile($(".fv-body", v), m, false);
+      $(".fv-head .sp", v).insertAdjacentHTML("afterend", '<span class="fv-state"></span>' + (LIVE.test(extOf(m.name)) ? '<span class="fv-seg" role="radiogroup" aria-label="View">' + [["edit", "edit", "Edit"], ["both", "split", "Side by side"], ["view", "eye", "Preview"]].map(function (x) { return '<button type="button" role="radio" data-fv="look" data-v="' + x[0] + '" aria-label="' + x[2] + '" data-tip="' + x[2] + '">' + ic(x[1]) + "</button>"; }).join("") + "</span>" : ""));
+      viewerKill = editLive($(".fv-body", v), m, K);
+    } else viewerKill = renderFile($(".fv-body", v), m, false, function (h) { view1 = h; });
+    if (!m.trashed && (App.PANE || innerWidth < 1200 ? false : prefs().tools !== 0)) openTools();
     renderSide(); App.paintStatus();
     if (small()) app.classList.remove("side-open");
   }
@@ -275,13 +329,8 @@ NotesApp.part(function (App) {
     if (a === "download") downloadFile(id);
     if (a === "more") fileMenu(b, id);
     if (a === "name") { var h2 = b, nm = App.FILES[id]; if (nm && !nm.trashed) nameBox("file", id, h2, function () { h2.textContent = (App.FILES[id] || nm).name; renderSide(); }); return; }
-    if (a === "mdview") {
-      var body = $("#viewer .fv-body"), prev = b.dataset.on === "1";
-      if (viewerKill) viewerKill();
-      body.className = "fv-body";
-      b.dataset.on = prev ? "" : "1"; b.innerHTML = prev ? ic("notes") + "Preview" : ic("edit") + "Edit";
-      viewerKill = prev ? editFile(body, App.FILES[id], "md") : renderFile(body, App.FILES[id], false);
-    }
+    if (a === "tools") { var on = !tools; closeTools(); if (on) openTools(); keepPref("tools", on ? 1 : 0); }
+    if (a === "look" && live) live.look(b.dataset.v);
     if (a === "embed") {
       var notes = Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (n) { return !n.trashed; }).sort(noteSort).slice(0, 12);
       App.menuAt(b, ["Put it in"].concat([["plus", "A new note", function () { var n = App.newNote("blank", { title: App.FILES[id].name.replace(/\.[^.]+$/, ""), folder: App.FILES[id].folder }); if (n) setTimeout(function () { if (App.cur && App.cur.id === n.id) App.embedFile(id); }, 0); }]]).concat(notes.map(function (n) { return ["notes", n.title || "Untitled", function () { App.openNote(n.id); App.embedFile(id); }]; })), { right: true });

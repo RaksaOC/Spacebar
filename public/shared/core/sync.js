@@ -204,7 +204,7 @@
 
   function signIn() { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search); }
   /* lessons are kept in a database of their own (lesson-store.js) */
-  function forget() { try { indexedDB.deleteDatabase("hub-lessons"); indexedDB.deleteDatabase("hub-tasks"); } catch (e) {} }
+  function forget() { try { indexedDB.deleteDatabase("hub-lessons"); indexedDB.deleteDatabase("hub-tasks"); indexedDB.deleteDatabase("hub-sheets"); if (window.SheetStore) SheetStore.forget(); else Object.keys(LS).forEach(function (k) { if (k.indexOf("sheet:last:") === 0) raw.rem.call(LS, k); }); } catch (e) {} }
   /* files too (file-store.js): what the account has goes from here */
   function files(all) { return new Promise(function (ok) { var go = function () { HubFiles.leave(all === true).then(ok, ok); }; if (window.HubFiles) return go(); var s = document.createElement("script"); s.src = "/shared/core/file-store.js"; s.onload = go; s.onerror = ok; document.head.appendChild(s); }); }
   function signOut(del) {
@@ -274,6 +274,8 @@
   }
   /* Settings (settings.js), at a section: me, look, ai, act, write, keys, agents, data or about */
   api.settings = function (k, o) { need("HubStates", "/shared/ui/states.js", function () { need("HubSettings", "/features/settings/settings.js", function () { HubSettings.open(k, o); }); }); };
+  /* the on-screen keyboard, when it was left open */
+  addEventListener("load", function () { try { if (window.top !== window.self || !localStorage.getItem("sync:keyboard")) return; } catch (e) { return; } import("/features/keyboard/keyboard.js").then(function (m) { if (!m.isOpen()) m.open(); }).catch(function () { /* no connection */ }); });
   /* the scripts and styles of Settings, before anyone asks, so it opens at once */
   addEventListener("load", function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1500); })(function () { if (window.top === window.self && !document.hidden) need("HubStates", "/shared/ui/states.js", function () { need("HubSettings", "/features/settings/settings.js", function () {}, true); }, true); }, { timeout: 6000 }); });
   /* a new name: kept on the server, then shown everywhere here */

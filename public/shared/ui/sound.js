@@ -49,14 +49,17 @@
     if (no.indexOf(n.toString(16)) >= 0) { if (up) { if (no.indexOf("8") >= 0) return; n = 8; } else { n = what === "space" ? 4 : 3; rate *= what === "space" ? 0.8 : 0.9; } }
     if (!start()) return; if (!ok()) ac.resume(); buf(url(s[0]), 0.0214).then(function (b) { if (performance.now() - t > 220 && !o.wait && !o.late) return; cut(b, n * STEP + 0.0205, 0.27, { gain: (o.gain || 1) * (up ? 0.5 : 0.85 + Math.random() * 0.25), rate: rate, wait: o.wait, pan: o.pan }); }).catch(function () { /* no connection */ });
   }
+  /* a switch from above: its stem in its housing */
+  var STEM = { cream: ["#f1e3c4", "#cdbf9f"], mxred: ["#e0352f", "#23272f"], mxblack: ["#3a3f49", "#15181d"], gatred: ["#ff5a4d", "#d9dde5"], blackink: ["#4a4f5c", "#1b1e2b"], redink: ["#ff3b4e", "#5a1622"], alpaca: ["#f7b3c4", "#f3efe9"], turquoise: ["#2fd0c8", "#e6eef0"], oreo: ["#f5f2ec", "#241f1d"], purple: ["#a066f0", "#ddd3f3"], holypanda: ["#f0a35c", "#f3f1ec"], mxbrown: ["#9a6236", "#23272f"], topre: ["#8a90a0", "#e2e4e9"], mxblue: ["#3d8bff", "#23272f"], boxwhite: ["#ffffff", "#8f98a8"], boxnavy: ["#2c3f96", "#c3cbdc"], bluealps: ["#4b86c9", "#2b2f36"], buckling: ["#cfc7b4", "#5d584c"] };
+  function look(id) { var c = STEM[id] || ["#888", "#23272f"]; return '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="6" fill="' + c[1] + '"/><rect x="8" y="8" width="24" height="24" rx="4" fill="rgba(255,255,255,.13)"/><path d="M17 11h6v6h6v6h-6v6h-6v-6h-6v-6h6z" fill="' + c[0] + '"/></svg>'; }
   /* a few words' worth of typing, to hear what a switch is like */
   var RUN = [[1, 0], [2, .1], [3, .19], [1, .3], ["space", .41], [2, .56], [1, .65], [2, .76], ["enter", .95]];
   function run(id) { RUN.forEach(function (r) { tap(r[0], false, { sw: id, wait: r[1] + .02, late: 1 }); tap(r[0], true, { sw: id, wait: r[1] + .09, late: 1 }); }); }
   /* only where words go: not on buttons, sliders or in a password */
   function writing(e) { var t = e.composedPath ? e.composedPath()[0] : e.target; return !!t && t.nodeType === 1 && (t.isContentEditable || (t.tagName === "TEXTAREA" || t.tagName === "INPUT" && /^(text|search|email|url|tel|number)$/.test(t.type)) && !t.readOnly && !t.disabled); }
-  var held = {}, soft = false;
+  var held = {}, soft = false; /* heard: from the on-screen keyboard, which makes the sound itself */
   addEventListener("keydown", function (e) {
-    if (!P.on || e.repeat || e.metaKey || e.ctrlKey || !writing(e)) return; if (!e.code && (e.key === "Unidentified" || e.keyCode === 229)) { soft = true; return; }
+    if (!P.on || e.heard || e.repeat || e.metaKey || e.ctrlKey || !writing(e)) return; if (!e.code && (e.key === "Unidentified" || e.keyCode === 229)) { soft = true; return; }
     var k = kind(e); if (k == null) return; held[e.code || e.key] = k; tap(k);
   }, true);
   addEventListener("keyup", function (e) { var c = e.code || e.key, k = held[c]; if (k == null) return; delete held[c]; if (P.on) tap(k, true); }, true);
@@ -80,7 +83,7 @@
   addEventListener("storage", function (e) { if (e.key === KEY && !front) { read(); level(); warm(); } });
   if (P.on) (window.requestIdleCallback || setTimeout)(warm);
   window.HubSound = {
-    switches: SW, scenes: LOOPS, prefs: function () { return Object.assign({}, P); }, set: set, tap: tap, run: run, pet: pet, scene: scene, warm: warm,
+    switches: SW, scenes: LOOPS, prefs: function () { return Object.assign({}, P); }, set: set, tap: tap, run: run, look: look, pet: pet, scene: scene, warm: warm,
     /* for a page with sounds of its own (landing-sound.js) */
     start: start, out: function () { return out; }, ok: ok, buf: buf, cut: cut, quiet: function (v) { mute = v; level(); }
   };

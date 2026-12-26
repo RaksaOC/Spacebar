@@ -28,7 +28,6 @@ NotesApp.part(function (App) {
     if (mod && e.key === "/") { e.preventDefault(); showKeys(); return; }
     if (mod && e.shiftKey && (e.key === "." || e.key === ">")) { e.preventDefault(); toggleFocus(); return; }
     if (e.altKey && !mod && e.code === "Equal" && App.cur && !App.cur.trashed && App.ed.contains(document.activeElement)) { e.preventDefault(); insertMath(); return; }
-    if (e.altKey && !mod && e.code === "KeyT") { e.preventDefault(); App.dailyNote(); return; }
     if (e.altKey && !mod && e.code === "KeyN") { e.preventDefault(); newNote("blank"); return; }
     if (e.key === "Escape") { if (app.classList.contains("focus") && !App.pops.length && !App.slash) { app.classList.remove("focus"); return; } if (small() && app.classList.contains("side-open")) app.classList.remove("side-open"); }
   });
@@ -38,7 +37,7 @@ NotesApp.part(function (App) {
   }
   $("#side-btn").addEventListener("click", toggleSide);
   $("#scrim").addEventListener("click", function () { app.classList.remove("side-open"); });
-  window.addEventListener("beforeunload", function () { HubDeck.flush(); save(); if (App.cur && isBlank(App.cur) && !beside(App.cur.id)) dropNote(App.cur.id); });
+  window.addEventListener("beforeunload", function () { HubDeck.flush(); App.sheetFlush(); save(); if (App.cur && isBlank(App.cur) && !beside(App.cur.id)) dropNote(App.cur.id); });
   document.addEventListener("visibilitychange", function () { if (document.hidden) { HubDeck.flush(); save(); } });
   /* another tab changed notes */
   window.addEventListener("storage", function (e) {

@@ -3,6 +3,7 @@ import { saved as tell } from "@/server/core/bus";
 import { getDb } from "@/server/core/db";
 import { json, limit, originAllowed } from "@/server/core/guard";
 import { dropLesson } from "@/server/lessons/lesson";
+import { dropBook } from "@/server/sheets/sheets";
 import { dropBoard } from "@/server/tasks/tasks";
 import { ownerSaved } from "@/server/notes/project";
 
@@ -57,7 +58,7 @@ export async function POST(req: Request): Promise<Response> {
       if (v && (total += v.length) > MAX_TOTAL) { db.exec("ROLLBACK"); return json({ error: "storage full" }, 413); }
       if (Number(it.b) > 0) { const cur = read.get(user.id, key) as { value: string | null; t: number } | undefined; if (cur && cur.t !== Number(it.b) && cur.value !== null && cur.value !== v) { refused[key] = { v: cur.value, t: cur.t, b: 1 }; continue; } }
       const r = upsert.run(user.id, key, v, t, now);
-      if (r.changes) { saved++; done.push(key); if (v === null && key.startsWith("hub-note-")) { dropLesson(user.id, key.slice(9)); dropBoard(user.id, key.slice(9)); getDb().prepare("DELETE FROM share_talk WHERE user_id = ? AND note_id = ?").run(user.id, key.slice(9)); } }
+      if (r.changes) { saved++; done.push(key); if (v === null && key.startsWith("hub-note-")) { dropLesson(user.id, key.slice(9)); dropBoard(user.id, key.slice(9)); dropBook(user.id, key.slice(9)); getDb().prepare("DELETE FROM share_talk WHERE user_id = ? AND note_id = ?").run(user.id, key.slice(9)); } }
       else { const cur = read.get(user.id, key) as { value: string | null; t: number } | undefined; if (cur) refused[key] = { v: cur.value, t: cur.t }; }
     }
     db.exec("COMMIT");

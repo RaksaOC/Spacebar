@@ -2,7 +2,7 @@ import { json, guestLimit, refuse } from "@/server/core/guard";
 import { aiReady, streamAI } from "@/server/ai/llm";
 import { QUICK } from "@/server/ai/models";
 import { aiUse } from "@/server/ai/usage";
-import { ACTIONS, BOX, CODE, DIAGRAM, FORMAT_RULES, LANGS, MAX_ASK, MAX_HTML, SMART, boxRules } from "@/server/ai/note-prompts";
+import { ACTIONS, BOX, CODE, DIAGRAM, FORMAT_RULES, LANGS, MAX_ASK, MAX_HTML, SHEET, SMART, boxRules } from "@/server/ai/note-prompts";
 
 /* Notes app AI: fix, rewrite, format or explain a note (or the selected part of it).
    The page sends the note as simple HTML plus one of the fixed actions below; the server writes the
@@ -14,10 +14,18 @@ export async function POST(req: Request): Promise<Response> {
   if (blocked) return blocked;
   if (!aiReady()) return json({ error: { message: "AI isn't set up on this server." } }, 503);
 
-  let body: { action?: string; html?: string; ask?: string; lang?: string; title?: string; part?: boolean; bad?: string; now?: string; line?: string; strict?: boolean; box?: string };
+  let body: { action?: string; html?: string; ask?: string; lang?: string; title?: string; part?: boolean; bad?: string; now?: string; line?: string; strict?: boolean; box?: string; past?: string };
   try { body = await req.json(); } catch { return json({ error: { message: "Bad request" } }, 400); }
 
   const action = String(body.action ?? "");
+  if (action === "sheet") {
+    const ask = String(body.ask ?? "").trim().slice(0, MAX_ASK), cells = String(body.html ?? "").slice(0, 40_000), past = String(body.past ?? "").slice(0, 6000);
+    if (!ask) return json({ error: { message: "Say what the AI should do." } }, 400);
+    return streamAI({
+      use: aiUse(req, "notes", action), geminiModel: QUICK, system: SHEET, maxTokens: 8192, temperature: 0.2,
+      contents: [{ role: "user", parts: [{ text: `Name: ${String(body.title ?? "").slice(0, 200) || "(untitled)"}\n\n<cells>\n${cells}\n</cells>${past ? `\n\nBefore this:\n<past>\n${past}\n</past>` : ""}\n\nThey ask: ${ask}` }] }],
+    });
+  }
   let task = Object.hasOwn(ACTIONS, action) ? ACTIONS[action] : undefined;
   if (task === undefined) return json({ error: { message: "Unknown action" } }, 400);
   const html = String(body.html ?? "").trim();

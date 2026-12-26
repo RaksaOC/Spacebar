@@ -13,7 +13,7 @@
     if (box._h !== h) { box._h = h; box.innerHTML = h; } box.setAttribute("aria-label", "Here now"); box.onclick = function (e) { var b = e.target.closest("button"); if (!b) return; if (b.classList.contains("hh-m")) { all = true; paint(box, list, o); } else if (b.dataset.go) o.open(b.dataset.go); };
   }
   function log(box, share) {
-    box.innerHTML = '<p class="shd-e">Loading</p>'; return fetch("/api/share/project?log&id=" + encodeURIComponent(share), { credentials: "same-origin", cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+    box.replaceChildren(HubStates.skeleton("list", 4)); return fetch("/api/share/project?log&id=" + encodeURIComponent(share), { credentials: "same-origin", cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
       box.innerHTML = j.log.length ? j.log.map(function (l) { return '<div class="shd-r">' + face(l) + '<span class="lg"><b>' + esc(l.name) + "</b> " + DID[l.what] + (l.title ? " <b>" + esc(l.title) + "</b>" : "") + "</span><small>" + ago(l.t) + "</small></div>"; }).join("") : '<p class="shd-e">Nothing yet.</p>';
     }).catch(function () { box.innerHTML = '<p class="shd-e">It couldn\u2019t be loaded.</p>'; });
   }

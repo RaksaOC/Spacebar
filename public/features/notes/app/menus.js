@@ -10,13 +10,13 @@ NotesApp.part(function (App) {
   App.popAt = popAt; App.rangeRect = rangeRect; App.swatchMenu = swatchMenu; App.tableMenu = tableMenu; App.toggleOff = toggleOff;
 
   App.pops = [];
-  function dropPop(p) { p.remove(); if (p._onClose) { var f = p._onClose; p._onClose = null; f(); } if (p._anchor && p._anchor.setAttribute) p._anchor.setAttribute("aria-expanded", "false"); }
+  function dropPop(p) { if (p._sub) { p._sub.remove(); p._sub = null; } p.remove(); if (p._onClose) { var f = p._onClose; p._onClose = null; f(); } if (p._anchor && p._anchor.setAttribute) p._anchor.setAttribute("aria-expanded", "false"); }
   function closePops(except) { App.pops = App.pops.filter(function (p) { if (p === except) return true; dropPop(p); return false; }); }
   /* a second click on the button that opened a menu closes it */
   function toggleOff(anchor) {
     var p = App.pops.filter(function (x) { return x._anchor === anchor; })[0];
     if (!p) return false;
-    dropPop(p); App.pops = App.pops.filter(function (x) { return x !== p; });
+    dropPop(p); App.pops = App.pops.filter(function (x) { return x !== p && x._of !== p; });
     return true;
   }
   function isOpenFor(anchor) { return App.pops.some(function (x) { return x._anchor === anchor; }); }
@@ -43,31 +43,55 @@ NotesApp.part(function (App) {
     if (anchor.setAttribute) anchor.setAttribute("aria-expanded", "true");
     return p;
   }
+  /* items: [icon, name, what it does, keys, on or off]. A list in place of what it does is a menu beside this one; { caps: items } is a row of keycaps */
   function menuAt(anchor, items, opt) {
     if (toggleOff(anchor)) return null;
+    var m = menuOf(items), p = popAt(anchor, m, opt); m.addEventListener("keydown", function (e) { if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); toggleOff(anchor); if (anchor.focus) anchor.focus(); } });
+    var f = m.querySelector(".mi"); if (f && opt && opt.focus) f.focus();
+    return p;
+  }
+  /* the menu beside: on hover, a click or the right arrow. On a phone it folds out under its row */
+  function subMenu(b, items, m) {
+    var t = 0, p = null, shut = function () { clearTimeout(t); if (p && p.isConnected) { p.remove(); App.pops = App.pops.filter(function (x) { return x !== p; }); } p = null; b.setAttribute("aria-expanded", "false"); if (m._side === shut) m._side = null; };
+    var open = function (focus) {
+      clearTimeout(t); if (p && p.isConnected) { if (focus) p.querySelector(".mi").focus(); return; } if (m._side) m._side();
+      var s = menuOf(items), up = m.closest(".pop"); if (!up) return; b.setAttribute("aria-expanded", "true"); m._side = shut;
+      if (innerWidth < 640) { p = el("div", "m-in"); p.appendChild(s); b.after(p); return; }
+      p = el("div", "pop pop-by"); p.appendChild(s); p._anchor = b; p._of = up; up._sub = p; up.parentNode.appendChild(p); App.pops.push(p);
+      var r = b.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight, x = r.right + 5; if (x + w > innerWidth - 8) x = Math.max(8, r.left - w - 5); p.style.left = x + "px"; p.style.top = Math.max(8, Math.min(r.top - 5, innerHeight - h - 8)) + "px";
+      p.addEventListener("pointerenter", function () { clearTimeout(m._go); }); s.addEventListener("keydown", function (e) { if (e.key !== "ArrowLeft" && e.key !== "Escape") return; e.preventDefault(); e.stopPropagation(); shut(); b.focus(); });
+      if (focus) s.querySelector(".mi").focus();
+    };
+    b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false"); b._open = open;
+    b.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse" && innerWidth >= 640) { clearTimeout(m._go); t = setTimeout(open, m._side ? 160 : 70); } }); b.addEventListener("pointerleave", function () { clearTimeout(t); });
+    b.addEventListener("click", function (e) { if (p && p.isConnected && innerWidth < 640) shut(); else open(!e.detail); });
+  }
+  function menuOf(items) {
     var m = el("div", "menu"); m.setAttribute("role", "menu");
+    /* leaving a row that has a menu beside it, on the way to that menu: it waits a moment */
+    m.addEventListener("pointerover", function (e) { var b = e.target.closest(".mi"); clearTimeout(m._go); if (m._side && b && b.getAttribute("aria-expanded") !== "true") m._go = setTimeout(function () { if (m._side) m._side(); }, 240); });
     items.forEach(function (it) {
+      if (it && it.caps) { var kr = el("div", "m-keys"); it.caps.forEach(function (k) { var kb = el("button", "mi keycap " + (k[3] || ""), (k[0].charAt(0) === "<" ? k[0] : ic(k[0])) + "<span>" + esc(k[1]) + "</span>"); kb.type = "button"; kb.setAttribute("role", "menuitem"); kb.addEventListener("mousedown", function (e) { e.preventDefault(); }); kb.addEventListener("click", function () { closePops(); k[2](); }); kr.appendChild(kb); }); m.appendChild(kr); return; }
       if (!it) { m.appendChild(el("div", "msep")); return; }
       if (typeof it === "string") { m.appendChild(el("div", "mh", esc(it))); return; }
       if (it.colors) { /* a row of colours */
         var row = el("div", "msw"); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Colour"); it.colors.forEach(function (c) { var s = el("button", "mi"); s.type = "button"; s.style.setProperty("--c", c[0]); s.setAttribute("role", "menuitemradio"); s.setAttribute("aria-label", c[1]); s.setAttribute("aria-checked", String(c[0] === it.now)); s.addEventListener("click", function () { closePops(); it.pick(c[0]); }); row.appendChild(s); }); m.appendChild(row); return;
       }
       var tog = typeof it[4] === "boolean";
-      var b = el("button", "mi" + (tog ? " mi-tog" : ""), (it[0] ? ic(it[0]) : "") + "<span>" + esc(it[1]) + "</span>" + (it[3] ? '<span class="k">' + esc(it[3]) + "</span>" : "") + (tog ? '<span class="sw" aria-hidden="true"></span>' : ""));
+      var b = el("button", "mi" + (tog ? " mi-tog" : ""), (it[0] ? ic(it[0]) : "") + "<span>" + esc(it[1]) + "</span>" + (it[5] || "") + (it[3] ? '<span class="k">' + esc(it[3]) + "</span>" : "") + (tog ? '<span class="sw" aria-hidden="true"></span>' : "") + (Array.isArray(it[2]) ? ic("chev", ' class="m-to"') : ""));
       b.type = "button"; b.setAttribute("role", tog ? "menuitemcheckbox" : "menuitem");
       if (tog) b.setAttribute("aria-checked", it[4] ? "true" : "false");
       b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      if (Array.isArray(it[2])) { subMenu(b, it[2], m); m.appendChild(b); return; }
       b.addEventListener("click", function () { if (tog) { var v = it[2](); b.setAttribute("aria-checked", v ? "true" : "false"); return; } closePops(); it[2](); });
       m.appendChild(b);
     });
-    var p = popAt(anchor, m, opt);
     m.addEventListener("keydown", function (e) {
+      var here = document.activeElement; if (e.key === "ArrowRight" && here._open) { e.preventDefault(); e.stopPropagation(); return here._open(true); }
       var its = $$(".mi", m), i = its.indexOf(document.activeElement);
       if (/^Arrow/.test(e.key)) { e.preventDefault(); its[(i + (/Down|Right/.test(e.key) ? 1 : -1) + its.length) % its.length].focus(); }
-      if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); toggleOff(anchor); if (anchor.focus) anchor.focus(); }
     });
-    var f = m.querySelector(".mi"); if (f && opt && opt.focus) f.focus();
-    return p;
+    return m;
   }
   /* ================================================================ dropdown: the app's own select
      o: { items: [{ v, l, g (group), c (colour dot), icon, hint, k (shortcut), html, short, img, cls, run() (does something instead of being chosen) }], value, onChange(v),

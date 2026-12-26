@@ -3,7 +3,7 @@ NotesApp.part(function (App) {
   var b = App.$("#talk-btn"); App.talkRoom = talkRoom; App.talkSaid = talkSaid;
   function talkRoom() {
     var n = App.cur, on = n && !n.trashed && n.kind !== "tasks" && !App.PANE && App.SHARED && (App.SHARED[n.id] || App.spaceOf(n)); b.hidden = !on; if (!on) return HubTalk.stop();
-    HubTalk.start({ at: "note=" + n.id, ed: function () { return App.ed; }, toast: App.toast, btn: b, signin: function () { location.href = "/login"; } });
+    HubTalk.start({ at: "note=" + n.id, ed: function () { return App.ed; }, cells: App.isSheet() ? App.sheetTalk : null, toast: App.toast, btn: b, signin: function () { location.href = "/login"; } });
   }
   b.addEventListener("mousedown", function (e) { e.preventDefault(); }); b.addEventListener("click", function () { HubTalk.toggle(); });
   function talkSaid(m) {

@@ -56,7 +56,7 @@ NotesApp.part(function (App) {
       ["copy", "Duplicate", on(duplicate)],
       into.length ? ["folder", "Move to\u2026", next(["Move to"].concat(into))] : 0,
       null,
-      n.kind === "canvas" || n.kind === "lesson" || n.kind === "tasks" ? ["share", "Share", on(shareNote)] : ["present", "Present", on(presentNote)], n.kind === "lesson" ? ["history", "Version history", on(showHistory)] : 0, n.kind === "lesson" ? ["download", "Export lesson file", function () { LessonStudio.save(n); }] : 0,
+      n.kind === "canvas" || n.kind === "lesson" || n.kind === "tasks" || n.kind === "sheet" ? ["share", "Share", on(shareNote)] : ["present", "Present", on(presentNote)], n.kind === "lesson" ? ["history", "Version history", on(showHistory)] : 0, n.kind === "lesson" ? ["download", "Export lesson file", function () { LessonStudio.save(n); }] : 0,
       n.kind === "deck" ? ["download", "PDF (.pdf)", on(function () { exportAs("pdf"); })] : 0].concat(n.kind ? [] : [
       ["share", "Share", on(shareNote)],
       ["history", "Version history", on(showHistory)],
@@ -68,7 +68,7 @@ NotesApp.part(function (App) {
   document.addEventListener("contextmenu", function (e) {
     var t = e.target;
     if (!t.closest || e.shiftKey) return; /* Shift + right-click still gives the browser's menu */
-    if (t.closest("input,textarea,select,.cv,iframe,.pop")) return; /* text boxes keep spell check; the canvas has its own */
+    if (t.closest("input,textarea,select,.cv,.sx,.sx-pop,iframe,.pop")) return; /* text boxes keep spell check; canvases and spreadsheets have their own */
     if (t.closest("#tree .tr-row")) return; /* rows: the tree's own menu */
     e.preventDefault();
     var embEl = t.closest(".emb"), inEd = App.ed && (App.ed.contains(t) || t === App.ed || paper.contains(t) && t.closest(".ed"));
@@ -111,7 +111,7 @@ NotesApp.part(function (App) {
         null, "Size",
         ["minus", "Small", size(33)], ["wide", "Medium", size(60)], ["expand", "Full width", size(100)],
         ["fit", "Its own shape", function () { App.IMG.shape(img); }],
-        null, ["crop", "Crop", function () { App.IMG.crop(img); }], ["filters", "Filters", function () { App.IMG.filters(img); }], ["download", "Download picture", function () { App.IMG.save(img); }], ["trash", "Delete picture", function () { App.IMG.remove(img); }]].filter(function (x, i, a) { return x !== null || (a[i - 1] !== null); }));
+        null, ["edit", "Edit picture", function () { App.IMG.edit(img); }], ["crop", "Crop", function () { App.IMG.crop(img); }], (img.closest(".emb") || img).hasAttribute("data-orig") ? ["restore", "Back to the original", function () { App.IMG.original(img); }] : false, ["download", "Download picture", function () { App.IMG.save(img); }], ["trash", "Delete picture", function () { App.IMG.remove(img); }]].filter(function (x) { return x !== false; }).filter(function (x, i, a) { return x !== null || (a[i - 1] !== null); }));
     }
     /* an equation */
     var mt = t.closest(".math"); if (mt && inEd && !ro) {
@@ -152,7 +152,7 @@ NotesApp.part(function (App) {
         items.push(null, "Turn into");
         ["text", "h1", "h2", "ul", "check"].forEach(function (id) { var it = slashItem(id); if (it) items.push(it); });
         items.push(null, "Insert");
-        ["table", "math", "diagram", "image", "hr", "date"].forEach(function (id) { var it = slashItem(id); if (it) items.push(it); });
+        ["table", "math", "diagram", "image", "hr"].forEach(function (id) { var it = slashItem(id); if (it) items.push(it); });
         items.splice(items.length - 2, 0, ["canvas", "Canvas", function () { App.ed.focus(); insertBoard(); }]);
       }
       return ctxAt(e, items);

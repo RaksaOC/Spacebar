@@ -44,12 +44,13 @@ NotesApp.part(function (App) {
     timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 3h5M12 3v3"/>', share: '<path d="M12 15V4M8 7.5L12 3.5l4 4"/><path d="M6 11.5H5a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 5 20.5h14a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-1"/>',
     paste: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 9h6M9 13h6M9 17h3"/>',
     battle: '<path d="M8 4.5h8v5a4 4 0 0 1-8 0zM8 6H4.8c0 3 1.2 4.6 3.4 4.8M16 6h3.2c0 3-1.2 4.6-3.4 4.8M12 13.5V20M8.5 20h7"/>',
-    split: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>', split: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/>',
     selall: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
     reload: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
     download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     fit: '<rect x="3.5" y="6" width="17" height="12" rx="1.5"/><path d="M9 9.5L6.5 12 9 14.5M15 9.5l2.5 2.5-2.5 2.5"/>',
     filters: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
+    import: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     upload: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
     print: '<path d="M7 9V4h10v5M7 17H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 9h14a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 19 17h-2M7 14h10v6H7z"/>',
     history: '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4M12 8v4.5l3 2"/>',
@@ -96,6 +97,8 @@ NotesApp.part(function (App) {
     font: '<path d="M4 19L9.5 5h1L16 19M6.2 14h7.6M18 10v9M15.5 12.5h5"/>',
   };
   Object.assign(I, NoteBar.icons); /* the toolbar's own icons are in note-bar.js, which the share page uses too */
+  /* where notes can come from: the marks of Notion and Obsidian, drawn small */
+  App.FROM = '<span class="m-from" title="Notion and Obsidian too"><svg viewBox="0 0 24 24" role="img" aria-label="Notion"><path d="M4 5.200l12-1.200 4 2.900V19l-13 1.300-3-3.800z" fill="#fff" stroke="#111" stroke-width="1.700" stroke-linejoin="round"/><path d="M4 5.200l3.200 2.600L20 6.900M7.200 7.800v12" fill="none" stroke="#111" stroke-width="1.700" stroke-linejoin="round"/><path d="M10.600 17.200v-6.300l5.700 5.700v-6.200" fill="none" stroke="#111" stroke-width="1.900" stroke-linejoin="round"/></svg><svg viewBox="0 0 24 24" role="img" aria-label="Obsidian"><path d="M13.800 2.500L7 7.800 4.500 16l6 5.500 6.800-.8 2.700-6.400-2.200-8z" fill="#7c3aed"/><path d="M13.800 2.500L7 7.800l5.200 4.700z" fill="#b79bff"/><path d="M12.200 12.500L7 7.800 4.500 16l6 5.500z" fill="#8f5cf5"/><path d="M13.800 2.500l-1.600 10 5.600-6.200z" fill="#a27bfa"/></svg></span>';
   function ic(n, extra) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (extra || "") + ">" + (I[n] || "") + "</svg>"; }
 
   /* ================================================================ small helpers */

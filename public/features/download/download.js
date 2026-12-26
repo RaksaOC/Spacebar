@@ -27,17 +27,20 @@
     return "Press the install icon at the right of the address bar. If it isn’t there, Spacebar may be installed already.";
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
-  function get(k, cls, text) { var a = el("a", cls, text); a.href = AT + FILES[k][1]; a.addEventListener("click", function () { note(".d", FIRST[k]); }); return a; }
   function note(card, text) { var n = D.querySelector(card + " .n"); n.textContent = text; n.hidden = false; }
-  function card(cls, pic, name, text) { var c = el("section", cls), n = el("p", "n"); c.innerHTML = pic; n.hidden = true; n.setAttribute("role", "status"); c.append(el("h3", "", name), el("p", "", text)); c._n = n; return c; }
+  function card(cls, pic, name, text) { var c = el("section", cls), n = el("p", "n"); c.innerHTML = '<div class="art">' + pic + "</div>"; n.hidden = true; n.setAttribute("role", "status"); c.append(el("h3", "", name), el("p", "", text)); c._n = n; return c; }
 
   function open() {
     if (D) return;
     var host = el("div"), root = host.attachShadow({ mode: "open" }), css = el("link"), d = D = el("dialog"), x = el("button", "x"), two = el("div", "two"); css.rel = "stylesheet"; css.href = HREF; var kc = el("link"); kc.rel = "stylesheet"; kc.href = "/shared/styles/keycap.css"; root.appendChild(kc);
     x.type = "button"; x.title = "Close"; x.setAttribute("aria-label", "Close"); x.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-    var a = card("d", DESK, "Desktop app", "Its own window, and a shortcut to start a note from anywhere."), rest = el("p", "o");
-    if (mine) a.append(get(mine, "keycap m", "Download for " + (mine === "intel" ? "Mac" : FILES[mine][0])));
-    Object.keys(FILES).forEach(function (k) { if (k !== mine) rest.append(get(k, "", FILES[k][0])); }); a.append(rest, a._n);
+    var a = card("d", DESK, "Desktop app", "Its own window, and a shortcut to start a note from anywhere."), which = el("div", "o"), go = el("a", "keycap m"), now = "";
+    /* which computer: a row of names beside the window, the chosen one is a key */
+    which.setAttribute("role", "radiogroup"); which.setAttribute("aria-label", "Your computer"); go.addEventListener("click", function () { note(".d", FIRST[now]); });
+    function choose(k) { now = k; a._n.hidden = true; [].forEach.call(which.children, function (o) { var on = o.dataset.k === k; o.classList.toggle("keycap", on); o.setAttribute("aria-checked", on); o.tabIndex = on ? 0 : -1; }); go.href = AT + FILES[k][1]; go.textContent = "Download for " + (k === "intel" ? "Mac" : FILES[k][0]); }
+    Object.keys(FILES).forEach(function (k) { var o = el("button", "", FILES[k][0]); o.type = "button"; o.dataset.k = k; o.setAttribute("role", "radio"); o.addEventListener("click", function () { choose(k); }); which.append(o); });
+    which.addEventListener("keydown", function (e) { var i = Object.keys(FILES).indexOf(now), d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); choose(Object.keys(FILES)[(i + d + 4) % 4]); which.querySelector("[tabindex='0']").focus(); });
+    a.querySelector(".art").append(which); a.append(go, a._n); choose(mine || "mac");
     var w = card("w", WEB, "Web app", "Installs from your browser in a second. Works on phones too."), app = window.HubApp, b = el("button", "keycap m k2", app && app.installed() ? "Installed" : "Install"); b.type = "button"; b.disabled = !!(app && app.installed());
     b.addEventListener("click", function () { if (!app) { location.href = "/projects?install=1"; return; } if (!app.install()) note(".w", how()); });
     w.append(b, w._n); two.append.apply(two, phone ? [w, a] : [a, w]);

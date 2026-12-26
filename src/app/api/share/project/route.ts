@@ -7,7 +7,7 @@ import { askFirst, reach, rulesOf, under, wayUp } from "@/server/notes/share";
 /* A shared project, for the page at its link (public/features/share/share-project.js). Its notes and files are read and saved through
    app/api/share and app/api/lessons, as "<link>.<note>".
    GET  ?id=<link>        its name and everything in it this person may see       &log   what people did lately, for whoever was let in by name
-   POST ?id=<link> { kind: "note" | "canvas", folder }   a new note, for someone who can edit there. The answer has its id */
+   POST ?id=<link> { kind: "note" | "canvas" | "tasks" | "sheet", folder }   a new note, for someone who can edit there. The answer has its id */
 export const dynamic = "force-dynamic";
 const gone = () => json({ error: "gone" }, 404);
 
@@ -26,7 +26,7 @@ export async function POST(req: Request): Promise<Response> {
   let b: { kind?: string; folder?: string }; try { b = await req.json(); } catch { return json({ error: "bad request" }, 400); }
   const F = folders(r.user_id), root = r.s.note_id === "home" ? "" : r.s.note_id, folder = String(b.folder || root), up = wayUp(F, folder);
   if ((folder && !F.some((f) => f.id === folder)) || up[up.length - 1] !== r.s.note_id) return gone(); if (under(rulesOf(r.s.id), r.can, up) !== 2) return json({ error: "read only" }, 403);
-  const now = Date.now(), n: Note = { id: newId(), title: "", html: b.kind === "canvas" ? `<div class="emb" data-kind="board" data-board="${newId()}"></div>` : "", subject: "", folder, tags: [], pinned: false, created: now, updated: now, trashed: 0, ...(b.kind === "canvas" || b.kind === "tasks" ? { kind: b.kind } : {}) };
+  const now = Date.now(), n: Note = { id: newId(), title: "", html: b.kind === "canvas" ? `<div class="emb" data-kind="board" data-board="${newId()}"></div>` : "", subject: "", folder, tags: [], pinned: false, created: now, updated: now, trashed: 0, ...(b.kind === "canvas" || b.kind === "tasks" || b.kind === "sheet" ? { kind: b.kind } : {}) };
   if (!putNote(r.user_id, n)) return json({ error: "storage full" }, 413);
   did(r.s.id, r.me!.id, r.me!.name || "Someone", "added", n.id);
   return json({ note: n.id });

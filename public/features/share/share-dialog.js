@@ -6,7 +6,7 @@
   var esc = HubHere.esc, face = HubHere.face, LS = window.localStorage;
   var svg = function (p) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + "</svg>"; };
   var I = { x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), down: svg('<path d="M7 10l5 5 5-5"/>'), right: svg('<path d="M9 6l6 6-6 6"/>'), lock: svg('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'), globe: svg('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/>'), link: svg('<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.6 1.6M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.6-1.6"/>'), tick: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), agent: svg('<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 8V4.5M9 13h.01M15 13h.01M2.5 12.5v3M21.5 12.5v3"/>'),
-    folder: svg('<path d="M3 7.5V18a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-7L10 4.5H5a2 2 0 0 0-2 2z"/>'), note: svg('<path d="M14 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V7.5z"/><path d="M14 3v4.5h4.5M9 13h6M9 16.5h4"/>'), canvas: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7 15l3.5-4 3 3 2-2 2 3"/>'), tasks: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M7 9l1.500 1.500L11 7.500M7 15.500L8.500 17 11 14M13.500 9H17M13.500 15.500H17"/>'.replace(/\.500/g, ".5")), deck: svg('<path d="M3.5 5h17v11h-17zM12 16v4M8 20h8"/>'), lesson: svg('<path d="M12 6.5C10 5 7 4.500 3.500 4.500v13c3.500 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2v-13C17 4.500 14 5 12 6.500zM12 6.500v13"/>'.replace(/\.500/g, ".5")), file: svg('<path d="M14 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V7.5z"/><path d="M14 3v4.5h4.5"/>') };
+    folder: svg('<path d="M3 7.5V18a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-7L10 4.5H5a2 2 0 0 0-2 2z"/>'), note: svg('<path d="M14 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V7.5z"/><path d="M14 3v4.5h4.5M9 13h6M9 16.5h4"/>'), canvas: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7 15l3.5-4 3 3 2-2 2 3"/>'), tasks: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M7 9l1.500 1.500L11 7.500M7 15.500L8.500 17 11 14M13.500 9H17M13.500 15.500H17"/>'.replace(/\.500/g, ".5")), sheet: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M3.5 9h17M3.5 14.500h17M9.500 3.500v17"/>'), deck: svg('<path d="M3.5 5h17v11h-17zM12 16v4M8 20h8"/>'), lesson: svg('<path d="M12 6.5C10 5 7 4.500 3.500 4.500v13c3.500 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2v-13C17 4.500 14 5 12 6.500zM12 6.500v13"/>'.replace(/\.500/g, ".5")), file: svg('<path d="M14 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V7.5z"/><path d="M14 3v4.5h4.5"/>') };
   var ROLE = [[0, "Can read"], [1, "Can edit"]], el = function (t, c, h) { var e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
   function jget(k, d) { try { var v = JSON.parse(LS.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 
@@ -31,6 +31,7 @@
     return (window.HubFiles ? HubFiles.all() : Promise.resolve([])).then(function (a) { a.forEach(function (f) { if (!f.att && !f.trashed && top(f.folder) === project) L.push({ id: f.id, kind: "file", n: f.name || "File", parent: at(f.folder) }); }); }, function () {}).then(function () { return L.sort(function (a, b) { return (b.kind === "folder") - (a.kind === "folder") || a.n.localeCompare(b.n, undefined, { numeric: true }); }); });
   }
 
+  function wait(k, n) { var s = HubStates.skeleton(k, n); s.classList.add("shd-w"); return s; }
   function open(o) {
     var S = null, tab = "who", busy = 0, role = 0, big = o.kind === "project", shut = {}, items = null, d = el("dialog", "dlg shd"), typed = "";
     d.setAttribute("aria-label", "Share " + o.title); d.innerHTML = '<div class="dlg-h"><h3>Share <span></span></h3><button class="ib" type="button" data-x aria-label="Close">' + I.x + "</button></div>" + (big ? '<div class="shd-t" role="tablist">' + [["who", "People"], ["see", "What they see"], ["did", "Activity"]].map(function (t) { return '<button type="button" role="tab" data-t="' + t[0] + '">' + t[1] + "</button>"; }).join("") + "</div>" : "") + '<div class="dlg-b"></div><p class="shd-s" role="status"></p>';
@@ -61,7 +62,7 @@
     /* the tree. A folder or note without a choice of its own follows the folder it is in */
     var WORD = { 0: "Hidden", 1: "Can read", 2: "By role" };
     function see() {
-      if (!items) { body.append(el("p", "shd-e", "Loading")); inside(o.item).then(function (L) { items = L; paint(); }); return; }
+      if (!items) { body.append(wait("tree", 6)); inside(o.item).then(function (L) { items = L; paint(); }); return; }
       var kids = {}; items.forEach(function (x) { (kids[x.parent] = kids[x.parent] || []).push(x); }); var own = function (id) { return S.rules[id]; }, T = el("div", "shd-tree"); T.setAttribute("role", "tree");
       var row = function (x, lv, from) {
         var mine = own(x.id), v = mine === undefined ? from : mine, r = el("div", "shd-r" + (v ? "" : " off") + (mine === undefined ? " as" : "")), K = kids[x.id], open = !shut[x.id]; r.style.setProperty("--d", lv); r.setAttribute("role", "treeitem"); r.setAttribute("aria-level", lv + 1);
@@ -72,7 +73,7 @@
       kids[o.item] = kids[""] || []; row({ id: o.item, kind: "folder", n: o.title }, 0, 2); body.append(T);
     }
     function paint() {
-      var at = document.activeElement, back = at && at.closest && at.closest(".shd-i") && at.tagName === "INPUT"; [].forEach.call(d.querySelectorAll("[data-t]"), function (b) { b.setAttribute("aria-selected", b.dataset.t === tab); }); body.replaceChildren(); if (!S) return void body.append(el("p", "shd-e", "Loading"));
+      var at = document.activeElement, back = at && at.closest && at.closest(".shd-i") && at.tagName === "INPUT"; [].forEach.call(d.querySelectorAll("[data-t]"), function (b) { b.setAttribute("aria-selected", b.dataset.t === tab); }); body.replaceChildren(); if (!S) return void body.append(wait("list", 4));
       if (tab === "who") who(); else if (tab === "see") see(); else if (S.id) { var L = el("div"); body.append(L); HubHere.log(L, S.id); } else body.append(el("p", "shd-e", "Nothing yet.")); if (back) { var i = d.querySelector(".shd-i input"); if (i) i.focus(); }
     }
     document.body.appendChild(d); d.showModal(); paint(); d.addEventListener("close", function () { d.remove(); });

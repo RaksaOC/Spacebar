@@ -1,8 +1,6 @@
-/* The Lessons page: drag cards to reorder them, and pick how the cards are drawn.
-   - Press and drag a card (on a phone: press and hold, then drag) to move it within its group. The other cards
-     slide out of the way (FLIP animations) and the order is kept per folder in localStorage "hub-order-<group id>".
-   - The theme menu gets a row of icon tabs under the light/dark switch: Cards, Wide, Compact, Tiles, List.
-     The choice is <html data-cards> and localStorage "hub-cards" (the page's head applies it before paint). */
+/* The Lessons page: drag cards to reorder them.
+   Press and drag a card (on a phone: press and hold, then drag) to move it within its group. The other cards
+   slide out of the way (FLIP animations) and the order is kept per folder in localStorage "hub-order-<group id>". */
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -110,35 +108,4 @@
   document.addEventListener("dragstart", function (e) { if (e.target.closest && e.target.closest(".subjects")) e.preventDefault(); });
   document.addEventListener("click", function (e) { if (suppress) { e.preventDefault(); e.stopPropagation(); suppress = false; } }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && D && D.on) end(); });
-
-  /* ---------------- how the cards look: chosen in Settings, under Appearance ---------------- */
-  function setStyle(v) {
-    /* animate the change: every card slides from where it was to where the new layout puts it */
-    var cards = [].slice.call(document.querySelectorAll(".subjects > .subj"));
-    var first = cards.map(function (c) { return c.getBoundingClientRect(); });
-    if (v) root.setAttribute("data-cards", v); else root.removeAttribute("data-cards");
-    try { if (v) localStorage.setItem("hub-cards", v); else localStorage.removeItem("hub-cards"); } catch (e) { /* storage blocked */ }
-    if (reduce) return;
-    cards.forEach(function (c, i) {
-      var l = c.getBoundingClientRect(), f = first[i];
-      if (!l.width || !f.width) return;
-      c.animate([{ transformOrigin: "0 0", transform: "translate(" + (f.left - l.left) + "px," + (f.top - l.top) + "px)", opacity: .6 }, { transformOrigin: "0 0", transform: "none", opacity: 1 }], { duration: 340, easing: EASE });
-    });
-  }
-  window.HubCards = { set: setStyle };
-})();
-
-/* The bar: the notes button sits just left of the random-quiz button. (themes.js keeps the logo in the theme's colour.) */
-(function () {
-  function placeNotes() {
-    var n = document.querySelector(".slidebar .notes-btn"), q = document.querySelector(".slidebar .rq-btn");
-    if (n && q && n.nextElementSibling !== q) q.before(n);
-  }
-  placeNotes();
-  if (window.MutationObserver) {
-    var bar = document.querySelector(".slidebar");
-    if (bar) new MutationObserver(placeNotes).observe(bar, { childList: true, subtree: true });
-  }
-  document.addEventListener("DOMContentLoaded", placeNotes);
-  window.addEventListener("load", placeNotes);
 })();

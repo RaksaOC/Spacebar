@@ -71,12 +71,23 @@
       } };
     });
   }
+  /* ================================================================ a spreadsheet */
+  function sheet(n, c, box) {
+    var said = 0; return SheetStore.open({ share: c.id }).then(function (B) {
+      var P, name = function () { c.fetchNote().then(function (r) { return r.ok ? r.json() : null; }).then(function (x) { if (x) { P.name(x.title); c.name(x.title); } }).catch(function () {}); };
+      box.replaceChildren(); P = SheetPage.mount(box, { book: B, title: n.title, gone: function () { location.reload(); }, at: function (p) { HubLive.at(p); }, talk: window.HubTalk ? function () { HubTalk.toggle(); } : null }); P.S.on("sel", function () { if (window.HubTalk && HubTalk.on()) HubTalk.picked(); });
+      window.hubSave = function () { B.flush(); return B.dirty(); }; addEventListener("beforeunload", function (e) { if (B.dirty()) { B.flush(); e.preventDefault(); } });
+      return { now: function () { return P.S.a1(P.S.cur(), true); }, go: P.S.find1, take: function (x) { P.name(x.title); c.name(x.title); }, heard: function (m) {
+        if (m.t === "who") P.who(HubLive.who(m.list)); if (m.t === "sheet" && m.by !== HubLive.id) B.soon(); if (m.t === "hello") { HubLive.at(P.S.at()); if (said++) { B.soon(); name(); } } if (m.t === "note" && m.by !== HubLive.id) name();
+      } };
+    });
+  }
   function inner() { try { return window.top !== window && !!window.top.location.href; } catch (e) { return false; } }
   function css(h) { return new Promise(function (ok, no) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = h; l.onload = ok; l.onerror = no; document.head.appendChild(l); }); }
 
   window.ShareWide = { show: function (n, c) {
     var box = document.createElement("div"); box.className = "wide"; document.body.appendChild(box); document.documentElement.classList.add("is-wide"); var wait = HubStates.skeleton("page"); wait.classList.add("pad"); box.appendChild(wait);
-    return (n.kind === "tasks" ? css("/features/tasks/tasks.css").then(function () { return need(["features/tasks/task-store", "features/tasks/tasks"]); }) : need(n.kind === "lesson" ? ["features/lessons/lesson-format", "features/lessons/lesson-store", "features/lessons/lesson-host"] : ["features/lessons/lesson-store"])).then(function () { return (n.kind === "lesson" ? lesson : n.kind === "tasks" ? tasks : canvas)(n, c, box); })
+    return (n.kind === "tasks" ? css("/features/tasks/tasks.css").then(function () { return need(["features/tasks/task-store", "features/tasks/tasks"]); }) : n.kind === "sheet" ? need(["features/sheet/sheet-store"]).then(function () { return SheetStore.page(); }) : need(n.kind === "lesson" ? ["features/lessons/lesson-format", "features/lessons/lesson-store", "features/lessons/lesson-host"] : ["features/lessons/lesson-store"])).then(function () { return (n.kind === "lesson" ? lesson : n.kind === "tasks" ? tasks : n.kind === "sheet" ? sheet : canvas)(n, c, box); })
       .catch(function (e) { box.remove(); document.documentElement.classList.remove("is-wide"); throw e; }); /* the page behind says so */
   } };
 })();

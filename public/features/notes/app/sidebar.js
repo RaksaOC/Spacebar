@@ -7,7 +7,7 @@ NotesApp.part(function (App) {
       persist = App.persist, plural = App.plural, saveU = App.saveU, small = App.small, titleEl = App.titleEl, toast = App.toast, uid = App.uid;
   /* for the other files */
   App.addRecent = addRecent; App.fileMenu = fileMenu; App.filtered = filtered; App.folderById = folderById; App.folderPath = folderPath; App.here = here;
-  App.inFolder = inFolder; App.loadFolders = loadFolders; App.mountSort = mountSort; App.moveNode = moveNode; App.moveToFolder = moveToFolder;
+  App.inFolder = inFolder; App.loadFolders = loadFolders; App.moveNode = moveNode; App.moveToFolder = moveToFolder;
   App.iconOf = iconOf; App.saveFolders = saveFolders; App.nextColor = function () { return F_COLORS[App.FOLDERS.length % F_COLORS.length]; }; App.placeOf = function (n) { return awayPath(n.folder); }; App.nameBox = nameBox; App.newFolder = newFolder; App.noteSort = noteSort; App.pathText = pathText; App.projName = projName; App.projOf = projOf;
   App.renameHere = renameHere; App.renderRecent = renderRecent; App.renderSide = renderSide; App.root = root; App.spot = spot; App.toProject = toProject;
 
@@ -83,9 +83,10 @@ NotesApp.part(function (App) {
     var start = Math.max(0, at - 50), part = (start ? "…" : "") + t.slice(start, start + 170);
     return esc(part).replace(new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>");
   }
-  function iconOf(n) { return noteIcon(n.kind === "deck" || n.kind === "lesson" || n.kind === "tasks" ? n.kind : /class="emb" data-kind="board"/.test(n.html)); }
+  function iconOf(n) { return noteIcon(n.kind === "deck" || n.kind === "lesson" || n.kind === "tasks" || n.kind === "sheet" ? n.kind : /class="emb" data-kind="board"/.test(n.html)); }
   function noteIcon(board) {
     if (board === "tasks") return '<svg class="ni ni-tk" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5" class="ni-pg"/><path d="M6.500 8.300l1.600 1.600 2.900-3.200M6.500 15.300l1.600 1.600 2.900-3.200M14 8.500h3.500M14 15.500h3.500" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    if (board === "sheet") return '<svg class="ni ni-sx" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5" class="ni-pg"/><path d="M6 9.200h12M6 14.800h12M10.200 6v12" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></svg>';
     if (board === "deck") return '<svg class="ni ni-dk" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3.5" width="20" height="13.5" rx="3" class="ni-pg"/><path d="M6.500 8h7M6.500 11.500h4.500" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/><path d="M12 17v2M8 21.200l4-2.600 4 2.600" fill="none" class="ni-ring" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     if (board === "lesson") return '<svg class="ni ni-ls" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 5.500A3 3 0 0 1 7.500 2.500H20v15H7.500a3 3 0 0 0-3 2.600z" class="ni-pg"/><path d="M4.500 20A2.500 2.500 0 0 0 7 21.500h13v-4H7A2.500 2.500 0 0 0 4.500 20z" fill="#fff" stroke="none" class="ni-pp"/><path d="M9.500 7h6.500M9.500 10.500h4.500" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/></svg>';
     return board
@@ -162,8 +163,7 @@ NotesApp.part(function (App) {
     th.innerHTML = '<span class="th-l">' + (qEl.value.trim() ? "Results" : '<b class="th-p">' + esc(projName(root())) + "</b>") + '</span>' +
       '<button type="button" class="ib" data-th="new" aria-haspopup="menu" aria-label="New note" data-tip="New note" data-hint="Blank or from a template, inside the folder you have open. Drag files from your computer onto the list to add them">' + ic("fileplus") + "</button>" +
       '<button type="button" class="ib" data-th="folder" aria-label="New folder" data-tip="New folder" data-hint="Inside the folder you have open">' + ic("folderPlus") + "</button>" +
-      '<span id="sort"></span><button type="button" class="ib" data-th="share" aria-label="Share project" data-tip="Share project" data-hint="Invite people to this project, or make a link to it">' + ic("share") + "</button>";
-    mountSort();
+      '<button type="button" class="ib" data-th="more" aria-haspopup="menu" aria-label="More" data-tip="More" data-hint="Search, tidy, sort, share, import and trash">' + ic("dotsv") + "</button>";
   }
   function trashCount() { return Object.keys(App.N).filter(function (k) { return App.N[k].trashed; }).length + Object.keys(App.FILES).filter(function (k) { return App.FILES[k].trashed && !App.FILES[k].att; }).length; }
   function renderPinRow() {
@@ -199,7 +199,7 @@ NotesApp.part(function (App) {
     if (first) return treeEl.replaceChildren(HubStates.problem(null, StudyHubSync.again, { small: true }));
     treeEl.innerHTML = h || '<div class="tr-empty">Nothing here yet.<br><button type="button" data-th="newnote">Write a note</button>, make a <button type="button" data-th="folder">folder</button> or drop files here.</div>';
   }
-  function renderSide() { if (App.PANE) return; HubGuest.paint(); renderTree(); renderRecent(); App.paneNames(); if (App.space) App.space(); }
+  function renderSide() { if (App.PANE) return; if (window.HubTabs) HubTabs.at(root() || "home"); HubGuest.paint(); renderTree(); renderRecent(); App.paneNames(); if (App.space) App.space(); }
   function finishFolderEdit(inp, keep) {
     var id = inp.getAttribute("data-fname"), parent = spot(inp.getAttribute("data-parent")), name = inp.value.replace(/\s+/g, " ").trim().slice(0, id === "newfile" ? 120 : 60);
     fEdit = null;
@@ -307,13 +307,15 @@ NotesApp.part(function (App) {
     var f = App.FILES[id]; if (!f) return;
     App.menuAt(anchor, [f.name,
       ["notes", "Open", function () { App.openFile(id); }],
+      f.trashed ? 0 : ["wand", "Tools", function () { App.fileTools(id); }],
       ["split", "Open in split view", function () { App.openSide("file", id); }],
       ["attach", "Put in the open note", function () { if (!App.cur) return toast("Open a note first."); App.embedFile(id); }],
+      App.fileKind(f.name, f.type) === "sheet" || /\.(csv|tsv)$/i.test(f.name) ? ["table", "Open as a spreadsheet", function () { App.fileAsSheet(id); }] : 0,
       ["download", "Download", function () { App.downloadFile(id); }],
       ["edit", "Rename", function () { renameHere("file", id); }, "F2"],
       null,
       ["trash", "Move to trash", function () { App.trashFile(id); }]
-    ], { right: true });
+    ].filter(function (x) { return x !== 0; }), { right: true });
   }
   treeEl.addEventListener("keydown", function (e) {
     var inp = e.target.closest("[data-fname]");
@@ -382,7 +384,7 @@ NotesApp.part(function (App) {
     if (a === "back") { U.folder = "all"; saveU(); renderSide(); }
     if (a === "empty") emptyTrash();
   }
-  $("#tree-head").addEventListener("click", function (e) { var b = e.target.closest("[data-th]"); if (!b) return; if (b.getAttribute("data-th") === "new") return App.newMenu(b); headAct(b.getAttribute("data-th")); });
+  $("#tree-head").addEventListener("click", function (e) { var b = e.target.closest("[data-th]"); if (!b) return; if (b.getAttribute("data-th") === "new") return App.newMenu(b); if (b.getAttribute("data-th") === "more") return headMenu(b); headAct(b.getAttribute("data-th")); });
   $("#pin-row").addEventListener("click", function (e) { if (e.target.closest(".pin-tg")) { U.pinOnly = !U.pinOnly; saveU(); renderSide(); } });
   /* dragging: notes, files and folders onto folders (or the empty space for the top level); files from the computer too */
   App.dragNode = null;
@@ -421,14 +423,23 @@ NotesApp.part(function (App) {
   });
   qEl.addEventListener("input", debounce(renderSide, 120));
   qEl.addEventListener("keydown", function (e) { if (e.key === "Enter") { var f = filtered()[0] || (qEl.value.trim() && !U.pinOnly && U.folder !== "trash" && filtered(true)[0]); if (f) App.openNote(f.id); } if (e.key === "Escape") { qEl.value = ""; renderSide(); } });
-  var sortDD = null;
-  function mountSort() {
-    var slot = $("#sort"); if (!slot) return;
-    sortDD = App.Dropdown({ items: [{ v: "edited", l: "Last edited" }, { v: "created", l: "Created" }, { v: "title", l: "Title" },
-        { v: "find", l: "Search", icon: "search", cls: "dd-find", run: findHere }, { v: "tidy", l: "Tidy", img: "/features/tidy/tidy.svg", cls: "dd-tidy", run: tidyUp }],
-      value: U.sort, label: "Sort, search or tidy", tip: "Sort, search or tidy", hint: "Tidy puts loose notes into folders", cls: "dd-sm dd-icon", icon: "dotsv", right: true,
-      onChange: function (v) { U.sort = v; saveU(); renderSide(); } });
-    slot.replaceWith(sortDD.el);
+  /* the dots at the top of the list */
+  var SORT = [["edited", "Last edited"], ["created", "Created"], ["title", "Title"]];
+  function headMenu(b) {
+    var t = trashCount(), at = function () { return $('#tree-head [data-th="more"]') || $("#tree-head"); };
+    App.menuAt(b, [
+      { caps: [["search", "Search", findHere], ['<img src="/features/tidy/tidy.svg" alt="">', "Tidy", tidyUp, "m-tidy"]] },
+      ["sort", "Sort", SORT.map(function (s) { return [U.sort === s[0] ? "tick" : "none", s[1], function () { U.sort = s[0]; saveU(); renderSide(); }]; })],
+      ["share", "Share project", function () { App.shareProject(root()); }],
+      null,
+      ["plus", "Add", [
+        ["upload", "Add files", function () { App.pickFiles(U.cwd); }],
+        ["globe", "Save a web page", function () { App.askClip(at()); }],
+        ["import", "Import notes", function () { $("#file-imp").click(); }, "", null, App.FROM]
+      ]],
+      null,
+      ["trash", "Trash", function () { U.folder = "trash"; qEl.value = ""; saveU(); renderSide(); }, t ? String(t) : ""]
+    ], { right: true, focus: !(window.event && window.event.detail) });
   }
   /* Search in that menu: the open project's folders, notes and files, and an answer from them (find.js) */
   function findHere() {
@@ -442,18 +453,6 @@ NotesApp.part(function (App) {
           .concat(top.concat(rest).slice(0, 8).map(note), all(App.FILES).filter(function (f) { return has(f.name); }).slice(0, 5).map(function (f) { return { icon: App.fileIcon(App.fileKind(f.name, f.type), "fi"), name: f.name, side: side(f) || "File", go: function () { App.openFile(f.id); if (small()) app.classList.remove("side-open"); } }; }), [{ icon: ic("plus"), name: "New note \u201c" + v + "\u201d", go: function () { App.newNote("blank", { title: v }); } }]);
       } });
   }
-  /* bottom of the sidebar: trash, adding things */
-  $("#sf-more").addEventListener("click", function (e) {
-    var t = trashCount();
-    App.menuAt(e.currentTarget, [
-      ["trash", "Trash" + (t ? " (" + t + ")" : ""), function () { U.folder = "trash"; qEl.value = ""; saveU(); renderSide(); }],
-      ["date", "Today's note", App.dailyNote],
-      null,
-      ["globe", "Save a web page", function () { App.askClip($("#sf-more")); }],
-      ["upload", "Add files", function () { App.pickFiles(U.cwd); }],
-      ["upload", "Import notes, or a Notion or Obsidian zip", function () { $("#file-imp").click(); }],
-    ], { up: true });
-  });
   function emptyTrash() {
     var ns = {}, fs = {}; Object.keys(App.N).forEach(function (k) { if (App.N[k].trashed) { ns[k] = App.N[k]; delete App.N[k]; } }); Object.keys(App.FILES).forEach(function (k) { if (App.FILES[k].trashed && !App.FILES[k].att) { fs[k] = App.FILES[k]; delete App.FILES[k]; } });
     if (App.cur && !App.N[App.cur.id]) { App.cur = null; App.pickNext(); } renderSide();

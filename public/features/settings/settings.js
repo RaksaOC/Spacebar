@@ -50,7 +50,6 @@
 
   /* ---------- the sections ---------- */
   /* a switch: the colour of its stem and of its housing. And the profiles of keycap.css */
-  var STEM = { cream: ["#f1e3c4", "#cdbf9f"], mxred: ["#e0352f", "#23272f"], mxblack: ["#3a3f49", "#15181d"], gatred: ["#ff5a4d", "#d9dde5"], blackink: ["#4a4f5c", "#1b1e2b"], redink: ["#ff3b4e", "#5a1622"], alpaca: ["#f7b3c4", "#f3efe9"], turquoise: ["#2fd0c8", "#e6eef0"], oreo: ["#f5f2ec", "#241f1d"], purple: ["#a066f0", "#ddd3f3"], holypanda: ["#f0a35c", "#f3f1ec"], mxbrown: ["#9a6236", "#23272f"], topre: ["#8a90a0", "#e2e4e9"], mxblue: ["#3d8bff", "#23272f"], boxwhite: ["#ffffff", "#8f98a8"], boxnavy: ["#2c3f96", "#c3cbdc"], bluealps: ["#4b86c9", "#2b2f36"], buckling: ["#cfc7b4", "#5d584c"] };
   var CAPS = [["space", "Spacebar"], ["cherry", "Cherry"], ["oem", "OEM"], ["sa", "SA"], ["mt3", "MT3"], ["kat", "KAT"], ["dsa", "DSA"], ["xda", "XDA"], ["mda", "MDA"], ["low", "Low profile"], ["pudding", "Pudding"], ["type", "Typewriter"]];
   var IN = function () { return !!A.user(); }, LABEL = { notes: "Notes AI", lesson: "Lesson AI", ask: "Ask first", voice: "Voice notes", photo: "Photo to text", all: "Ask all my notes", "lesson-make": "Making lessons" };
   /* the profiles: each tile wears its own */
@@ -64,7 +63,7 @@
   function sounds() {
     var H = HubSound, p = H.prefs(), vol = el("input"); head("Switch sounds"); row("Sound", "While you type", toggle(p.on, function (v) { H.set("on", v); if (v) H.run(H.prefs().sw); }));
     /* a click plays a few keys, on or off */
-    var g = el("div", "kbs", H.switches.map(function (s) { var c = STEM[s[0]] || ["#888", "#23272f"]; return '<button type="button" data-v="' + s[0] + '"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="6" fill="' + c[1] + '"/><rect x="8" y="8" width="24" height="24" rx="4" fill="rgba(255,255,255,.13)"/><path d="M17 11h6v6h6v6h-6v6h-6v-6h-6v-6h6z" fill="' + c[0] + '"/></svg><span><b>' + esc(s[1]) + "</b><small>" + s[2] + "</small></span></button>"; }).join("")); main.appendChild(group(g, "Switches", p.sw, function (v) { H.set("sw", v); H.run(v); }));
+    var g = el("div", "kbs", H.switches.map(function (s) { return '<button type="button" data-v="' + s[0] + '">' + H.look(s[0]) + "<span><b>" + esc(s[1]) + "</b><small>" + s[2] + "</small></span></button>"; }).join("")); main.appendChild(group(g, "Switches", p.sw, function (v) { H.set("sw", v); H.run(v); }));
     vol.type = "range"; vol.min = 5; vol.max = 100; vol.value = p.vol; vol.setAttribute("aria-label", "Volume"); vol.addEventListener("input", function () { H.set("vol", +vol.value); }); vol.addEventListener("change", function () { H.run(H.prefs().sw); }); row("Volume", "", vol);
   }
   var S = [
@@ -78,9 +77,10 @@
     ["look", "Appearance", function () {
       var L = window.HubLooks; if (!L) return;
       row("Mode", "", seg("Mode", [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["", "System", "sys"]], L.mode(), function (v) { L.setMode(v); paintLooks(); }));
+      row("Pets", "", btn("Choose", card("HubPet", [["PetArt", "/features/focus/pet-art.js"], ["HubPet", "/features/focus/pet.js"]]))); row("Background", "", btn("Choose", card("HubAmbience", [["HubAmbience", "/features/focus/ambience.js"]])));
+      row("On-screen keyboard", "", btn(document.querySelector(".kb") ? "Close" : "Open", function (b) { b.disabled = true; import("/features/keyboard/keyboard.js").then(function (m) { close(); m.open(toast); }).catch(function () { b.disabled = false; fail(); }); }));
       var g = el("div", "lk", L.list.map(function (l) { return '<button type="button" data-v="' + l.id + '" title="' + esc(l.note) + '"><i></i><span>' + esc(l.name) + "</span></button>"; }).join("")); head("Theme"); main.appendChild(group(g, "Theme", L.now(), function (v) { L.choose(v); }));
       function paintLooks() { ink(); [].forEach.call(g.children, function (b, i) { var c = L.list[i].sw[L.dark() ? "d" : "l"], s = b.firstChild.style; s.setProperty("--a", c[0]); s.setProperty("--b", c[1]); s.setProperty("--c", L.list[i].id ? c[2] : c[1]); }); } paintLooks();
-      head("Lessons page"); row("Cards", "", pick([["", "Cards"], ["wide", "Wide"], ["compact", "Compact"], ["tiles", "Tiles"], ["list", "List"]], str("hub-cards"), function (v) { if (window.HubCards) HubCards.set(v); else put("hub-cards", v); }));
       keycaps(); need("HubSound", "/shared/ui/sound.js", sounds);
     }],
     ["ai", "AI usage", function () {
@@ -131,6 +131,8 @@
     var my = turn, box = el("div"); if (!window[has]) main.appendChild(box);
     HubStates.load(box, { wait: "page", n: 5, small: true, get: function () { return load(has, src).catch(function () { throw new TypeError("no script"); }); }, show: function () { if (my !== turn) return; box.remove(); f(); } });
   }
+  /* the card a tool opens at the bottom of the page: settings makes room for it */
+  function card(has, files) { return function (b) { b.disabled = true; [["HubDock", "/shared/ui/dock-card.js"]].concat(files).reduce(function (p, f) { return p.then(function () { return load(f[0], f[1]); }); }, Promise.resolve()).then(function () { close(); window[has].open(); }, function () { b.disabled = false; fail(); }); }; }
   function fail() { toast("That didn\u2019t load. Check your connection."); }
 
   /* ---------- the dialog ---------- */

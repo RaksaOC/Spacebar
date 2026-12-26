@@ -4,7 +4,7 @@ NotesApp.part(function (App) {
   /* from the files before this one */
   var $ = App.$, $$ = App.$$, I = App.I, askYt = App.askYt, closePops = App.closePops, closestIn = App.closestIn, el = App.el, esc = App.esc,
       exec = App.exec, hideTip = App.hideTip, hydrate = App.hydrate, ic = App.ic, insertBlockHTML = App.insertBlockHTML, insertCallout = App.insertCallout,
-      insertDate = App.insertDate, insertDiagram = App.insertDiagram, insertHTML = App.insertHTML, insertMath = App.insertMath,
+      insertDiagram = App.insertDiagram, insertHTML = App.insertHTML, insertMath = App.insertMath,
       insertSmart = App.insertSmart, insertTable = App.insertTable, onEdit = App.onEdit, openLink = App.openLink, placeCaret = App.placeCaret,
       popAt = App.popAt, rangeIn = App.rangeIn, rangeRect = App.rangeRect, saveBlob = App.saveBlob, scroller = App.scroller, sel = App.sel,
       setBlock = App.setBlock, setCols = App.setCols, sizeBoard = App.sizeBoard, toast = App.toast, toggleChecklist = App.toggleChecklist,
@@ -109,7 +109,7 @@ NotesApp.part(function (App) {
   function imgCropped(im, u, o) {
     var file = u !== im, keep = o.orig || !o.blob ? Promise.resolve(o.orig) : saveBlob(new File([o.blob], "picture", { type: o.blob.type }), { att: true, note: App.cur.id }).then(function (m) { return m.id; });
     return keep.then(function (oid) {
-      var mark = function () { if (o.whole) { u.removeAttribute("data-orig"); u.removeAttribute("data-crop"); } else { u.setAttribute("data-orig", oid); u.setAttribute("data-crop", o.crop); } };
+      var mark = function () { if (o.whole) { u.removeAttribute("data-orig"); u.removeAttribute("data-crop"); } else { u.setAttribute("data-orig", oid); u.setAttribute("data-crop", o.crop); } if (o.plain) { u.removeAttribute("data-fx"); NoteClean.look(im, u); } };
       if (!file) return (o.whole ? shrink(new File([o.blob], "p", { type: o.blob.type })) : Promise.resolve((function () { var q = 0.86, d = o.canvas.toDataURL("image/webp", q); while (d.length > 700e3 && q > 0.4) { q -= 0.12; d = o.canvas.toDataURL("image/webp", q); } return d; })())).then(function (src) { App.change(function () { im.src = src; mark(); }); return im; });
       return (o.whole ? Promise.resolve({ id: oid }) : new Promise(function (ok, no) { o.canvas.toBlob(function (b) { if (b) ok(b); else no(); }, "image/webp", 0.93); }).then(function (b) { return saveBlob(new File([b], u.getAttribute("data-name") || "picture", { type: "image/webp" }), { att: true, note: App.cur.id }); })).then(function (m) {
         App.change(function () { u.setAttribute("data-file", m.id); mark(); unhydrate(u); hydrate(u); }); return new Promise(function (ok) { setTimeout(function () { ok(u.querySelector("img")); }, 250); });
@@ -176,7 +176,6 @@ NotesApp.part(function (App) {
     ["image", "Image", "image", "Upload a picture", function () { $("#file-img").click(); }, "picture photo"],
     ["link", "Link", "link", "Add a web link", function () { openLink(); }, "url"],
     ["note", "Link to a note", "notes", "Or type [[", function () { document.execCommand("insertText", false, "[["); slashCheck(); }, "wiki backlink page"],
-    ["date", "Today's date", "date", "Insert the date", insertDate, "time now"],
     ["ai-sum", "AI: create summary", "spark", "A summary section at the bottom", function () { App.aiRun("summary"); }, "ai"],
     ["ai-fmt", "AI: tidy into study notes", "spark", "Headings, lists, terms", function () { App.aiRun("format"); }, "ai format"],
     ["ai-dg", "AI: create a diagram", "spark", "A picture of what the note says", function () { App.aiRun("diagram"); }, "ai mermaid flowchart chart"],
