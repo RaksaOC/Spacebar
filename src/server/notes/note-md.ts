@@ -5,7 +5,7 @@
 import { cleanHtml, escAttr, escText } from "@/server/notes/note-html";
 
 const LANG: Record<string, string> = { python: "py", py: "py", javascript: "js", js: "js", jsx: "js", typescript: "ts", ts: "ts", tsx: "ts", java: "java", c: "c", "c++": "cpp", cpp: "cpp", go: "go", rust: "rust", php: "php", sql: "sql", bash: "sh", shell: "sh", sh: "sh", html: "html", css: "css", json: "json" };
-const KIND: Record<string, string> = { tip: "tip", key: "key", note: "key", info: "key", important: "key", warn: "warn", warning: "warn", caution: "warn", q: "q", question: "q" };
+const KIND: Record<string, string> = { tip: "tip", key: "key", note: "key", info: "key", important: "key", warn: "warn", warning: "warn", caution: "warn", q: "q", question: "q", fold: "fold", toggle: "fold" };
 const math = (tex: string, block = false) => `<span class="math" data-tex="${escAttr(tex.trim())}"${block ? ' data-block="1"' : ""}>${escText(tex.trim())}</span>`;
 const yt = (u: string) => /(?:youtu\.be\/|[?&]v=|embed\/|shorts\/|^)([\w-]{11})(?:$|[?&#/])/.exec(u.trim())?.[1];
 

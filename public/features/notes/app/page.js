@@ -12,6 +12,7 @@ NotesApp.part(function (App) {
   App.paintMeta = paintMeta; App.sizeTitle = sizeTitle;
 
   function sizeTitle() { titleEl.style.height = "auto"; titleEl.style.height = titleEl.scrollHeight + "px"; }
+  var titleW = 0; new ResizeObserver(function () { var w = titleEl.clientWidth; if (w && w !== titleW) { titleW = w; sizeTitle(); } }).observe(titleEl);
   titleEl.addEventListener("input", function () { sizeTitle(); onEdit(); var t = $(".crumb-t"); if (t) t.textContent = titleEl.value.trim() || "Untitled"; });
   titleEl.addEventListener("keydown", function (e) {
     if (e.key === "Enter" || (e.key === "ArrowDown" && titleEl.selectionStart === titleEl.value.length)) { e.preventDefault(); App.placeCaret(App.ed, false); }
@@ -152,6 +153,7 @@ NotesApp.part(function (App) {
     if (!App.cur) { f.hidden = true; return; }
     f.hidden = false;
     if (!footBuilt) { buildFoot(); footBuilt = true; }
+    App.paintDue(); App.paintCards();
     var t = textOf(serialize()), w = words(t), s = window.getSelection(), sw = 0;
     if (s && s.rangeCount && !s.isCollapsed && App.ed.contains(s.anchorNode)) sw = words(s.toString());
     $("#ft-stats").innerHTML = "<span>" + plural(w, "word") + "</span><span>" + plural(t.replace(/\s/g, "").length, "character") + "</span><span>" + '</span><span class="ft-path">' + notePath(App.cur) + "</span>" +

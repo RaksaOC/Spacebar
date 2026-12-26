@@ -96,7 +96,7 @@
     SIZES: [6, 8, 10, 12, 14, 16, 18, 21, 24, 28, 32, 36, 42, 48, 56, 64, 72, 80, 96, 120, 144],
     COLORS: [["", "Default"], ["#868e96", "Grey"], ["#e03131", "Red"], ["#e8590c", "Orange"], ["#f08c00", "Amber"], ["#2f9e44", "Green"], ["#0c8599", "Teal"], ["#1c7ed6", "Blue"], ["#7048e8", "Purple"], ["#d6336c", "Pink"]],
     HIGHLIGHTS: [["", "None"], ["rgba(255, 212, 59, 0.5)", "Yellow"], ["rgba(105, 219, 124, 0.45)", "Green"], ["rgba(116, 192, 252, 0.45)", "Blue"], ["rgba(247, 131, 172, 0.45)", "Pink"], ["rgba(255, 169, 77, 0.5)", "Orange"], ["rgba(177, 151, 252, 0.45)", "Purple"], ["rgba(134, 142, 150, 0.3)", "Grey"]],
-    CALLOUTS: [["key", "Key idea"], ["warn", "Careful"], ["tip", "Tip"], ["q", "Question"]],
+    CALLOUTS: [["key", "Key idea"], ["warn", "Careful"], ["tip", "Tip"], ["q", "Question"], ["fold", "Folding section"]],
     LISTS: { none: ["ul", "List"], ul: ["ul", "Bullets"], ol: ["ol", "Numbers"], check: ["check", "Checklist"] },
     ALIGNS: [["L", "justifyLeft", "alignL", "Align left"], ["C", "justifyCenter", "alignC", "Centre"], ["R", "justifyRight", "alignR", "Align right"], ["J", "justifyFull", "alignJ", "Justify"]]
   };

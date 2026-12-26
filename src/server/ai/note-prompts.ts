@@ -7,7 +7,7 @@ export const MAX_ASK = 600;
 export const FORMAT_RULES =
   "Answer with HTML only: no markdown, no code fences, no <html>, <head>, <body>, <style> or <script>. " +
   "Use only these tags: p, h1, h2, h3, ul, ol, li, strong, em, u, s, code, pre, blockquote, a, hr, br, mark, table, thead, tbody, tr, th, td. " +
-  'For a checklist use <ul class="checklist"> with <li data-checked="false">. Boxes are <div class="callout" data-kind="key|warn|tip|q">. ' +
+  'For a checklist use <ul class="checklist"> with <li data-checked="false">. Boxes are <div class="callout" data-kind="key|warn|tip|q">, and <div class="callout" data-kind="fold" data-shut="1"> shows only its first <p> until it is clicked. ' +
   'Images arrive as <img data-ref="i0">: keep each one exactly as it is, where it belongs, and never invent new ones. ' +
   "Maths: write every equation as LaTeX between \\( and \\) in a line, or between \\[ and \\] on its own line; equations in the note arrive that way too, keep them unless the task is to change them. " +
   "A single short relation (F = ma) stays in its line; anything longer goes on its own line, and a chain of steps is set out one step per line with \\[ \\begin{aligned} F &= \\frac{d}{dt}(mv) \\\\ &= m\\frac{dv}{dt} + v\\frac{dm}{dt} \\end{aligned} \\], never as one long run with several equals signs. Write derivatives, fractions, vectors and powers as real maths (\\frac{dv}{dt}, \\vec{F}, v^2), not raw text. A reason or a name in brackets goes beside its line with \\quad \\text{(acceleration)}. " +
@@ -38,7 +38,7 @@ export const ACTIONS: Record<string, string> = {
   simplify: "Rewrite this note in plain, simple English that a first-year student understands. Short sentences, everyday words, keep the technical terms but explain each one briefly.",
   summary: "Write a summary section for the end of this note, for someone revising from it: <h2>Summary</h2>, then one paragraph of 2 or 3 sentences that says what the note is about and why it matters, then a bullet list of the 3 to 7 most important points, each starting with its key term in bold, with the formulas and numbers worth remembering, and last, if one idea matters most, a <div class=\"callout\" data-kind=\"key\"><p>…</p></div> with it in one sentence. If the note already has a summary, leave that out and write a fresh one. Answer with the section only.",
   keyterms: "List the key terms in this note as <h3>Key terms</h3> followed by a bullet list, each item as <strong>term</strong>: a one-sentence definition taken from the note.",
-  quiz: "Write 5 to 8 practice questions that test this note: <h3>Practice questions</h3> then a numbered list; each <li> holds the question, then <br><em>Answer: ...</em>.",
+  quiz: "Write 5 to 8 practice questions that test this note: <h3>Practice questions</h3> then, for each one, <div class=\"callout\" data-kind=\"fold\" data-shut=\"1\"><p>1. the question</p><p>the answer</p></div>, numbered in order. The answer is hidden until clicked, so never give it away in the question.",
   flashcards: "Make flashcards from this note: <h3>Flashcards</h3> then a two-column table with <th>Front</th><th>Back</th>, one card per row, 6 to 15 cards, short and precise.",
   continue: "Continue writing this note from the [[cursor]] mark, or from where it ends if there is none, in the same style and format, for one or two more paragraphs or list items, so that it leads into whatever comes after the mark. Answer with only the new part, without the mark.",
   slides:

@@ -1,26 +1,25 @@
 /* The keycap style: how every key in Spacebar looks, all of it here. A cap sits in a case with sloped walls and a line around the two; the light comes from above.
    Give an element the class keycap (or add it to the lists below) and its colour, --cap. Everything else has a default:
      --case the walls, --gap the groove round the cap, --rim the line; --k1 --k2 --k3 how thick the walls are at the top, the sides and the foot, --kg the groove, --kw the line.
-   The border is the walls and the padding box is the cap, with a faint shadow where it rolls into the groove, so a key needs nothing in the page but itself. None of these pass on to what is inside, so a key can sit in a key.
+   The border is the walls and the padding box is the cap, so a key needs nothing in the page but itself. None of these pass on to what is inside, so a key can sit in a key.
    Pressed, the cap goes down in its case: the thick wall moves from the foot to the top, and the key stays where it is. Loaded in shadow roots too, hence no :root in the lists. */
 @property --cap{syntax:"*";inherits:false}@property --case{syntax:"*";inherits:false}@property --gap{syntax:"*";inherits:false}@property --rim{syntax:"*";inherits:false}
 @property --k1{syntax:"*";inherits:false}@property --k2{syntax:"*";inherits:false}@property --k3{syntax:"*";inherits:false}@property --kg{syntax:"*";inherits:false}@property --kw{syntax:"*";inherits:false}
 
 /* a key without a colour of its own takes the page's: --kc its cap, --ks its walls, --kd its groove */
-:root{--kc:var(--bg);--ks:color-mix(in srgb,var(--ink) 20%,var(--bg));--kd:color-mix(in srgb,var(--ink) 46%,var(--bg));--kl:var(--ink)}
-:root[data-theme="dark"]{--ks:color-mix(in srgb,var(--ink) 24%,var(--bg));--kd:#000}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ks:color-mix(in srgb,var(--ink) 24%,var(--bg));--kd:#000}}
+:root{--kc:var(--bg);--ks:color-mix(in srgb,var(--ink) 15%,var(--bg));--kd:color-mix(in srgb,var(--ink) 24%,var(--bg));--kl:var(--ink)}
+:root[data-theme="dark"]{--kc:color-mix(in srgb,var(--ink) 15%,var(--bg));--ks:color-mix(in srgb,var(--ink) 7%,var(--bg));--kd:color-mix(in srgb,var(--bg) 60%,#000);--kl:color-mix(in srgb,var(--ink) 38%,var(--bg))}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--kc:color-mix(in srgb,var(--ink) 15%,var(--bg));--ks:color-mix(in srgb,var(--ink) 7%,var(--bg));--kd:color-mix(in srgb,var(--bg) 60%,#000);--kl:color-mix(in srgb,var(--ink) 38%,var(--bg))}}
 
 :is(.keycap,.btn,.dd:not(:where(.dd-ft,.dd-icon)),.hd-btn,.fvc-b,.ai-rb,.ai-a,.ai-send,.dck-b,.qd-end,.tpl,.gst-p,.wh-b,.xq-opt,.q button.opt,.seg button[aria-checked="true"],.gone a,.tr-row.on,.rc-it.on,.fold.on,.dd-tidy,.hm-tidy,.tk-go,.hm-find,.hm-hits>:is(.ask,.new),.wings>.ht:not(.ask,.new),.ob-card :is(.ib,.ob-row),.hm-k,.hm-big,.gt-k,.rw-b span,.fx-c button,#co-go,.ls-o,.ls-key,.tidy-go,.lp-go>span,.lp-btn.big,.lp-foot a,.cards .card,.bento>.bx2,.hero-key,.fin-key):not(#_#_){
-  border:solid;border-width:var(--k1,2px) var(--k2,3px) var(--k3,6px);border-color:rgba(255,255,255,.36) rgba(0,0,0,.15) rgba(0,0,0,.34) transparent;
-  background:linear-gradient(rgba(0,0,0,.08),transparent 46%,rgba(255,255,255,.13)) padding-box,linear-gradient(var(--cap,var(--kc)) 0 0) padding-box,
-    linear-gradient(0deg,rgba(0,0,0,.42),transparent calc(var(--k3,6px) - 2px),rgba(255,255,255,.24) var(--k3,6px),transparent var(--k3,6px)) border-box,linear-gradient(90deg,rgba(0,0,0,.2),transparent var(--k2,3px) calc(100% - var(--k2,3px)),rgba(0,0,0,.2)) border-box,
+  border:solid;border-width:var(--k1,2px) var(--k2,3px) var(--k3,6px);border-color:rgba(255,255,255,.16) rgba(0,0,0,.05) rgba(0,0,0,.16) transparent;
+  background:linear-gradient(var(--cap,var(--kc)) 0 0) padding-box,
     linear-gradient(var(--case,color-mix(in srgb,var(--cap,var(--kc)) 74%,#000)) 0 0) border-box;
-  box-shadow:0 0 0 var(--kw,1.5px) var(--rim,var(--kl)),inset 0 0 0 var(--kg,1px) var(--gap,color-mix(in srgb,var(--cap,var(--kc)) 28%,#000)),inset 0 calc(var(--kg,1px)*-2) 0 var(--gap,color-mix(in srgb,var(--cap,var(--kc)) 28%,#000)),inset 0 calc(var(--kg,1px)*2) 0 rgba(255,255,255,.42),inset 0 0 calc(var(--kg,1px)*5) var(--kg,1px) rgba(0,0,0,.24);
+  box-shadow:0 0 0 var(--kw,1.5px) var(--rim,var(--kl)),inset 0 0 0 var(--kg,1px) var(--gap,color-mix(in srgb,var(--cap,var(--kc)) 28%,#000)),inset 0 calc(var(--kg,1px)*2) 0 rgba(255,255,255,.2);
   transition:border-width .1s,filter .12s}
 /* down */
 :is(.keycap,.btn,.dd:not(:where(.dd-ft,.dd-icon)),.hd-btn,.fvc-b,.ai-rb,.ai-a,.ai-send,.dck-b,.qd-end,.tpl,.gst-p,.wh-b,.xq-opt,.q button.opt,.seg button[aria-checked="true"],.gone a,.dd-tidy,.hm-tidy,.tk-go,.hm-hits>:is(.ask,.new),.wings>.ht:not(.ask,.new),.ob-card :is(.ib,.ob-row),.hm-k,.hm-big,.gt-k,.rw-b span,.fx-c button,#co-go,.ls-o,.ls-key,.tidy-go,.lp-go>span,.lp-btn.big,.lp-foot a,.hero-key,.fin-key):active:not(:disabled,#_#_),:is(.keycap.hit,.hm-find.tap,.rw-b .hit,#co-go.hit,.ls-key.hit,.key.hit):not(#_#_){
-  border-width:var(--k3,6px) var(--k2,3px) var(--k1,2px);border-top-color:rgba(0,0,0,.36);border-bottom-color:rgba(0,0,0,.2);transition-duration:.02s}
+  border-width:var(--k3,6px) var(--k2,3px) var(--k1,2px);border-top-color:rgba(0,0,0,.24);border-bottom-color:rgba(0,0,0,.1);transition-duration:.02s}
 
 /* how thick: small ones as they are above, then the ones you answer or start something with, then the big ones, then the cards of the front page */
 .keycap.m,.xq-opt,.q button.opt,.gone a,.hm-find,.hm-hits>:is(.ask,.new),.wings>.ht:not(.ask,.new),.hm-k,.hm-big,.gt-k,.ls-o,.tidy-go,#co-go{--k1:3px;--k2:5px;--k3:9px;--kg:2px;--kw:2px}.xq-opt,.q button.opt{--kw:1.5px}

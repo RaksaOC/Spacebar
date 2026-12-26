@@ -119,6 +119,13 @@ textarea.title::placeholder{color:color-mix(in srgb,var(--ink) 30%,transparent)}
 .ed pre{font-family:var(--f-mono);font-size:.86em;line-height:1.6;background:var(--code-bg,var(--surface-2));color:var(--code-ink,var(--ink));padding:14px 16px;border-radius:var(--rad-in);overflow-x:auto;white-space:pre;tab-size:2;margin:1em 0;border:1px solid var(--nb)}
 .ed code{font-family:var(--f-mono);font-size:.87em;background:var(--surface-2);padding:.12em .36em;border-radius:4px;border:1px solid var(--nb)}
 .ed pre code{background:none;border:0;padding:0;font-size:inherit}
+.ed a[href^="#note="]{text-decoration-style:dotted;cursor:pointer;font-weight:600}
+.ed ul.checklist li[data-due][data-checked="false"]::after{content:attr(data-when);display:inline-block;margin-left:.6em;padding:.15em .55em;border-radius:6px;background:var(--surface-2);color:var(--muted);font:700 .74em/1.4 var(--f-body,system-ui);vertical-align:.08em;cursor:pointer;white-space:nowrap}.ed ul.checklist li.late[data-checked="false"]::after{background:color-mix(in srgb,#e03131 14%,var(--bg));color:#e03131}.due-m input{width:calc(100% - 16px);margin:4px 8px 8px;box-sizing:border-box}
+.cardbar{display:flex;align-items:center;gap:12px;margin-top:20px;color:var(--muted);font:600 13px var(--f-body,system-ui)}.cardbar[hidden]{display:none}.cardbar .btn{gap:8px}.cardbar svg{width:16px;height:16px}@media print{.cardbar{display:none}}
+.fcd{width:min(680px,94vw);max-width:none;padding:16px;border:0;border-radius:18px;background:var(--bg);color:var(--ink);box-shadow:var(--sh)}.fcd::backdrop{background:rgba(0,0,0,.55)}.fcd-h{display:flex;align-items:center;gap:14px;min-height:36px;font:700 14px var(--f-body,system-ui)}.fcd-p{flex:1;height:5px;border-radius:3px;background:var(--surface-2);overflow:hidden}.fcd-p b{display:block;height:100%;width:0;background:var(--acc);transition:width .25s}.fcd-s{margin:14px 0;perspective:1400px}
+.fcd-c{display:grid;width:100%;height:min(46vh,360px);padding:0;border:0;background:none;color:inherit;cursor:pointer;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,1,.4,1)}.fcd-c.on{transform:rotateY(180deg)}.fcd-f{grid-area:1/1;display:grid;place-items:center;overflow:auto;padding:26px;border:1.5px solid var(--nb);border-radius:16px;background:var(--surface-2);backface-visibility:hidden}.fcd-f.back{transform:rotateY(180deg)}.fcd-t{min-height:0!important;padding:0!important;font-size:24px!important;line-height:1.4;text-align:center}.fcd-t img{max-height:32vh}
+.fcd-b{display:flex;justify-content:center;gap:10px}.fcd-b .btn{flex:1;justify-content:center;min-height:46px;gap:8px}.fcd-b svg{width:20px;height:20px}.fcd-end{padding:60px 20px;text-align:center}.fcd-end h2{margin:0 0 8px;font-size:32px}.fcd-end p{margin:0;color:var(--muted)}@media (prefers-reduced-motion:reduce){.fcd-c{transition:none}}
+.backs{margin-top:44px;padding-top:14px;border-top:1px solid var(--nb)}.backs h2{margin:0 0 6px;color:var(--muted);font:800 11px/1 var(--f-body,system-ui);letter-spacing:.07em;text-transform:uppercase}.backs button{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;margin-left:-8px;border:0;border-radius:8px;background:none;color:var(--ink);font:600 14px/1.3 var(--f-body,system-ui);text-align:left;cursor:pointer}.backs button:hover{background:var(--surface-2)}.backs svg{width:16px;height:16px;flex:none}.backs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media print{.backs{display:none}}
 .ed a{color:var(--link,var(--acc));text-decoration:underline;text-underline-offset:2px;cursor:text}
 .ed hr{border:0;border-top:2px solid var(--nb);margin:1.1em 0 .9em}.ed hr+:is(h1,h2,h3){margin-top:.5em}
 .ed img{max-width:100%;height:auto;display:block;margin:1em auto;border-radius:var(--rad-in);cursor:pointer}
@@ -135,6 +142,9 @@ textarea.title::placeholder{color:color-mix(in srgb,var(--ink) 30%,transparent)}
 .ed .callout[data-kind="key"]{--cc:#1c7ed6}.ed .callout[data-kind="key"]::before{content:"★"}
 .ed .callout[data-kind="warn"]{--cc:#e8590c}.ed .callout[data-kind="warn"]::before{content:"!"}
 .ed .callout[data-kind="tip"]{--cc:#2f9e44}.ed .callout[data-kind="tip"]::before{content:"✓"}
+.ed .callout[data-kind="fold"]{--cc:var(--muted);background:none;padding-left:40px}.ed .callout[data-kind="fold"]>:first-child{font-weight:700}.ed .callout[data-kind="fold"]>:first-child:last-child{margin-bottom:0}
+.ed .callout[data-kind="fold"]::before{content:"";position:absolute;left:13px;top:13px;width:18px;height:22px;border-radius:0;background:var(--ink);clip-path:polygon(4px 7px,14px 7px,9px 15px);cursor:pointer}.ed .callout[data-shut]::before{clip-path:polygon(5px 6px,13px 11px,5px 16px)}
+@media screen{.ed .callout[data-shut]>:first-child{margin-bottom:0}.ed .callout[data-shut]>:not(:first-child){display:none}}
 .ed .callout[data-kind="q"]{--cc:#7048e8}.ed .callout[data-kind="q"]::before{content:"?"}
 .ed[data-empty="true"]::before{content:attr(data-placeholder);color:color-mix(in srgb,var(--ink) 32%,transparent);position:absolute;pointer-events:none}
 .ed .ph-line:empty::before,.ed p.ph:only-child::before{content:attr(data-ph);color:color-mix(in srgb,var(--ink) 32%,transparent);pointer-events:none}
@@ -374,6 +384,7 @@ kbd{font-family:var(--f-mono);font-size:11.5px;background:var(--surface-2);borde
 .tr-ed svg{width:16px;height:16px;flex:none}
 .tr-ed input{flex:1;min-width:0;height:24px;border:1px solid var(--acc);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 7px;font:inherit;font-size:13px;outline:none}
 .tr-empty{padding:18px 10px;text-align:center;color:var(--muted);font-size:13px;line-height:1.5}
+.tr-far{padding:14px 10px 6px;color:var(--muted);font:800 11px/1 var(--f-body,system-ui);letter-spacing:.07em;text-transform:uppercase}
 .tr-empty button{border:0;background:none;color:var(--acc);font:inherit;font-weight:700;cursor:pointer;padding:0}
 .sf-row{display:flex;align-items:center;gap:6px}
 .sf-row .hub-ctl{flex:1}.sf-more{width:36px;height:36px;flex:none}
@@ -813,6 +824,7 @@ html,body{overscroll-behavior-x:none}
 <link rel="stylesheet" href="/shared/styles/themes.css">
 <link rel="stylesheet" href="/shared/styles/keycap.css"><link rel="stylesheet" href="/shared/styles/keys.css">
 <link rel="stylesheet" href="/features/notes/note-extra.css">
+<link rel="stylesheet" href="/features/share/talk.css">
 <link rel="stylesheet" href="/shared/styles/states.css">
 <script src="/shared/ui/states.js"></script>
 <script src="/shared/core/sync.js"></script>
@@ -868,6 +880,7 @@ html,body{overscroll-behavior-x:none}
 <script src="/features/lessons/lesson-bar.js" defer></script>
 <script src="/features/lessons/lesson-studio.js" defer></script>
 <script src="/shared/core/file-store.js" defer></script>
+<script src="/features/notes/due.js" defer></script>
 <script src="/features/tasks/task-store.js" defer></script>
 <script src="/features/notes/app/app.js" defer></script>
 <script src="/features/notes/app/core.js" defer></script>
@@ -883,6 +896,12 @@ html,body{overscroll-behavior-x:none}
 <script src="/features/notes/app/menus.js" defer></script>
 <script src="/features/notes/app/toolbar.js" defer></script>
 <script src="/features/notes/app/insert.js" defer></script>
+<script src="/features/notes/app/links.js" defer></script>
+<script src="/features/notes/app/cards.js" defer></script>
+<script src="/features/notes/app/due-dates.js" defer></script>
+<script src="/features/share/talk.js" defer></script>
+<script src="/features/notes/app/comments.js" defer></script>
+<script src="/features/notes/app/clip.js" defer></script>
 <script src="/features/notes/app/typing.js" defer></script>
 <script src="/features/notes/app/find-bar.js" defer></script>
 <script src="/features/notes/app/outline.js" defer></script>
@@ -891,6 +910,7 @@ html,body{overscroll-behavior-x:none}
 <script src="/features/notes/app/ai-inputs.js" defer></script>
 <script src="/features/notes/app/history.js" defer></script>
 <script src="/features/notes/app/sharing.js" defer></script>
+<script src="/features/notes/app/import.js" defer></script>
 <script src="/features/notes/app/export.js" defer></script>
 <script src="/features/notes/app/more-menu.js" defer></script>
 <script src="/features/notes/app/split.js" defer></script>
@@ -929,6 +949,7 @@ html,body{overscroll-behavior-x:none}
       <span class="status" id="status" title="Saved automatically" data-hint="Notes save as you type, and sync to your account when you sign in"><i></i><span>Saved</span></span>
       <div class="top-r">
         <button class="ib ai-btn" id="ai-btn" type="button" aria-pressed="false" aria-label="AI assistant" title="AI assistant (Ctrl+J)" data-hint="Fix, tidy, summarise, quiz or translate this note"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9z"/><path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1-2.1-.9 2.1-.9z" opacity=".7"/></svg></button>
+        <button class="ib" id="talk-btn" type="button" aria-label="Comments" title="Comments" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.500h16v11H10l-4.500 3.500v-3.500H4z"/></svg></button>
         <button class="ib" id="ol-btn" type="button" aria-pressed="false" aria-label="Outline" title="Outline" data-hint="Jump between this note's headings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M8 12h12M12 18h8"/></svg></button>
         <button class="ib" id="more-btn" type="button" aria-label="More" title="More" data-hint="Pin, history, export, import, focus mode and trash" aria-haspopup="menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       </div>
@@ -939,6 +960,8 @@ html,body{overscroll-behavior-x:none}
         <textarea class="title ta-plain" id="title" rows="1" placeholder="Untitled" aria-label="Title" spellcheck="true"></textarea>
         <div class="meta" id="meta"></div>
         <div class="ed" id="ed" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Note" data-placeholder="Start writing. Type / for headings, lists, tables and more."></div>
+        <div class="cardbar" id="cardbar" hidden></div>
+        <nav class="backs" id="backs" aria-label="Linked from" hidden></nav>
       </article>
     </div>
     <footer class="foot" id="foot"></footer>
@@ -957,5 +980,5 @@ html,body{overscroll-behavior-x:none}
 <input type="file" id="file-att" multiple hidden>
 <input type="file" id="file-up" multiple hidden>
 <input type="file" id="file-img" accept="image/*" hidden multiple><input type="file" id="file-ocr" accept="image/*" hidden><input type="file" id="file-cam" accept="image/*" capture="environment" hidden>
-<input type="file" id="file-imp" accept=".md,.markdown,.txt,.html,.htm,text/plain,text/markdown,text/html" hidden multiple>
+<input type="file" id="file-imp" accept=".md,.markdown,.txt,.html,.htm,.csv,.zip,.png,.jpg,.jpeg,.gif,.webp,text/plain,text/markdown,text/html,application/zip" hidden multiple>
 </body></html>

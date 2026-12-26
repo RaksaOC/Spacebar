@@ -22,6 +22,8 @@ NotesApp.part(function (App) {
 
   /* ================================================================ icons */
   var I = App.I = {
+    tick: '<path d="M5 12.500l4.500 4.500L19 7"/>', flip: '<path d="M4 9a8.500 8.500 0 0 1 15.500-1.500M20 15A8.500 8.500 0 0 1 4.500 16.500"/><path d="M20 3v5h-5M4 21v-5h5"/>', template: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.500h16M10 9.500V20"/>',
+    bell: '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15z"/><path d="M10 21h4"/>',
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
     code: '<path d="M8.5 8L4.5 12l4 4M15.5 8l4 4-4 4"/>',

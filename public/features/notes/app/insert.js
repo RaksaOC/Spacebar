@@ -160,6 +160,9 @@ NotesApp.part(function (App) {
     ["warn", "Careful", "callout", "An orange warning box", function () { insertCallout("warn"); }, "callout warning box"],
     ["tip", "Tip", "callout", "A green tip box", function () { insertCallout("tip"); }, "callout box"],
     ["q", "Question", "callout", "A purple question box", function () { insertCallout("q"); }, "callout ask box"],
+    ["fold", "Folding section", "chev", "Hides what is under its first line", function () { insertCallout("fold"); }, "toggle collapse details hide"],
+    ["due", "Due date", "date", "A day on a to-do", function () { App.pickDue(); }, "deadline reminder task when"],
+    ["cards", "Flashcards", "cards", "Front and back, to study", function () { App.insertCards(); }, "flash card quiz learn"],
     ["table", "Table", "table", "3 × 3 table", function () { insertTable(3, 3); }, "grid"],
     ["math", "Equation", "sigma", "Maths, with its own keyboard", insertMath, "math formula latex equation"],
     ["smarteq", "Smart equation", "spark", "Type maths your own way", function () { insertSmart(); }, "math formula ai words equation smart"],
@@ -171,6 +174,7 @@ NotesApp.part(function (App) {
     ["hr", "Divider", "hr", "A line across", function () { insertBlockHTML("<hr>"); }, "line rule separator"],
     ["image", "Image", "image", "Upload a picture", function () { $("#file-img").click(); }, "picture photo"],
     ["link", "Link", "link", "Add a web link", function () { openLink(); }, "url"],
+    ["note", "Link to a note", "notes", "Or type [[", function () { document.execCommand("insertText", false, "[["); slashCheck(); }, "wiki backlink page"],
     ["date", "Today's date", "date", "Insert the date", insertDate, "time now"],
     ["ai-sum", "AI: create summary", "spark", "A summary section at the bottom", function () { App.aiRun("summary"); }, "ai"],
     ["ai-fmt", "AI: tidy into study notes", "spark", "Headings, lists, terms", function () { App.aiRun("format"); }, "ai format"],
@@ -187,6 +191,8 @@ NotesApp.part(function (App) {
     if (!s.rangeCount || !s.isCollapsed) return slashClose();
     var n = s.anchorNode, off = s.anchorOffset;
     if (!n || n.nodeType !== 3 || !App.ed.contains(n) || closestIn("pre,code", n)) return slashClose();
+    var lk = App.noteLinks(n.nodeValue.slice(0, off), n, off); if (lk === true) return slashClose();
+    if (lk) { if (App.slash && App.slash.node === n && App.slash.start === lk.start && App.slash.q === lk.q) return; App.slash = { node: n, start: lk.start, end: off, q: lk.q, items: lk.items, i: 0, head: "Link to a note" }; return slashPaint(); }
     var before = n.nodeValue.slice(0, off), m = before.match(/(^|\s)\/([\w\- ]{0,24})$/);
     if (!m) return slashClose();
     var q = m[2].toLowerCase().trim(), start = off - m[2].length - 1;
@@ -198,7 +204,7 @@ NotesApp.part(function (App) {
   }
   function slashPaint() {
     var m = el("div", "menu"); m.style.width = "290px";
-    m.appendChild(el("div", "mh", App.slash.q ? "Blocks" : "Insert a block"));
+    m.appendChild(el("div", "mh", App.slash.head || (App.slash.q ? "Blocks" : "Insert a block")));
     App.slash.items.forEach(function (it, i) {
       var b = el("button", "mi" + (i === App.slash.i ? " act" : ""), '<span class="ic">' + (I[it[2]] ? ic(it[2]) : esc(it[2])) + "</span><span>" + esc(it[1]) + "<small>" + esc(it[3]) + "</small></span>");
       b.type = "button"; b.addEventListener("mousedown", function (e) { e.preventDefault(); }); b.addEventListener("click", function () { App.slash.i = i; slashApply(); });
