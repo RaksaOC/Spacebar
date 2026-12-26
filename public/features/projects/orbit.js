@@ -34,6 +34,7 @@
   function draw(all, o) {
     opts = o; var L = all.concat(all.length ? [{ key: "rest", rest: 1, href: o.rest || "#all", t: 0 }] : [], o.add ? [{ key: "add", add: 1, n: "", t: 0 }] : []);
     var now = JSON.stringify([L.map(function (b) { return [b.key, b.n, b.c, b.sub, b.size, b.moons, b.rows, !!b.box, b.icon]; }), o.at]);
+    var sk = document.getElementById("skel"); if (sk && !o.wait) { sk.remove(); sky.classList.add("fresh"); setTimeout(function () { sky.classList.remove("fresh"); }, 600); } /* the grey planets, until it is known which there are */
     if (now === sig) return; sig = now;
     var was = open && open.key, at = document.activeElement && document.activeElement.closest && document.activeElement.closest(".ob"), focus = at && at.dataset.key; close();
     /* another level: what was there already comes from where it stood, and what is new from what was opened */
@@ -94,7 +95,7 @@
     var F = Math.max(.7, Math.min(1.15, H / 600, W / 1240)), d0 = Math.round(Math.min(300, H * .40, W * .24)), d = d0, n = Math.min(MOST, list.filter(function (b) { return b.n; }).length), got = null; flat = innerWidth <= 900; if (flat) { var lines = Math.floor((page.clientHeight - sky.offsetTop - document.querySelector(".hm-top").offsetHeight - document.querySelector(".hm-dock").offsetHeight - 100 - FD - (level ? 44 : 0)) / 100); FEW = Math.max(4, Math.max(2, lines) * Math.max(3, Math.floor(W / 110)) - 2); }
     list.forEach(function (b) { b.el.hidden = false; if (b.n && !b.wide) { var t = b.el.lastChild; t.style.cssText = "font-size:18px;max-width:none"; b.wide = t.offsetWidth; t.style.cssText = ""; } });
     if (!flat) { for (var least = n ? 1 : 0; n >= least && !got; n--) for (var i = 0; i < SIZES.length && !got; i++) for (var j = 0; j < 4 && !got; j++) got = fit(n, SIZES[i], F, d = Math.round(d0 * (1 - j * .1))); if (!got && list.length) flat = true; }
-    page.classList.toggle("flat", flat); rings.innerHTML = ""; D = flat ? FD : got ? d : d0; sky.style.setProperty("--d", D + "px");
+    page.classList.toggle("flat", flat); rings.innerHTML = ""; D = flat ? FD : document.getElementById("skel") ? Math.round(d0 * .8) : got ? d : d0; /* grey for now: the size it nearly always gets */ sky.style.setProperty("--d", D + "px");
     var seen = 0, more = list.filter(function (b) { return b.n; }).length - FEW, few = more > 1 ? FEW : 99; list.forEach(function (b) { b.on = flat && (b.rest ? more > 1 : b.add || seen++ < few); if (flat && b.rest) { b.a.lastChild.textContent = "+" + more; b.a.setAttribute("aria-label", more + " more"); } if (flat) b.z = Math.round(.72 * (b.n ? Math.min(96, 50 + 11 * Math.sqrt(b.size || 0)) : 60)); if (flat) b.el.style.setProperty("--s", Math.round(.72 * (b.n ? Math.min(96, 50 + 11 * Math.sqrt(b.size || 0)) : 60)) + "px"); });
     if (got) {
       R = got.Q; used = [0, 1, 2].filter(function (i) { return got.M.some(function (m) { return m.r === i; }); }); sky.style.setProperty("--fs", got.fs + "px"); sky.style.setProperty("--mw", got.wide + "px");
@@ -141,7 +142,7 @@
 
   /* ---------- the mascot. Its eyes and head follow the pointer; when that rests, the eyes close and the lines of the logo are typed on the glass (wrote), until it moves again (awake). They look up at the search bar while someone types. Take it and it turns; let go and it looks at you again */
   function face(dt) {
-    if (!model) return; var up = sky.classList.contains("open"), m = helm.dataset.mood || "", ease = Math.min(1, dt * 9), still = calm.matches, to = up ? [0, .17] : [px * .24, -py * .13], blink = (clock % 4.3) / .17;
+    if (!model) { if (body.firstElementChild.tagName !== "IMG") { var im = el("img"); im.src = "logo.svg"; im.alt = ""; im.draggable = false; body.replaceChildren(im); } return; } var up = sky.classList.contains("open"), m = helm.dataset.mood || "", ease = Math.min(1, dt * 9), still = calm.matches, to = up ? [0, .17] : [px * .24, -py * .13], blink = (clock % 4.3) / .17;
     if (m === "busy") to = [Math.sin(clock * 3.7) * .25, -.03]; if (m === "talk") to = [0, -.12 + Math.sin(clock * 12) * .04]; if (fold > .5 && !up) to = [px * .24, -py * .13]; var idle = !up && !m && !held && !open && !sky.querySelector(".ob:hover") && performance.now() - moved > 1400, hx = idle ? px * .35 : px, hy = idle ? py * .35 : py;
     if (still) { awake = idle ? 0 : 1; wrote = 1; } else if (idle) { if (awake > 0) { awake = Math.max(0, awake - dt * 6); wrote = 0; } else wrote = Math.min(1, wrote + dt / 1.9); } else if (wrote > 0 && awake <= 0) wrote = Math.max(0, wrote - dt * 5); else awake = Math.min(1, awake + dt * 5.5);
     ex += (to[0] - ex) * (still ? 1 : ease); ey += (to[1] - ey) * (still ? 1 : ease); tx += (hx - tx) * ease * .7; ty += (hy - ty) * ease * .7; roll += ((m === "lost" ? .16 : 0) - roll) * ease; nod += ((up ? -.2 : m === "talk" ? .08 : 0) - nod) * ease * .8;
@@ -250,5 +251,7 @@
     var k = b ? [b.key, b.c, b.moons].join() : ""; if (box.dataset.k === k) return; box.dataset.k = k; box.replaceChildren(); spot = null; if (!b) return; box.style.setProperty("--c", b.c);
     if (paint3) spot = { cv: box.appendChild(el("canvas", "pl")), z: 46, seed: seed(b.key), rgb: rgb(b.c), moon3: (b.moons || []).slice(0, 3).map(rgb) }; else box.innerHTML = ball(b, "c0"); if (b.icon) box.insertAdjacentHTML("beforeend", b.icon);
   }
-  window.HomeOrbit = { here: here, skin: skin, beside: beside, draw: draw, fan: fan, room: room, seats: seats, ball: function (c, i) { return ball({ c: c }, "h" + i); } };
+  /* a planet as a flat picture, with the same kind of ground as in the sky (planets.js, kind()) */
+  function badge(c, key) { var s = seed(key) * 7.31; return ball({ c: c }, "b" + (++badge.n * 3 + Math.floor((s - Math.floor(s)) * 3))); } badge.n = 0;
+  window.HomeOrbit = { badge: badge, here: here, skin: skin, beside: beside, draw: draw, fan: fan, room: room, seats: seats, ball: function (c, i) { return ball({ c: c }, "h" + i); } };
 })();

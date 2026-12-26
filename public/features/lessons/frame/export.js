@@ -223,6 +223,7 @@
   }
   function buildSheet(win,css){
     var doc=win.document,clone=doc.body.cloneNode(true),srcs=[],liveC=doc.body.querySelectorAll("canvas"),cloneC=clone.querySelectorAll("canvas");
+    [].forEach.call(clone.querySelectorAll("hub-select"),function(x,i){var o=doc.body.querySelectorAll("hub-select")[i],b=doc.createElement("span");b.className=x.className;b.style.display="inline-block";o=o.options[o.selectedIndex];b.textContent=o?o.textContent:"";x.replaceWith(b);});
     var liveF=doc.body.querySelectorAll("input,select,textarea"),cloneF=clone.querySelectorAll("input,select,textarea");
     [].forEach.call(liveF,function(el,i){var c=cloneF[i];
       if(el.tagName==="SELECT"){[].forEach.call(c.options,function(o,k){if(k===el.selectedIndex)o.setAttribute("selected","selected");else o.removeAttribute("selected");});}

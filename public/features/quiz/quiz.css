@@ -93,7 +93,7 @@
 .xq-fillcode{margin:0;font-family:var(--f-mono);font-size:13px;line-height:2.1;padding:10px 12px;background:var(--surface-2);overflow-x:auto;white-space:pre;border-radius:var(--x-r)}
 .xq-blank{font:inherit;font-size:.95em;padding:2px 7px;max-width:100%;background:var(--x-card);color:var(--ink);border:var(--bw15,1.5px) solid var(--x-ctl);border-radius:min(var(--x-r),6px);line-height:1.5;vertical-align:baseline}
 .xq-fillcode .xq-blank{font-family:var(--f-mono)}
-select.xq-blank{max-width:min(100%,260px)}
+hub-select.xq-blank{min-height:0;padding-right:6px;max-width:min(100%,260px)}
 .xq-blank.right{background:var(--x-okt);border-color:var(--x-ok);color:var(--ink);opacity:1}
 .xq-blank.wrong{background:var(--x-badt);border-color:var(--x-bad);border-style:dashed;color:var(--ink);opacity:1}
 

@@ -38,6 +38,8 @@
   var home = null;
   function dot() { var was = null; try { was = JSON.parse(LS.getItem(KEY)); } catch (e) {} if (home) home.classList.toggle("nw-new", typeof was === "string" && was < LAST); }
   function open(id) { var V = since(id), L = []; if (!V.length) V = [NEWS[0]]; V.forEach(function (v) { L = L.concat(v.items); }); seen(); dot(); if (V.some(function (v) { return v.big; })) big(L); else small(L); }
+  /* the last ones as a list, for Settings */
+  function into(box) { seen(); dot(); var L = []; NEWS.forEach(function (v) { L = L.concat(v.items); }); box.appendChild(rows(L)); }
   function play() { seen(); dot(); big([].concat.apply([], NEWS.map(function (v) { return v.items; }))); }
   function start() {
     if (LS.getItem("hub-welcome")) return LAST; var first = Infinity;
@@ -50,7 +52,7 @@
     if (first) { if (tries) setTimeout(look, 1000, tries - 1); return; } was = was || start(); if (was >= LAST) return;
     if (busy()) { if (tries && !touched) setTimeout(look, 1000, tries - 1); return; } open(was);
   }
-  window.HubNews = { open: play };
+  window.HubNews = { open: play, into: into };
   var side = document.querySelector(".hm-side"); if (side) { home = btn("btn acct-gear nw-b", "news", "What\u2019s new", play); side.insertBefore(home, side.firstChild); dot(); }
   if (window.top !== window.self || !document.querySelector("#sky,#ed") || /[?&](clip|cards|new|file)=/.test(location.search)) return;
   ["keydown", "pointerdown"].forEach(function (k) { addEventListener(k, function () { touched = true; }, { capture: true, once: true }); }); setTimeout(look, 1800, 10);

@@ -3,7 +3,7 @@
    Pick one up and drop it anywhere: it falls to the nearest line. A click is a pat. A double-click (or right-click) opens the card.
    The ones that fly (satellite, ghost, bee) go anywhere and stay where you put them; a double-click switches their thrusters off, and they drop, or on again. While music plays they wear headphones
    and dance; during a focus session they sit and read; when it ends they celebrate. They grow with your focus time.
-   HubPet.open() shows the card. Kept in localStorage "hub-pets": { on: [{ k kind, c colour, h hat, n name }], size, hide }. */
+   HubPet.open() shows the card, inside() the same for Settings, show(on) puts them all away or back. Kept in localStorage "hub-pets": { on: [{ k kind, c colour, h hat, n name }], size, hide }. */
 (function () {
   "use strict";
   if (window.HubPet || window.top !== window.self) return;
@@ -139,9 +139,14 @@
     }, function () { throw new Error("That picture couldn\u2019t be opened."); }).finally(function () { URL.revokeObjectURL(u); });
   }
   /* ---------- the card ---------- */
-  function open(i) {
+  function open(i) { HubDock.card("Study pets", choices(i)); }
+  function inside(after) { return HubDock.inside(choices(0, after)); }
+  function shown() { return !S.hide && S.on.length > 0; }
+  function show(v) { S.hide = !v; if (v && !S.on.length) S.on.push({ k: PetArt.kinds[0], c: 0, h: "", n: "" }); keep(); build(); }
+  /* after: in Settings, where a switch above it says if they are shown: called when that may have changed */
+  function choices(i, after) {
     css(); var at = i > 0 ? i : 0, adding = false, oops = "", sure = 0;
-    HubDock.card("Study pets", function (box, card) {
+    return function (box, card) {
       var paint = function () {
         var y = box.scrollTop, d = S.on[at], h = ""; box.classList.add("petart");
         if (d) {
@@ -150,10 +155,10 @@
           h += '<div class="hd-r" style="margin-top:0"><label>Name</label><input class="pc-n ta-plain" maxlength="18" placeholder="' + esc(k.n) + '" value="' + esc(d.n || "") + '" aria-label="Name"><div class="pc-c">' + (own ? [] : k.c).map(function (c, j) { return '<button type="button" data-c="' + j + '" aria-pressed="' + ((d.c || 0) === j) + '" aria-label="Colour ' + (j + 1) + '" style="background:' + c[0] + '"></button>'; }).join("") + '</div></div>';
           h += '<div class="hd-r pc-w"><label>Wears</label><div class="pc-h">' + Object.keys(PetArt.hats).filter(function (x) { return !((x === "scarf" || x === "krama") && { slime: 1, ghost: 1, octo: 1, sat: 1, helm: 1 }[d.k]); }).map(function (x) { return '<button type="button" data-h="' + x + '" aria-pressed="' + ((d.h || "") === x) + '" aria-label="' + (x ? PetArt.hats[x] : "Nothing") + '">' + PetArt.svg(d.k, d.c || 0, x) + "</button>"; }).join("") + "</div></div>";
           if (own && d.h) h += '<div class="hd-r pc-f"><label>Fit</label>' + [["s", "Size", 30, 180, fit.s * 100], ["x", "Sideways", -40, 40, fit.x], ["y", "Height", -20, 80, fit.y]].map(function (q) { return '<label><span>' + q[1] + '</span><input type="range" data-fit="' + q[0] + '" min="' + q[2] + '" max="' + q[3] + '" value="' + Math.round(q[4]) + '" aria-label="' + q[1] + '"></label>'; }).join("") + "</div>";
-          h += '<div class="hd-r" style="margin-bottom:16px"><label>Size</label><input type="range" min="40" max="110" value="' + S.size + '" aria-label="Size"><span class="pc-l">Level ' + level() + '</span><label class="hd-sw" style="min-width:0"><input type="checkbox" role="switch" data-hide' + (S.hide ? "" : " checked") + '><span>Show</span></label>' + (window.HubSound ? '<label class="hd-sw" style="min-width:0"><input type="checkbox" role="switch" data-voice' + (HubSound.prefs().pets ? " checked" : "") + '><span>Sounds</span></label>' : "") + '</div>';
+          h += '<div class="hd-r" style="margin-bottom:16px"><label>Size</label><input type="range" min="40" max="110" value="' + S.size + '" aria-label="Size"><span class="pc-l">Level ' + level() + "</span>" + (after ? "" : '<label class="hd-sw" style="min-width:0"><input type="checkbox" role="switch" data-hide' + (S.hide ? "" : " checked") + "><span>Show</span></label>") + (window.HubSound ? '<label class="hd-sw" style="min-width:0"><input type="checkbox" role="switch" data-voice' + (HubSound.prefs().pets ? " checked" : "") + '><span>Sounds</span></label>' : "") + '</div>';
           if (own) h += '<div class="hd-r"><button type="button" class="hd-btn" data-del>Delete this pet</button></div>';
         }
-        h += '<div class="pc-g">' + PetArt.kinds.concat(S.own.map(function (o) { return o.id; })).filter(function (x) { return PetArt.of[x]; }).map(function (x) { var on = S.on.filter(function (p) { return p.k === x; })[0]; return '<button type="button" data-k="' + x + '" aria-pressed="' + !!on + '">' + PetArt.svg(x, on ? on.c || 0 : 0, "") + esc(PetArt.of[x].n) + "</button>"; }).join("") + (S.own.length < MOST ? '<button type="button" class="pc-add" data-add title="A picture or an svg"' + (adding ? " disabled aria-busy" : "") + ">" + (adding ? '<i class="pc-sp"></i>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 7v10M7 12h10"/></svg>') + (adding ? "Adding\u2026" : "Your own") + "</button>" : "") + "</div>" + (oops ? '<p class="pc-no" role="alert">' + esc(oops) + "</p>" : ""); box.innerHTML = h; box.scrollTop = y; card.place();
+        h += '<div class="pc-g">' + PetArt.kinds.concat(S.own.map(function (o) { return o.id; })).filter(function (x) { return PetArt.of[x]; }).map(function (x) { var on = S.on.filter(function (p) { return p.k === x; })[0]; return '<button type="button" data-k="' + x + '" aria-pressed="' + !!on + '">' + PetArt.svg(x, on ? on.c || 0 : 0, "") + esc(PetArt.of[x].n) + "</button>"; }).join("") + (S.own.length < MOST ? '<button type="button" class="pc-add" data-add title="A picture or an svg"' + (adding ? " disabled aria-busy" : "") + ">" + (adding ? '<i class="pc-sp"></i>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 7v10M7 12h10"/></svg>') + (adding ? "Adding\u2026" : "Your own") + "</button>" : "") + "</div>" + (oops ? '<p class="pc-no" role="alert">' + esc(oops) + "</p>" : ""); box.innerHTML = h; box.scrollTop = y; card.place(); if (after) after();
       };
       var redo = function () { keep(); pets.forEach(dress); paint(); };
       box.addEventListener("click", function (e) {
@@ -168,13 +173,13 @@
           if (Date.now() - sure > 4000) { sure = Date.now(); b.textContent = "Delete for good?"; setTimeout(function () { if (b.isConnected) b.textContent = "Delete this pet"; }, 4000); return; } sure = 0;
           var gone = S.on[at].k; S.on = S.on.filter(function (p) { return p.k !== gone; }); S.own = S.own.filter(function (o) { return o.id !== gone; }); at = Math.max(0, Math.min(at, S.on.length - 1)); keep(); build(); PetArt.own(S.own); return paint();
         } if (d.at) { at = +d.at; return paint(); } if (d.c != null) { S.on[at].c = +d.c; return redo(); } if (d.h != null) { S.on[at].h = d.h; return redo(); }
-        if (d.k) { var j = S.on.map(function (p) { return p.k; }).indexOf(d.k); if (j >= 0) { S.on.splice(j, 1); at = Math.max(0, Math.min(at, S.on.length - 1)); } else { S.on.push({ k: d.k, c: 0, h: "", n: "" }); at = S.on.length - 1; S.hide = false; } keep(); build(); paint(); }
+        if (d.k) { var j = S.on.map(function (p) { return p.k; }).indexOf(d.k); if (S.hide && j >= 0) { S.hide = false; at = j; } else if (j >= 0) { S.on.splice(j, 1); at = Math.max(0, Math.min(at, S.on.length - 1)); } else { S.on.push({ k: d.k, c: 0, h: "", n: "" }); at = S.on.length - 1; S.hide = false; } keep(); build(); paint(); }
       });
       box.addEventListener("input", function (e) { var fk = e.target.dataset.fit; if (fk) { var me = S.own.filter(function (o) { return o.id === S.on[at].k; })[0]; me[fk] = fk === "s" ? e.target.value / 100 : +e.target.value; keep(); pets.forEach(dress); box.querySelectorAll(".pc-h [data-h]").forEach(function (b) { b.innerHTML = PetArt.svg(me.id, 0, b.dataset.h); }); var tb = box.querySelector('.pc-t [data-at="' + at + '"] svg'); if (tb) tb.outerHTML = PetArt.svg(me.id, 0, S.on[at].h || ""); return; } if (e.target.type === "range") { S.size = +e.target.value; keep(); pets.forEach(sizeUp); go(); } else if (e.target.classList.contains("pc-n")) { S.on[at].n = e.target.value.trim(); keep(); var p = pets[at]; if (p) p.el.querySelector(".nm").textContent = S.on[at].n || PetArt.of[S.on[at].k].n; } });
       box.addEventListener("change", function (e) { if (e.target.hasAttribute("data-voice")) { HubSound.set("pets", e.target.checked); if (e.target.checked && S.on[at]) HubSound.pet(S.on[at].k); } if (e.target.hasAttribute("data-hide")) { S.hide = !e.target.checked; keep(); build(); } });
       paint();
-    });
+    };
   }
-  window.HubPet = { open: open, party: party, list: function () { return S.on; } };
+  window.HubPet = { open: open, inside: inside, shown: shown, show: show, party: party, list: function () { return S.on; } };
   var boot = function () { build(); }; if (document.readyState === "complete") setTimeout(boot, 600); else addEventListener("load", function () { setTimeout(boot, 900); });
 })();

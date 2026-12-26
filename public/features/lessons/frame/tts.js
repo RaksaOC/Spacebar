@@ -341,7 +341,7 @@
   }
 
   /* ================================================================ reading units */
-  var SKIP=".ann-ui,.refs,.ref,.legend,.slidebar,.dl,.tts-ui,.tts-here,script,style,noscript,svg,canvas,button,input,select,textarea,label.ctl,.readout,.msg,.player,.tabs,.svgwrap,.progress-pill,nav,.toc,.flipnav,.qnav,mjx-assistive-mml,[aria-hidden=\"true\"],template";
+  var SKIP=".ann-ui,.refs,.ref,.legend,.slidebar,.dl,.tts-ui,.tts-here,script,style,noscript,svg,canvas,button,input,select,hub-select,textarea,label.ctl,.readout,.msg,.player,.tabs,.svgwrap,.progress-pill,nav,.toc,.flipnav,.qnav,mjx-assistive-mml,[aria-hidden=\"true\"],template";
   var BLOCKS="P,H1,H2,H3,H4,H5,H6,UL,OL,LI,TABLE,FIGURE,PRE,BLOCKQUOTE,DIV,SECTION,HEADER,FOOTER,ARTICLE,DL,DT,DD,DETAILS,SUMMARY,FIGCAPTION,FORM,FIELDSET,ASIDE,HR".split(",");
   var texOf=new Map();
   function readTex(){
@@ -822,7 +822,7 @@
     ".tts-bar .btn{margin:0;display:inline-grid;place-items:center;min-width:40px;min-height:40px;padding:0 8px}"+
     ".tts-bar .btn svg{width:20px;height:20px;display:block}"+
     ".tts-bar .tts-pp{min-width:52px}"+
-    ".tts-bar select{font:inherit;font-size:13px;font-weight:700;min-height:40px;padding:0 6px;border:var(--bw15,1.5px) solid var(--box,var(--ink));background:var(--bg);color:var(--ink);border-radius:var(--r-btn,0)}"+
+    ".tts-bar hub-select{font:inherit;font-size:13px;font-weight:700;min-height:40px;padding:0 6px;border:var(--bw15,1.5px) solid var(--box,var(--ink));background:var(--bg);color:var(--ink);border-radius:var(--r-btn,0)}"+
     ".tts-prog{display:block;height:4px;background:var(--faint,#e2e2e2)}.tts-prog s{display:block;height:100%;width:0;background:var(--hi,var(--ink));text-decoration:none;transition:width .3s}"+
     ".tts-auth[hidden]{display:none}"+
     ".tts-auth{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;justify-content:space-between;margin:6px 0 2px;padding:8px;background:var(--surface-2);border-radius:min(var(--r-in,0px),10px);font-size:12.5px}.tts-auth .btn{flex:none;min-height:34px;padding:0 10px;font-size:12.5px}"+
@@ -870,7 +870,7 @@
     var d=null;
     function reset(){bar.style.transition="";bar.style.transform="";bar.style.opacity="";}
     bar.addEventListener("pointerdown",function(e){
-      if(e.button!==0||e.target.closest("button,select,input,a,form,.tts-panel,.tts-ask-out"))return;
+      if(e.button!==0||e.target.closest("button,select,hub-select,input,a,form,.tts-panel,.tts-ask-out"))return;
       d={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};
       try{bar.setPointerCapture(e.pointerId);}catch(x){}
       bar.style.transition="none";bar.classList.add("tts-dragging");
@@ -1262,7 +1262,7 @@
     ui.toast=el("p","tts-toast");ui.toast.hidden=true;ui.toast.setAttribute("role","status");
     var ctl=el("div","tts-ctl");
     ui.prevB=btn("tts-prev",ICON.prev,"Previous paragraph");ui.pp=btn("tts-pp primary",ICON.play,"Play");ui.nextB=btn("tts-next",ICON.next,"Next paragraph");
-    ui.rate=el("select");ui.rate.setAttribute("aria-label","Reading speed");
+    ui.rate=el("hub-select");ui.rate.setAttribute("aria-label","Reading speed");
     [0.75,0.9,1,1.1,1.25,1.5,1.75,2].forEach(function(r){var o=el("option");o.value=r;o.textContent=r+"\u00d7";if(r===S.rate)o.selected=true;ui.rate.appendChild(o);});
     ui.histB=btn("tts-histb",ICON.clock,"Questions you asked");ui.histB.setAttribute("aria-expanded","false");
     var mid=el("div","tts-mid");[ui.prevB,ui.pp,ui.nextB].forEach(function(x){mid.appendChild(x);});
@@ -1338,7 +1338,7 @@
     /* while the reader is open, clicking a paragraph jumps to it */
     main.addEventListener("click",function(e){
       if(ui.bar.hidden||!units.length||ask.mode)return;
-      if(e.target.closest("a,button,input,select,textarea,label,summary,.lab-body,[data-xq],.tts-ui,.ann-ui,mark.ann-hl,img"))return;
+      if(e.target.closest("a,button,input,select,hub-select,textarea,label,summary,.lab-body,[data-xq],.tts-ui,.ann-ui,mark.ann-hl,img"))return;
       var sel=window.getSelection&&getSelection();if(sel&&!sel.isCollapsed)return;
       for(var n=e.target;n&&n!==main;n=n.parentElement){if(unitOf.has(n)){clearHighlights();playFrom(units[unitOf.get(n)].first);return;}}
     });

@@ -183,6 +183,8 @@ NotesApp.part(function (App) {
     ["ai-eq", "AI: clean up equations", "spark", "Typed maths to real equations", function () { App.aiRun("equations"); }, "ai math latex"],
     ["voice", "Voice note", "mic", "Record, get the words and a summary", function () { App.openAi(); App.recordVoice(); }, "audio lecture transcript"],
     ["photo", "Photo to text", "camera", "Read a whiteboard or handwriting", function () { App.openAi(); $("#file-ocr").click(); }, "ocr scan picture"],
+    ["teach", "Teach it back", "teach", "Explain it out loud to an astronaut", function () { App.teachNote(); }, "ai explain feynman study speak"],
+    ["turn", "Turn into", "turn", "Slides, a lesson, a podcast, a poster or a video", function () { App.turnNote(); }, "ai podcast audio poster video slides lesson make"],
     ["ai-quiz", "AI: practice questions", "spark", "Test yourself on it", function () { App.aiRun("quiz"); }, "ai quiz"]
   ];
   App.slash = null;

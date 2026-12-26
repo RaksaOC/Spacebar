@@ -1,5 +1,5 @@
 /* The on-screen keyboard: a sheet at the bottom that shows the keys as they are pressed, flat or in 3D, and types when they are clicked.
-   open() puts it up or away. What it is made of is in keys-data.js; the 3D one is src/bundles/viewers/keys.js. What was chosen is kept in localStorage "hub-keyboard" and goes with the account.
+   open() puts it up or away, inside() gives its choices for Settings. What it is made of is in keys-data.js; the 3D one is src/bundles/viewers/keys.js. What was chosen is kept in localStorage "hub-keyboard" and goes with the account.
    With letters of another language chosen and "Type with these letters" on, the real keys write that language too. */
 import { BOARDS, CASES, LANGS, LIGHTS, LOOKS, PROFILES, board, char, kindOf, legend } from "./keys-data.js";
 
@@ -108,6 +108,7 @@ const TABS = {
   sound: ["Sound", () => { if (!window.HubSound) return ""; const s = HubSound.prefs(); return HubSound.switches.map((w) => chip("sound", w[0], s.on && s.sw === w[0], HubSound.look(w[0]), w[1])).join(""); }],
 };
 function opts() {
+  if (!root) return;
   const o = root.querySelector(".kb-o"), at = o.scrollLeft; root.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tab)); o.hidden = !tab; o.innerHTML = tab ? TABS[tab][1]() : ""; o.scrollLeft = at; size();
 }
 const seg = () => root.querySelectorAll("[data-d]").forEach((b) => b.setAttribute("aria-checked", (b.dataset.d === "3") === !!P.d3));
@@ -115,6 +116,14 @@ function choose(b) {
   const { k, v } = b.dataset; if (k === "sound") { HubSound.set("sw", v); HubSound.set("on", true); HubSound.run(v); snd(); return opts(); }
   if (k === "size") P[SZ()] = v; else if (k === "caps") P.caps = v; else P[k] = v; keep(); redo(k === "size"); opts();
 }
+/* the same choices all at once, for Settings */
+export function inside() {
+  linked(); const b = el("div", "kb-all"), show = () => { theme = look(P.look); b.innerHTML = `<div class="kb-seg" role="radiogroup" aria-label="View"><button type="button" role="radio" data-d="2" aria-checked="${!P.d3}">2D</button><button type="button" role="radio" data-d="3" aria-checked="${!!P.d3}">3D</button></div>` + Object.entries(TABS).filter(([k]) => k !== "sound").map(([, t]) => `<h4>${t[0]}</h4><div class="kb-o">${t[1]()}</div>`).join(""); };
+  b.addEventListener("click", (e) => { const x = e.target.closest("button"); if (!x) return; if (x.dataset.d) view(x.dataset.d === "3"); else if (x.dataset.k) choose(x); const n = [...b.querySelectorAll("button")].indexOf(x); show(); b.querySelectorAll("button")[n]?.focus({ preventScroll: true }); });
+  b.addEventListener("change", (e) => { if ("sw" in e.target.dataset) { P.swap = e.target.checked; keep(); } }); show(); return b;
+}
+function view(d) { if (d === P.d3) return; P.d3 = d; keep(); if (root) { seg(); size(); make(); } }
+function linked() { if (document.querySelector('link[href*="keyboard/keyboard.css"]')) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/features/keyboard/keyboard.css"; l.onload = () => size(); document.head.appendChild(l); }
 /* the switch sounds, on or off */
 const snd = () => root.querySelector("[data-a=snd]").setAttribute("aria-pressed", !!(window.HubSound && HubSound.prefs().on));
 function hush() { const on = !HubSound.prefs().on; HubSound.set("on", on); if (on) HubSound.run(HubSound.prefs().sw); snd(); if (tab === "sound") opts(); }
@@ -143,12 +152,12 @@ export const isOpen = () => !!root;
 /* whether it is open is remembered on this device (core/sync.js opens it again with the next page) */
 const stay = (on) => { try { if (on) localStorage.setItem("sync:keyboard", "1"); else localStorage.removeItem("sync:keyboard"); } catch { /* storage blocked */ } };
 export function open(say) { if (say) toast = say; stay(!root);
-  if (root) { shut(); return false; } if (!document.querySelector('link[href*="keyboard/keyboard.css"]')) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/features/keyboard/keyboard.css"; l.onload = () => size(); document.head.appendChild(l); }
+  if (root) { shut(); return false; } linked();
   last = editable(document.activeElement) ? document.activeElement : document.querySelector("#ed[contenteditable=true],.ed[contenteditable=true]"); tab = ""; B = board(P[SZ()]); theme = look(P.look);
   root = el("section", "kb", `<div class="kb-g" role="separator" aria-label="Drag to make it taller"></div><header><div class="kb-seg" role="radiogroup" aria-label="View"><button type="button" role="radio" data-d="2">2D</button><button type="button" role="radio" data-d="3">3D</button></div><nav role="tablist">${Object.entries(TABS).map(([k, t]) => `<button type="button" role="tab" data-tab="${k}">${t[0]}</button>`).join("")}</nav><button type="button" class="kb-i" data-a="snd" data-tip="Switch sounds" aria-label="Switch sounds" aria-pressed="false">${svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="w" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/><path class="m" d="M16 9.500l5 5M21 9.500l-5 5"/>')}</button><button type="button" class="kb-i" data-a="mix" data-tip="Surprise me" aria-label="Surprise me">${svg('<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01" stroke-width="2.600"/>')}</button><button type="button" class="kb-i" data-a="x" aria-label="Close">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button></header><div class="kb-o" hidden></div><div class="kb-s"></div>`);
   root.setAttribute("aria-label", "Keyboard"); document.body.appendChild(root); stage = root.querySelector(".kb-s"); seg(); size(); snd(); if (!window.HubSound) { const x = document.createElement("script"); x.src = "/shared/ui/sound.js"; x.onload = () => root && snd(); document.head.appendChild(x); }
   root.addEventListener("pointerdown", (e) => { const k = e.target.closest(".kb-k"); if (!e.target.closest("input,label")) e.preventDefault(); if (k && !e.button) press(k.dataset.c); }); root.addEventListener("mousedown", (e) => { if (!e.target.closest("input,label")) e.preventDefault(); });
-  root.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.tab) { tab = tab === b.dataset.tab ? "" : b.dataset.tab; root.querySelector(".kb-o").scrollLeft = 0; opts(); } if (b.dataset.k) choose(b); if (b.dataset.d) { const d = b.dataset.d === "3"; if (d !== P.d3) { P.d3 = d; keep(); seg(); size(); make(); } } if (b.dataset.a === "x") { stay(false); shut(); } if (b.dataset.a === "mix") surprise(); if (b.dataset.a === "snd" && window.HubSound) hush(); });
+  root.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.tab) { tab = tab === b.dataset.tab ? "" : b.dataset.tab; root.querySelector(".kb-o").scrollLeft = 0; opts(); } if (b.dataset.k) choose(b); if (b.dataset.d) view(b.dataset.d === "3"); if (b.dataset.a === "x") { stay(false); shut(); } if (b.dataset.a === "mix") surprise(); if (b.dataset.a === "snd" && window.HubSound) hush(); });
   root.addEventListener("change", (e) => { if ("sw" in e.target.dataset) { P.swap = e.target.checked; keep(); const t = field(); if (t) t.focus({ preventScroll: true }); } });
   root.querySelector(".kb-o").addEventListener("wheel", (e) => { const o = e.currentTarget; if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && o.scrollWidth > o.clientWidth) { e.preventDefault(); o.scrollLeft += e.deltaY; } }, { passive: false });
   const g = root.querySelector(".kb-g"); g.addEventListener("pointerdown", (e) => { e.preventDefault(); const y = e.clientY, h0 = P.h; g.setPointerCapture(e.pointerId); const mv = (m) => { P.h = Math.max(170, Math.min(innerHeight * .62, h0 + y - m.clientY)); size(); }, end = () => { g.removeEventListener("pointermove", mv); keep(); }; g.addEventListener("pointermove", mv); g.addEventListener("pointerup", end, { once: true }); g.addEventListener("pointercancel", end, { once: true }); });
