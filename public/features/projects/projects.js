@@ -195,7 +195,8 @@
     b.addEventListener("click", function () { pad(b, "hm-more", function (m) { REST.forEach(function (g, i) { var s = el("div"); s.setAttribute("role", "group"); s.setAttribute("aria-label", g[0]); s.appendChild(el("b", "", g[0])); g[1].forEach(function (k) { var a = key(k); a.setAttribute("role", "menuitem"); s.appendChild(a); }); m.appendChild(s); }); }); });
   })();
 
-  var q = $("q"), hits = $("hits"), bar = $("find"), helm = $("helm"), pick = -1, TXT = {};
+  var q = $("q"), hits = $("hits"), bar = $("find"), helm = $("helm"), pick = -1, TXT = {},
+    SIGN = { sheet: "M4 4h16v16H4zM4 9.500h16M4 15h16M10 4v16", tasks: "M4 7l1.8 1.8L9 5.5M4 16l1.8 1.8L9 14.5M12.5 7.5H20M12.5 16.5H20", deck: "M3.5 5h17v11h-17zM12 16v4M8 20h8", canvas: "M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01" }; /* what a note looks like in the list of what was found */
   function plain(h) { var t = document.createElement("textarea"); t.innerHTML = String(h || "").replace(/(src|href)="data:[^"]*"/g, "").replace(/<[^>]*>?/g, " "); return t.value.replace(/\s+/g, " ").trim(); }
   /* besides its words, a note is found by its project, by what it is and by when it was edited: "slides thesis", "yesterday", "this week" */
   function tags(n) { var d = new Date().setHours(0, 0, 0, 0), t = +n.updated || 0; return (n.kind === "deck" ? "slides slide" : n.kind === "lesson" ? "lesson lessons" : n.kind === "canvas" ? "canvas drawing" : n.kind === "tasks" ? "tasks task board to-do todo kanban" : n.kind === "sheet" ? "spreadsheet sheet table excel csv" : "") + (t >= d ? " today this week" : t >= d - 864e5 ? " yesterday this week" : t >= d - 6 * 864e5 ? " this week" : t >= d - 13 * 864e5 ? " last week" : ""); }
