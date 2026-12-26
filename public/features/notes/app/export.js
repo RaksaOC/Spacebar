@@ -46,7 +46,7 @@ NotesApp.part(function (App) {
     return d.innerHTML;
   }
   function exportAs(kind) {
-    if (!App.cur || isCanvas() || isLesson()) return; if (isDeck() && /^(pdf|print)$/.test(kind)) return HubDeck.press("pdf"); save();
+    if (!App.cur || isCanvas() || isLesson() || App.isTasks()) return; if (isDeck() && /^(pdf|print)$/.test(kind)) return HubDeck.press("pdf"); save();
     var name = slug(App.cur.title || "note"), title = App.cur.title || "Untitled";
     if (kind === "md") download(name + ".md", "# " + title + "\n\n" + toMd(App.ed), "text/markdown");
     if (kind === "txt") { var shut = $$("[data-shut]", App.ed); shut.forEach(function (x) { x.removeAttribute("data-shut"); }); var plain = App.ed.innerText || ""; shut.forEach(function (x) { x.setAttribute("data-shut", "1"); }); download(name + ".txt", title + "\n\n" + plain, "text/plain"); }
