@@ -3,6 +3,7 @@
    note as it was goes into its version history; notes can be put in the trash but never deleted for good. */
 import { createHash } from "node:crypto";
 import { type Args, bool, D, day, FULL, ID, int, need, no, Oops, place, R, reached, S, save, says, str, T, title, toChange, type Place, type Tool, W, wrote } from "@/server/agents/kit";
+import { SHEET_TOOLS } from "@/server/agents/sheet-tools";
 import { freshBoard, TASK_TOOLS } from "@/server/agents/task-tools";
 import { publish } from "@/server/core/bus";
 import { getDb } from "@/server/core/db";
@@ -14,6 +15,7 @@ import { cleanBoard } from "@/server/notes/note-board";
 import { allNotes, type Folder, folders, getNote, newId, type Note, putFolders, putNote } from "@/server/notes/notes";
 import { did, titleOf, treeOf } from "@/server/notes/project";
 import { roleOf, type Row, rulesOf, under, wayUp } from "@/server/notes/share";
+import { freshBook, saveBook } from "@/server/sheets/sheets";
 import { called, saveBoard } from "@/server/tasks/tasks";
 import type { Agent } from "@/server/auth/oauth";
 import { type Block, type Chapter, format, getLesson, type Lesson, linked, PIC_TYPES, pics, plainTitle, putLesson, relink, type Saved, savePic } from "@/server/lessons/lesson";
@@ -167,6 +169,9 @@ draw_canvas puts a drawing board in a note: shapes, sticky notes, arrows that st
 ## Tasks
 create_note with kind tasks makes a page of tasks; read_tasks and edit_tasks work on it.
 
+## Spreadsheets
+create_note with kind spreadsheet makes an empty one; read_sheet and edit_sheet work on it. Give a table its headings in the first row, and use formulas for what is worked out.
+
 ## Shared by others
 list_shared gives ids like abc….def…: use them where a tool takes a note id. Only pictures (png, jpg, webp up to 1.5 MB) can be added there, not other files.
 
@@ -204,7 +209,7 @@ function room(me: Agent, project: string, path: string): { s: Row; folder: strin
   for (const p of parts(path)) at = (F.find((x) => (x.parent || "") === at && !(root === "" && x.p) && x.n.trim().replace(/\//g, "∕").toLowerCase() === p.toLowerCase()) ?? no(bad)).id;
   const up = wayUp(F, at); if (up[up.length - 1] !== r.s.note_id || under(rulesOf(r.s.id), r.can, up) !== 2) no(at === root ? "This person can't add to this project." : bad); return { s: r.s, folder: at };
 }
-const KINDS: Record<string, string> = { deck: "presentation" };
+const KINDS: Record<string, string> = { deck: "presentation", sheet: "spreadsheet" };
 
 export const TOOLS: Tool[] = [
   { name: "guide", title: "How to write notes", annotations: R, description: "How to write notes here: Markdown plus columns, boxes, equations, diagrams, pictures, files and canvases. Read it once before writing.", inputSchema: S({}), run: () => GUIDE },
@@ -251,23 +256,23 @@ export const TOOLS: Tool[] = [
     inputSchema: S({ id: ID, from_block: T("integer", "Start at this block"), to_block: T("integer", "Stop after this block"), canvas: T("string", "The data-board id of a canvas in this note") }, ["id"]),
     run: (a, me) => {
       const p = place(me, need(a, "id")), { note: n, rev } = p, cv = str(a, "canvas");
-      if (n.kind === "lesson") no("This is a lesson. Use read_lesson."); if (n.kind === "tasks") no("This is a page of tasks. Use read_tasks."); if (cv) { if (p.from && !n.html.includes(`data-board="${cv}"`)) no(`There is no canvas ${cv} in this note.`); const b = own(n, cv); return short(JSON.stringify(b)).slice(0, 100_000); }
+      if (n.kind === "lesson") no("This is a lesson. Use read_lesson."); if (n.kind === "tasks") no("This is a page of tasks. Use read_tasks."); if (n.kind === "sheet") no("This is a spreadsheet. Use read_sheet."); if (cv) { if (p.from && !n.html.includes(`data-board="${cv}"`)) no(`There is no canvas ${cv} in this note.`); const b = own(n, cv); return short(JSON.stringify(b)).slice(0, 100_000); }
       const B = blocks(n.html), from = Math.max(1, int(a, "from_block") ?? 1), to = Math.min(B.length, int(a, "to_block") ?? B.length), F = folders(p.user);
       return `title: ${n.title.trim() || "Untitled"}\nversion: ${rev}\n${p.from ? `shared by: ${ownerOf(p.from.s)}\nthis person can: ${p.edit ? "edit" : "read"}` : `folder: ${pathOf(F, n.folder) || "(top level)"}\ntags: ${n.tags.join(", ") || "none"}${n.trashed ? "\nin the trash" : ""}`}\nblocks: ${B.length}\n\n${B.length ? numbered(B, from, to) : "(empty)"}`;
     },
   },
   {
-    name: "create_note", title: "Make a note", annotations: W, description: "Makes a new note, a canvas (one big empty board, to draw on with draw_canvas) or a page of tasks (then use edit_tasks). Returns its id.",
-    inputSchema: S({ title: T("string", "Title"), kind: T("string", "note (the default), canvas or tasks", { enum: ["note", "canvas", "tasks"] }), content: T("string", "What it says, in Markdown (see guide). Only for a note"), folder: FOLDER, project: T("string", "To put it in a project that someone else shares: its id or link. folder is then a path inside that project that is already there"), tags: T("array", "Tags, without #", { items: { type: "string" } }), pinned: T("boolean", "Keep it at the top") }, ["title"]),
+    name: "create_note", title: "Make a note", annotations: W, description: "Makes a new note, a canvas (one big empty board, to draw on with draw_canvas) a page of tasks (then use edit_tasks) or a spreadsheet (then use edit_sheet). Returns its id.",
+    inputSchema: S({ title: T("string", "Title"), kind: T("string", "note (the default), canvas, tasks or spreadsheet", { enum: ["note", "canvas", "tasks", "spreadsheet"] }), content: T("string", "What it says, in Markdown (see guide). Only for a note"), folder: FOLDER, project: T("string", "To put it in a project that someone else shares: its id or link. folder is then a path inside that project that is already there"), tags: T("array", "Tags, without #", { items: { type: "string" } }), pinned: T("boolean", "Keep it at the top") }, ["title"]),
     run: (a, me) => {
-      const kind = one(a.kind, ["canvas", "tasks"], ""), cv = kind === "canvas" ? newId() : "", md = kind ? "" : (str(a, "content", 400_000) ?? ""), html = cv ? `<div class="emb" data-kind="board" data-board="${cv}"></div>` : kind ? "" : md.trim() ? write(content(md)) : "<p><br></p>", t = title(need(a, "title")), tags = tagsOf(a) ?? [], fp = str(a, "folder"), now = Date.now(), to = str(a, "project");
+      const said = one(a.kind, ["canvas", "tasks", "spreadsheet"], ""), kind = said === "spreadsheet" ? "sheet" : said, cv = kind === "canvas" ? newId() : "", md = kind ? "" : (str(a, "content", 400_000) ?? ""), html = cv ? `<div class="emb" data-kind="board" data-board="${cv}"></div>` : kind ? "" : md.trim() ? write(content(md)) : "<p><br></p>", t = title(need(a, "title")), tags = tagsOf(a) ?? [], fp = str(a, "folder"), now = Date.now(), to = str(a, "project");
       const n: Note = { id: newId(), title: t, html, subject: "", folder: "", tags, pinned: bool(a, "pinned") ?? false, created: now, updated: now, trashed: 0, ...(cv ? { boards: { [cv]: { v: 1, board: "white", items: [] } } } : {}), ...(kind ? { kind } : {}) };
-      const made = (p: Place): string => { if (kind === "tasks") saveBoard(p.user, p.id, freshBoard(), p.who); return `Made "${t}". id: ${p.from ? p.from.id : p.id}, version: ${getNote(p.user, p.id)!.rev}${kind === "tasks" ? ". columns: To do, In progress, In review, Done" : `, blocks: ${blocks(html).length}`}`; };
+      const made = (p: Place): string => { if (kind === "tasks") saveBoard(p.user, p.id, freshBoard(), p.who); if (kind === "sheet") saveBook(p.user, p.id, freshBook()); return `Made "${t}". id: ${p.from ? p.from.id : p.id}, version: ${getNote(p.user, p.id)!.rev}${kind === "tasks" ? ". columns: To do, In progress, In review, Done" : kind === "sheet" ? ". It has one empty sheet, Sheet 1" : `, blocks: ${blocks(html).length}`}`; };
       if (to) { // in someone else's project: it starts empty, and what it says goes in as any change does
         const { s, folder } = room(me, to, fp ?? ""); if (!putNote(s.user_id, { ...n, title: "", html: "", tags: [], pinned: false, folder })) no(FULL);
         const p = place(me, `${s.id}.${n.id}`); save(me, p, { ...p.note, title: t, html, updated: now }, ""); did(s.id, me.user_id, called(p.who), "added", n.id); return made(p);
       }
-      n.folder = fp ? make(me, folders(me.user_id), fp) : ""; if (!putNote(me.user_id, n, "", me.name)) no(FULL); says(me, kind === "tasks" ? "made a page of tasks" : cv ? "made a canvas" : "made a note", n.id, n.id); return made(place(me, n.id));
+      n.folder = fp ? make(me, folders(me.user_id), fp) : ""; if (!putNote(me.user_id, n, "", me.name)) no(FULL); says(me, kind === "tasks" ? "made a page of tasks" : kind === "sheet" ? "made a spreadsheet" : cv ? "made a canvas" : "made a note", n.id, n.id); return made(place(me, n.id));
     },
   },
   {
@@ -277,8 +282,8 @@ export const TOOLS: Tool[] = [
       edits: T("array", "What to change", { maxItems: 100, items: S({ op: T("string", "What to do", { enum: ["append", "prepend", "insert_before", "insert_after", "replace", "delete", "replace_text"] }), block: T("integer", "Block number"), to_block: T("integer", "Last block, for replace and delete of several"), content: T("string", "New content, in Markdown (see guide)"), old_text: T("string", "Words to find, exactly as in the note, within one style of text"), new_text: T("string", "Words to put there"), all: T("boolean", "Change every place old_text is found") }, ["op"]) }),
     }, ["id"]),
     run: (a, me) => {
-      const p = toChange(me, need(a, "id")), { note: n, rev } = p; if (p.from && (n.kind === "tasks" || n.kind === "deck")) no("Only its owner can rename this.");
-      const E = a.edits === undefined ? [] : Array.isArray(a.edits) && a.edits.length <= 100 ? (a.edits as Args[]) : no("edits must be a list."), t = str(a, "title"), v = int(a, "version"); if (!E.length && t === undefined) no("Nothing to change: give edits or a title."); if (E.length && n.kind === "deck") no("This is a presentation: its slides can only be changed in Spacebar. You can read it and rename it."); if (n.kind === "lesson") no("This is a lesson. Use read_lesson and edit_lesson."); if (E.length && n.kind === "canvas") no("This is a canvas. Use draw_canvas to change it."); if (E.length && n.kind === "tasks") no("This is a page of tasks. Use edit_tasks. Here you can only rename it.");
+      const p = toChange(me, need(a, "id")), { note: n, rev } = p; if (p.from && (n.kind === "tasks" || n.kind === "sheet" || n.kind === "deck")) no("Only its owner can rename this.");
+      const E = a.edits === undefined ? [] : Array.isArray(a.edits) && a.edits.length <= 100 ? (a.edits as Args[]) : no("edits must be a list."), t = str(a, "title"), v = int(a, "version"); if (!E.length && t === undefined) no("Nothing to change: give edits or a title."); if (E.length && n.kind === "deck") no("This is a presentation: its slides can only be changed in Spacebar. You can read it and rename it."); if (n.kind === "lesson") no("This is a lesson. Use read_lesson and edit_lesson."); if (E.length && n.kind === "canvas") no("This is a canvas. Use draw_canvas to change it."); if (E.length && n.kind === "tasks") no("This is a page of tasks. Use edit_tasks. Here you can only rename it."); if (E.length && n.kind === "sheet") no("This is a spreadsheet. Use edit_sheet. Here you can only rename it.");
       if (v !== undefined && v !== rev) no(`The note has changed since you read it (it is at version ${rev} now). Read it again, then send the edits for what it says now.`);
       const B = blocks(n.html), before = B.map(() => [] as El[]), after = B.map(() => [] as El[]), self: (El[] | null)[] = B.map(() => null), head: El[] = [], tail: El[] = [];
       E.forEach((e, i) => {
@@ -343,7 +348,7 @@ export const TOOLS: Tool[] = [
       } } }),
     }, ["note", "items"]),
     run: (a, me) => {
-      const p = toChange(me, need(a, "note")), n = p.note, cv = str(a, "canvas") ?? (n.kind === "canvas" ? /data-board="([\w-]+)"/.exec(n.html)?.[1] : undefined), H = int(a, "height"); if (n.kind === "tasks") no("This is a page of tasks. Draw in a note or a canvas instead."); if (cv && p.from && !n.html.includes(`data-board="${cv}"`)) no(`There is no canvas ${cv} in this note.`); if (n.kind === "deck" || n.kind === "lesson") no(n.kind === "deck" ? "This is a presentation: its slides can only be changed in Spacebar." : "This is a lesson. Draw in a note or a canvas instead.");
+      const p = toChange(me, need(a, "note")), n = p.note, cv = str(a, "canvas") ?? (n.kind === "canvas" ? /data-board="([\w-]+)"/.exec(n.html)?.[1] : undefined), H = int(a, "height"); if (n.kind === "tasks") no("This is a page of tasks. Draw in a note or a canvas instead."); if (n.kind === "sheet") no("This is a spreadsheet. Draw in a note or a canvas instead."); if (cv && p.from && !n.html.includes(`data-board="${cv}"`)) no(`There is no canvas ${cv} in this note.`); if (n.kind === "deck" || n.kind === "lesson") no(n.kind === "deck" ? "This is a presentation: its slides can only be changed in Spacebar." : "This is a lesson. Draw in a note or a canvas instead.");
       const doc = cv ? own(n, cv) : { v: 1, board: "white", bg: undefined as unknown, items: [] as Item[] }, board = one(a.board, BOARDS, String(doc.board ?? "white")), have = bool(a, "clear") ? [] : (doc.items ?? []), made = draw(a.items, board === "dark" || board === "chalk" || (board === "custom" && darkBg(doc)), have, me);
       if (have.length + made.length > 2000) no("There are too many things on this canvas.");
       const id = cv ?? newId(), whole = { ...doc, board, items: [...have, ...made] }, boards = { ...(n.boards ?? {}), [id]: p.from ? (cleanBoard(whole) ?? no("This can't be drawn on a canvas that someone else shares.")) : whole }, ys = made.flatMap((i) => (typeof i.y === "number" ? [i.y, i.y + (i.h as number)] : [])), tall = Math.max(260, Math.min(1200, H ?? (ys.length ? Math.max(...ys) - Math.min(...ys) + 80 : 420)));
@@ -442,6 +447,7 @@ export const TOOLS: Tool[] = [
     },
   },
   ...TASK_TOOLS,
+  ...SHEET_TOOLS,
 ];
 function own(n: Note, id: string): { v?: number; board?: unknown; bg?: unknown; items?: Item[] } { const b = n.boards; return b && Object.prototype.hasOwnProperty.call(b, id) && b[id] && typeof b[id] === "object" ? (b[id] as { items?: Item[] }) : no(`There is no canvas ${id} in this note.`); }
 /** The tools this connection may use. */

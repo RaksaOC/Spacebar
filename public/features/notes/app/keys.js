@@ -38,7 +38,7 @@ NotesApp.part(function (App) {
   }
   $("#side-btn").addEventListener("click", toggleSide);
   $("#scrim").addEventListener("click", function () { app.classList.remove("side-open"); });
-  window.addEventListener("beforeunload", function () { HubDeck.flush(); save(); if (App.cur && isBlank(App.cur) && !beside(App.cur.id)) dropNote(App.cur.id); });
+  window.addEventListener("beforeunload", function () { HubDeck.flush(); App.sheetFlush(); save(); if (App.cur && isBlank(App.cur) && !beside(App.cur.id)) dropNote(App.cur.id); });
   document.addEventListener("visibilitychange", function () { if (document.hidden) { HubDeck.flush(); save(); } });
   /* another tab changed notes */
   window.addEventListener("storage", function (e) {

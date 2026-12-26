@@ -14,8 +14,8 @@
   function act(method, more, body) { return call(method, more, body).catch(function () { if (O) O.toast("That didn\u2019t work. Try again in a moment."); return false; }); }
   function flat(ed) { var w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT), n, s = "", at = []; while ((n = w.nextNode())) for (var i = 0; i < n.nodeValue.length; i++) if (!/[\s\u200b]/.test(n.nodeValue[i])) { s += n.nodeValue[i]; at.push([n, i]); } return { s: s, at: at }; }
   function find(q, T) { q = q.replace(/[\s\u200b]+/g, ""); var i = q ? T.s.indexOf(q) : -1; if (i < 0) return null; var r = document.createRange(), a = T.at[i], z = T.at[i + q.length - 1]; r.setStart(a[0], a[1]); r.setEnd(z[0], z[1] + 1); return r; }
-  function light() { if (!CH) return; CSS.highlights.delete("talk"); if (!box || !O) return; var T = flat(O.ed()), H = new Highlight(); L.forEach(function (c) { var r = c.quote && !c.done && find(c.quote, T); if (r) H.add(r); }); CSS.highlights.set("talk", H); }
-  function jump(q) { var r = find(q, flat(O.ed())); if (!r) return; var e = r.startContainer.parentElement, f = e.closest("[data-shut]"); if (f) f.removeAttribute("data-shut"); e.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  function light() { if (!CH || (O && O.cells)) return; CSS.highlights.delete("talk"); if (!box || !O) return; var T = flat(O.ed()), H = new Highlight(); L.forEach(function (c) { var r = c.quote && !c.done && find(c.quote, T); if (r) H.add(r); }); CSS.highlights.set("talk", H); }
+  function jump(q) { if (O.cells) return O.cells.go(q); var r = find(q, flat(O.ed())); if (!r) return; var e = r.startContainer.parentElement, f = e.closest("[data-shut]"); if (f) f.removeAttribute("data-shut"); e.scrollIntoView({ block: "center", behavior: "smooth" }); }
   function one(c, top) {
     var d = el("div", "hct-c"), h = el("div", "hct-h"), who = el("b", "", c.name); h.append(who, el("small", "", ago(c.created))); var acts = el("span", "hct-a");
     if (top) { if (!c.done) acts.appendChild(btn("reply", "Reply", function () { re = re === c.id ? "" : c.id; paint(); if (re) box.querySelector(".hct-r textarea").focus(); })); if (c.tick) acts.appendChild(btn(c.done ? "open" : "done", c.done ? "Open again" : "Done", function () { act("POST", "", { id: c.id, done: !c.done }); })); }
@@ -36,13 +36,14 @@
     if (out) foot.appendChild(btn("user", "Sign in", function () { O.signin(); })); else { if (quote) { var w = el("div", "hct-w"); w.append(el("span", "", quote), btn("x", "Without the quote", function () { quote = ""; paint(); })); foot.appendChild(w); } foot.appendChild(form("")); }
     var head = el("div", "hct-t"); head.append(el("h2", "", "Comments"), btn("x", "Close", close)); box.replaceChildren(head, list, foot); list.scrollTop = y; if (inT) { var x = box.querySelector(inT + " textarea"); if (x) { x.focus(); x.setSelectionRange(at, at); } } light();
   }
-  function picked() { if (!box || !O) return; var s = getSelection(), ed = O.ed(); if (!s.rangeCount || s.isCollapsed || !ed.contains(s.getRangeAt(0).commonAncestorContainer)) return; var q = s.toString().replace(/\s+/g, " ").trim().slice(0, 300); if (q && q !== quote) { quote = q; paint(); } }
+  function took(q) { if (q && q !== quote) { quote = q; paint(); } }
+  function picked() { if (!box || !O) return; if (O.cells) return took(O.cells.now()); var s = getSelection(), ed = O.ed(); if (!s.rangeCount || s.isCollapsed || !ed.contains(s.getRangeAt(0).commonAncestorContainer)) return; var q = s.toString().replace(/\s+/g, " ").trim().slice(0, 300); took(q); }
   var pt = 0; document.addEventListener("selectionchange", function () { if (box) { clearTimeout(pt); pt = setTimeout(picked, 200); } });
   function open() { if (!O) return; box = el("aside", "hct"); box.setAttribute("aria-label", "Comments"); box.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); e.stopPropagation(); }); document.body.appendChild(box); if (O.btn) O.btn.setAttribute("aria-expanded", "true"); paint(); picked(); refresh(); }
   function close() { if (box) box.remove(); box = null; quote = re = ""; if (O && O.btn) O.btn.setAttribute("aria-expanded", "false"); light(); }
   function refresh() { if (O) call("GET").catch(function () {}); }
   window.HubTalk = {
-    start: function (o) { if (O && O.at === o.at) return; close(); O = o; L = []; out = false; paint(); refresh(); },
+    picked: picked, on: function () { return !!box; }, start: function (o) { if (O && O.at === o.at) return; close(); O = o; L = []; out = false; paint(); refresh(); },
     stop: function () { close(); O = null; L = []; }, toggle: function () { if (box) close(); else open(); }, refresh: refresh
   };
 })();

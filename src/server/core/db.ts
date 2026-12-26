@@ -8,6 +8,7 @@
    share_people, share_rules, share_asks, share_log   who was invited by email, what of a project they get to see, who asked to be let in, and
             what people did in a shared project (src/server/notes/share.ts, src/server/notes/project.ts)
    task_boards, task_talk   the tasks of a page of the kind "tasks", and what was said and done on each (src/server/tasks/tasks.ts)
+   sheet_books, sheet_recs   the cells of a page of the kind "sheet": a row for each record of it (src/server/sheets/sheets.ts)
    share_files  small copies of the pictures in those notes that live on the owner's device only
    kv       everything the pages keep in localStorage, per user: key, value (null = deleted), when it changed on the
             device (t, decides which copy wins) and when the server got it (st, what "changed since" asks about,
@@ -78,6 +79,13 @@ export function getDb(): DatabaseSync {
     CREATE TABLE IF NOT EXISTS task_boards (
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, note_id TEXT NOT NULL, doc TEXT NOT NULL, rev INTEGER NOT NULL, updated INTEGER NOT NULL,
       PRIMARY KEY (user_id, note_id)) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS sheet_books (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, note_id TEXT NOT NULL, rev INTEGER NOT NULL, size INTEGER NOT NULL, n INTEGER NOT NULL, updated INTEGER NOT NULL,
+      PRIMARY KEY (user_id, note_id)) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS sheet_recs (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, note_id TEXT NOT NULL, id TEXT NOT NULL, k TEXT NOT NULL, f TEXT NOT NULL, s TEXT NOT NULL, rev INTEGER NOT NULL,
+      PRIMARY KEY (user_id, note_id, id)) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS sheet_recs_rev ON sheet_recs(user_id, note_id, rev);
     CREATE TABLE IF NOT EXISTS task_talk (
       id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, note_id TEXT NOT NULL, task TEXT NOT NULL,
       author TEXT REFERENCES users(id) ON DELETE SET NULL, name TEXT NOT NULL, what TEXT NOT NULL, arg TEXT NOT NULL, t INTEGER NOT NULL, edited INTEGER NOT NULL DEFAULT 0, via TEXT NOT NULL DEFAULT '');

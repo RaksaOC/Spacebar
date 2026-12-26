@@ -83,9 +83,10 @@ NotesApp.part(function (App) {
     var start = Math.max(0, at - 50), part = (start ? "…" : "") + t.slice(start, start + 170);
     return esc(part).replace(new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>");
   }
-  function iconOf(n) { return noteIcon(n.kind === "deck" || n.kind === "lesson" || n.kind === "tasks" ? n.kind : /class="emb" data-kind="board"/.test(n.html)); }
+  function iconOf(n) { return noteIcon(n.kind === "deck" || n.kind === "lesson" || n.kind === "tasks" || n.kind === "sheet" ? n.kind : /class="emb" data-kind="board"/.test(n.html)); }
   function noteIcon(board) {
     if (board === "tasks") return '<svg class="ni ni-tk" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5" class="ni-pg"/><path d="M6.500 8.300l1.600 1.600 2.900-3.200M6.500 15.300l1.600 1.600 2.900-3.200M14 8.500h3.500M14 15.500h3.500" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    if (board === "sheet") return '<svg class="ni ni-sx" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5" class="ni-pg"/><path d="M6 9.200h12M6 14.800h12M10.200 6v12" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></svg>';
     if (board === "deck") return '<svg class="ni ni-dk" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3.5" width="20" height="13.5" rx="3" class="ni-pg"/><path d="M6.500 8h7M6.500 11.500h4.500" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/><path d="M12 17v2M8 21.200l4-2.600 4 2.600" fill="none" class="ni-ring" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     if (board === "lesson") return '<svg class="ni ni-ls" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 5.500A3 3 0 0 1 7.500 2.500H20v15H7.500a3 3 0 0 0-3 2.600z" class="ni-pg"/><path d="M4.500 20A2.500 2.500 0 0 0 7 21.500h13v-4H7A2.500 2.500 0 0 0 4.500 20z" fill="#fff" stroke="none" class="ni-pp"/><path d="M9.500 7h6.500M9.500 10.500h4.500" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/></svg>';
     return board
@@ -309,11 +310,12 @@ NotesApp.part(function (App) {
       ["notes", "Open", function () { App.openFile(id); }],
       ["split", "Open in split view", function () { App.openSide("file", id); }],
       ["attach", "Put in the open note", function () { if (!App.cur) return toast("Open a note first."); App.embedFile(id); }],
+      App.fileKind(f.name, f.type) === "sheet" || /\.(csv|tsv)$/i.test(f.name) ? ["table", "Open as a spreadsheet", function () { App.fileAsSheet(id); }] : 0,
       ["download", "Download", function () { App.downloadFile(id); }],
       ["edit", "Rename", function () { renameHere("file", id); }, "F2"],
       null,
       ["trash", "Move to trash", function () { App.trashFile(id); }]
-    ], { right: true });
+    ].filter(function (x) { return x !== 0; }), { right: true });
   }
   treeEl.addEventListener("keydown", function (e) {
     var inp = e.target.closest("[data-fname]");

@@ -53,7 +53,7 @@ NotesApp.part(function (App) {
   app.classList.toggle("no-side", !U.side && !small());
   if (U.outline) togglePane("outline", true);
   if (U.ai && !small()) togglePane("ai", true); else U.ai = false;
-  var params = new URLSearchParams(location.search), wantNote = params.get("note"), wantP = params.get("project"), wantNew = params.get("new") === "todo" ? "tasks" : params.get("new"), wantFile = params.get("file");
+  var params = new URLSearchParams(location.search), wantNote = params.get("note"), wantP = params.get("project"), wantNew = params.get("new") === "todo" ? "tasks" : params.get("new") === "spreadsheet" ? "sheet" : params.get("new"), wantFile = params.get("file");
   if (App.PANE) { if (App.N[App.PANE]) openNote(App.PANE, PANE_NEW, PANE_NEW ? { edit: true } : undefined); else paneGone(); }
   else if (wantNote && App.N[wantNote]) { openNote(wantNote, false, App.N[wantNote].kind === "lesson" && location.hash.length > 1 ? { at: decodeURIComponent(location.hash.slice(1)) } : params.get("task") ? { task: params.get("task") } : undefined); history.replaceState(null, "", location.pathname); }
   else if (wantNote && StudyHubSync.first()) { App.wantLater = wantNote; showBlank(); } /* the address keeps its name until it has come */
@@ -66,7 +66,7 @@ NotesApp.part(function (App) {
   else if (wantP && (wantP === "home" || projOf(wantP) === wantP)) { history.replaceState(null, "", location.pathname); openProject(wantP === "home" ? "" : wantP); }
   else if (U.sel && App.N[U.sel] && inFolder(App.N[U.sel], U.folder)) openNote(U.sel);
   else { var first = filtered()[0]; if (first) openNote(first.id); else showBlank(); }
-  if (!App.PANE) setTimeout(TaskStore.flush, 2500);
+  if (!App.PANE) setTimeout(function () { TaskStore.flush(); SheetStore.flush(); }, 2500);
   paintTools();
   if (window.ResizeObserver) new ResizeObserver(function () { var p = $("#paper"); p.classList.toggle("narrow", p.clientWidth < 600); }).observe($("#paper"));
   /* the panels of the split view have the same look as the page */
@@ -77,6 +77,6 @@ NotesApp.part(function (App) {
     U[k] = v; saveU(); if (k === "wide" || k === "hLine") { applyEdPrefs(); paintFoot(); } else if (SPELL && SPELL.can) SPELL.set(v); return get();
   }
   if (App.tour) { var ts = document.createElement("script"); ts.src = "/features/tour/tour.js"; ts.onload = function () { HubTour.start(); }; document.head.appendChild(ts); }
-  window.StudyHubNotes = { tour: App.tour, pref: pref, open: openNote, all: function () { return App.N; }, flush: function () { HubDeck.flush(); save(); }, paneTo: function (w, id) { var P = panes(); $$("#split .spt-note").forEach(function (c) { if ($("iframe", c).contentWindow !== w) return; var it = P.filter(function (x) { return x.k === c.getAttribute("data-k"); })[0]; if (it) { it.id = id; c.setAttribute("data-sig", "note:" + id); saveLayout(); loadAll(); renderSide(); } }); } };
+  window.StudyHubNotes = { tour: App.tour, pref: pref, open: openNote, all: function () { return App.N; }, flush: function () { HubDeck.flush(); App.sheetFlush(); save(); }, paneTo: function (w, id) { var P = panes(); $$("#split .spt-note").forEach(function (c) { if ($("iframe", c).contentWindow !== w) return; var it = P.filter(function (x) { return x.k === c.getAttribute("data-k"); })[0]; if (it) { it.id = id; c.setAttribute("data-sig", "note:" + id); saveLayout(); loadAll(); renderSide(); } }); } };
 });
 NotesApp.run();

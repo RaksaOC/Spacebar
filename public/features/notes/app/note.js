@@ -22,6 +22,7 @@ NotesApp.part(function (App) {
     { id: "lesson", g: "Start", n: "Lesson", d: "Chapters, demos and quizzes", icon: "book", html: "" },
     { id: "deck", g: "Start", n: "Presentation", d: "Slides, from a blank page", icon: "present", html: "" },
     { id: "tasks", g: "Start", n: "Tasks", d: "A board of who does what, by when", icon: "check", html: "" },
+    { id: "sheet", g: "Start", n: "Spreadsheet", d: "Numbers, formulas and charts", icon: "table", html: "" },
     { id: "lecture", g: "Class", n: "Lecture notes", d: "Ideas, terms, summary", icon: "book", title: "Lecture notes",
       html: '<h2>Key ideas</h2><ul><li><br></li></ul><h2>Terms</h2><ul><li><strong>Term</strong>: what it means</li></ul><h2>Examples</h2><p><br></p><div class="callout" data-kind="q"><p>Questions to ask in class</p></div><h2>Summary</h2><p><br></p>' },
     { id: "cornell", g: "Class", n: "Cornell notes", d: "Cues, notes, summary", icon: "table", title: "Cornell notes",
@@ -72,7 +73,7 @@ NotesApp.part(function (App) {
     if (t.id === "lesson") { LessonStudio.start({ folder: fid, title: opt.title, side: opt.side }); return null; }
     var html = (opt.html != null ? opt.html : t.html).replace(/data-board="NEW"/g, function () { return 'data-board="' + uid() + '"'; });
     var n = { id: uid(), title: opt.title != null ? opt.title : (t.title || ""), html: html, subject: sj, folder: fid, tags: [], pinned: false, created: now, updated: now, trashed: 0 };
-    if (t.id === "canvas") n.kind = "canvas"; if (t.id === "tasks") n.kind = "tasks";
+    if (t.id === "canvas") n.kind = "canvas"; if (t.id === "tasks" || t.id === "sheet") n.kind = t.id;
     if (t.id === "deck") { var lk = jget("hub-present", {}) || {}; n.kind = "deck"; if (!jset(DPFX + n.id, opt.deck || HubDeck.fresh(lk.tpl, lk.dark))) { toast("Your browser is out of room. Use fewer or smaller pictures."); return null; } }
     if (opt.quiet) { App.N[n.id] = n; persist(n); renderSide(); return n; }
     if (fid) U.open[fid] = true;
@@ -121,7 +122,7 @@ NotesApp.part(function (App) {
     App.paintMeta(); App.paintCrumb(); App.paintEmpty(); App.paintFoot(); App.renderOutline(); renderSide(); paintStatus();
     App.titleKept(n); App.paintBacks(); App.paintDue(); App.paintCards();
     scroller.scrollTop = 0;
-    if (isDeck()) openDeck(fresh); else if (isCanvas()) openCanvas(); else if (isLesson()) openLesson(opt); else if (isTasks()) openTasks(fresh, opt && opt.task); else if (fresh) { if (n.title) App.placeCaret(App.ed, true); else titleEl.focus(); }
+    if (isDeck()) openDeck(fresh); else if (isCanvas()) openCanvas(); else if (isLesson()) openLesson(opt); else if (isTasks()) openTasks(fresh, opt && opt.task); else if (App.isSheet()) App.openSheet(fresh, opt); else if (fresh) { if (n.title) App.placeCaret(App.ed, true); else titleEl.focus(); }
     App.liveRoom(); if (App.AI.note !== id) { if (App.AI.ctrl) App.AI.ctrl.abort(); App.AI.ctrl = null; App.AI.busy = false; App.AI.msgs = []; App.AI.histId = null; App.AI.note = id; App.renderChat(); }
     if (U.ai) App.paintScope(); if (window.HubPhone && HubPhone.on() && !HubPresent.on()) HubPhone.state();
   }
@@ -132,10 +133,11 @@ NotesApp.part(function (App) {
   function isLesson(n) { n = n || App.cur; return !!n && n.kind === "lesson" && !n.trashed; }
   var cvInst = null;
   function closeDeck() {
-    if (!app.classList.contains("deck-mode")) return; App.boardAi(false); if (cvInst) { cvInst.destroy(); cvInst = null; } if (tkInst) { tkInst.destroy(); tkInst = null; } tkAsk++; LessonStudio.close();
-    if (app.classList.contains("cv-mode") || app.classList.contains("ls-mode") || app.classList.contains("tk-mode")) app.classList.remove("cv-mode", "ls-mode", "tk-mode"); else HubDeck.leave();
+    if (!app.classList.contains("deck-mode")) return; App.boardAi(false); if (cvInst) { cvInst.destroy(); cvInst = null; } if (tkInst) { tkInst.destroy(); tkInst = null; } tkAsk++; App.closeSheet(); LessonStudio.close();
+    if (app.classList.contains("cv-mode") || app.classList.contains("ls-mode") || app.classList.contains("tk-mode") || app.classList.contains("sx-mode")) app.classList.remove("cv-mode", "ls-mode", "tk-mode", "sx-mode"); else HubDeck.leave();
     app.classList.remove("deck-mode"); $$("#deck>:not(.ls-room)").forEach(function (x) { x.remove(); }); $("#deck").hidden = true;
   }
+  App.stage = stage; App.isSheet = function (n) { n = n || App.cur; return !!n && n.kind === "sheet" && !n.trashed; }; /* the page for it: sheet-page.js */
   function stage(mode) { var box = $("#deck"); closeAsides(); app.classList.add("deck-mode", mode); box.hidden = false; return box; }
   function openCanvas() {
     var n = App.cur, b = boardId(n), host = el("div", "cv-host"); stage("cv-mode").appendChild(host); n.boards = n.boards || {};
@@ -249,7 +251,7 @@ NotesApp.part(function (App) {
   setTimeout(function () {
     var base = { ed: function () { return App.ed; }, paper: $("#paper"), scroller: scroller, esc: esc, toast: toast, change: App.change, before: serialize, done: App.done, bare: bare, lists: LISTS, locked: function () { return !App.cur || !!App.cur.trashed; } };
     App.IMG = NoteImage.attach(Object.assign({}, base, { align: App.imgAlign, setAlign: App.setImgAlign, wrap: App.setImgWrap, width: App.imgWidth, blob: function (id) { return fileGet(id).then(function (r) { return r && r.blob; }); }, cropped: App.imgCropped, open: openFile, onPick: function (im) { App.selImg = im; setTimeout(App.paintImgTools, 0); } }));
-    App.TBL = NoteTable.attach(Object.assign({}, base, { cell: function () { var r = App.rangeIn(); return r ? App.cellOf(r.startContainer) : null; }, caret: App.placeCaret, bar: App.tableBar, closeBar: App.barOff, hush: App.hideBubble, pop: function (a, n, k) { App.popAt(a, n, { keep: k }); }, menu: function (a, i, k) { App.menuAt(a, i, { keep: k }); } }));
+    App.TBL = NoteTable.attach(Object.assign({}, base, { cell: function () { var r = App.rangeIn(); return r ? App.cellOf(r.startContainer) : null; }, caret: App.placeCaret, asSheet: App.PANE ? null : function (h) { App.tableAsSheet(h); }, bar: App.tableBar, closeBar: App.barOff, hush: App.hideBubble, pop: function (a, n, k) { App.popAt(a, n, { keep: k }); }, menu: function (a, i, k) { App.menuAt(a, i, { keep: k }); } }));
     App.COL = NoteCols.attach(Object.assign({}, base, { block: function (c) { var r = App.rangeIn(), n = r && App.nodeEl(r.startContainer); while (n && n.parentNode !== c) n = n === App.ed ? null : n.parentNode; return n; } })); NoteCols.watch(paper);
     App.EQ = NoteEq.attach(Object.assign({}, base, { edit: function (m) { App.editMath(m); }, caret: App.placeCaret }));
     App.IMG.refresh(); App.TBL.refresh();
@@ -272,12 +274,14 @@ NotesApp.part(function (App) {
     forever("Deleted for good", function () { App.N[id] = n; renderSide(); }, function () { App.N[id] = n; dropNote(id); renderSide(); });
   }
   function pickNext() { var f = filtered()[0]; if (f) openNote(f.id); else showBlank(); }
+  App.sideSoon = sideSoon;
   function duplicate() {
     if (!App.cur || !HubGuest.room("notes")) return; save();
     if (App.cur.kind === "lesson") { var was = App.cur; return LessonStore.copy(App.cur.id, copyId = uid()).then(function (r) { var L = JSON.parse(JSON.stringify(r.lesson)); L.title += " (copy)"; return LessonStore.put(copyId, L); }).then(function () { makeNote(copyId, { title: (was.title || "Untitled") + " (copy)", html: was.html }, { folder: was.folder }); toast("Duplicated"); }, function () { toast("This lesson isn\u2019t on this device yet."); }); }
     var n = JSON.parse(JSON.stringify(App.cur)); n.id = uid(); n.title = (App.cur.title || "Untitled") + " (copy)"; n.created = n.updated = Date.now(); n.pinned = false; HubDeck.flush();
     var dk = LS.getItem(DPFX + App.cur.id); if (dk) LS.setItem(DPFX + n.id, dk);
     App.N[n.id] = n; if (n.kind === "tasks") { var src = App.cur.id; return TaskStore.copy(src, n.id).then(function () { persist(n); openNote(n.id); toast("Duplicated"); }, function () { delete App.N[n.id]; toast("These tasks aren\u2019t on this device yet."); }); }
+    if (n.kind === "sheet") { var from = App.cur.id; return SheetStore.copy(from, n.id).then(function () { persist(n); openNote(n.id); toast("Duplicated"); }, function () { delete App.N[n.id]; toast("This spreadsheet isn\u2019t on this device yet."); }); }
     persist(n); openNote(n.id); toast("Duplicated");
   }
 });

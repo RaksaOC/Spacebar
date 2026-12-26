@@ -56,7 +56,7 @@ NotesApp.part(function (App) {
       ["copy", "Duplicate", on(duplicate)],
       into.length ? ["folder", "Move to\u2026", next(["Move to"].concat(into))] : 0,
       null,
-      n.kind === "canvas" || n.kind === "lesson" || n.kind === "tasks" ? ["share", "Share", on(shareNote)] : ["present", "Present", on(presentNote)], n.kind === "lesson" ? ["history", "Version history", on(showHistory)] : 0, n.kind === "lesson" ? ["download", "Export lesson file", function () { LessonStudio.save(n); }] : 0,
+      n.kind === "canvas" || n.kind === "lesson" || n.kind === "tasks" || n.kind === "sheet" ? ["share", "Share", on(shareNote)] : ["present", "Present", on(presentNote)], n.kind === "lesson" ? ["history", "Version history", on(showHistory)] : 0, n.kind === "lesson" ? ["download", "Export lesson file", function () { LessonStudio.save(n); }] : 0,
       n.kind === "deck" ? ["download", "PDF (.pdf)", on(function () { exportAs("pdf"); })] : 0].concat(n.kind ? [] : [
       ["share", "Share", on(shareNote)],
       ["history", "Version history", on(showHistory)],
@@ -68,7 +68,7 @@ NotesApp.part(function (App) {
   document.addEventListener("contextmenu", function (e) {
     var t = e.target;
     if (!t.closest || e.shiftKey) return; /* Shift + right-click still gives the browser's menu */
-    if (t.closest("input,textarea,select,.cv,iframe,.pop")) return; /* text boxes keep spell check; the canvas has its own */
+    if (t.closest("input,textarea,select,.cv,.sx,.sx-pop,iframe,.pop")) return; /* text boxes keep spell check; canvases and spreadsheets have their own */
     if (t.closest("#tree .tr-row")) return; /* rows: the tree's own menu */
     e.preventDefault();
     var embEl = t.closest(".emb"), inEd = App.ed && (App.ed.contains(t) || t === App.ed || paper.contains(t) && t.closest(".ed"));
