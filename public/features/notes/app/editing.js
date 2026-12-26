@@ -138,9 +138,9 @@ NotesApp.part(function (App) {
     var r = rangeIn(); if (!r) { placeCaret(App.ed, false); r = rangeIn(); }
     var tb = r && topBlock(r.startContainer);
     var c = document.createElement("div"); c.className = "callout"; c.setAttribute("data-kind", kind);
-    if (tb && tb.tagName === "P") { tb.replaceWith(c); c.appendChild(tb); if (!c.nextSibling) App.ed.appendChild(el("p", "", "<br>")); placeCaret(tb, false); onEdit(); return; }
-    if (tb && tb.classList && tb.classList.contains("callout")) { tb.setAttribute("data-kind", kind); onEdit(); return; }
-    c.innerHTML = "<p><br></p>";
+    if (tb && tb.tagName === "P") { tb.replaceWith(c); c.appendChild(tb); if (kind === "fold") c.appendChild(el("p", "", "<br>")); if (!c.nextSibling) App.ed.appendChild(el("p", "", "<br>")); placeCaret(tb, false); onEdit(); return; }
+    if (tb && tb.classList && tb.classList.contains("callout")) { tb.setAttribute("data-kind", kind); tb.removeAttribute("data-shut"); onEdit(); return; }
+    c.innerHTML = "<p><br></p>" + (kind === "fold" ? "<p><br></p>" : "");
     insertBlockHTML(c.outerHTML);
     var all = $$(".callout", App.ed); var mine = all.filter(function (x) { return x.getAttribute("data-kind") === kind && !x.textContent.trim(); }).pop();
     if (mine) placeCaret(mine.querySelector("p") || mine, true);

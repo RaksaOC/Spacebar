@@ -6,7 +6,7 @@
   var MAP = { P: "P", H1: "H1", H2: "H2", H3: "H3", H4: "H3", H5: "H3", H6: "H3", UL: "UL", OL: "OL", LI: "LI", STRONG: "STRONG", B: "STRONG", EM: "EM", I: "EM", U: "U", INS: "U", S: "S", STRIKE: "S", DEL: "S", CODE: "CODE", KBD: "CODE", SAMP: "CODE", TT: "CODE", PRE: "PRE", BLOCKQUOTE: "BLOCKQUOTE", A: "A", HR: "HR", BR: "BR", MARK: "MARK", TABLE: "TABLE", THEAD: "THEAD", TBODY: "TBODY", TFOOT: "TBODY", TR: "TR", TH: "TH", TD: "TD", IMG: "IMG", SUB: "SUB", SUP: "SUP", SPAN: "SPAN", FONT: "SPAN", DIV: "DIV", SECTION: "DIV", ARTICLE: "DIV", MAIN: "DIV", FIGURE: "DIV", ASIDE: "DIV", HEADER: "DIV", FOOTER: "DIV", NAV: "DIV", DETAILS: "DIV", CENTER: "DIV", FIGCAPTION: "P", CAPTION: "P", SUMMARY: "P", DT: "P", DD: "P", DL: "DIV", ADDRESS: "P" };
   var DROP = /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|NOSCRIPT|TEMPLATE|META|LINK|SVG|MATH|CANVAS|VIDEO|AUDIO|FORM|INPUT|BUTTON|SELECT|TEXTAREA|HEAD|TITLE|COLGROUP|COL|MJX-CONTAINER|DIALOG)$/;
   var BLOCK = /^(P|H1|H2|H3|H4|H5|H6|UL|OL|LI|PRE|BLOCKQUOTE|TABLE|HR|DIV|SECTION|ARTICLE|FIGURE|ASIDE|HEADER|FOOTER|NAV|DL|DT|DD|DETAILS|MAIN|CENTER|ADDRESS)$/;
-  var KINDS = { key: 1, warn: 1, tip: 1, q: 1 };
+  var KINDS = { key: 1, warn: 1, tip: 1, q: 1, fold: 1 };
   function safeUrl(u, img) {
     u = String(u || "").trim();
     if (img) return /^data:image\/(png|jpe?g|gif|webp|avif);base64,[a-z0-9+\/=\s]+$/i.test(u) || /^https?:\/\//i.test(u);
@@ -74,7 +74,7 @@
           var co = document.createElement("div"); co.className = "cols"; co.setAttribute("data-n", c.getAttribute("data-n") === "3" ? "3" : "2"); var ch0 = parseInt(c.getAttribute("data-h"), 10); if (ch0 >= 40 && ch0 <= 3000) co.setAttribute("data-h", ch0); if (c.getAttribute("data-line") === "off") co.setAttribute("data-line", "off"); walk(c, co, own); if (co.firstChild) dst.appendChild(co); continue;
         }
         if (c.classList.contains("callout")) {
-          var cd = document.createElement("div"); cd.className = "callout"; var k = c.getAttribute("data-kind"); cd.setAttribute("data-kind", KINDS[k] ? k : "key"); br(c, cd);
+          var cd = document.createElement("div"); cd.className = "callout"; var k = c.getAttribute("data-kind"); cd.setAttribute("data-kind", KINDS[k] ? k : "key"); if (k === "fold" && c.getAttribute("data-shut") === "1") cd.setAttribute("data-shut", "1"); br(c, cd);
           walk(c, cd, own); if (!cd.firstChild) cd.innerHTML = "<p><br></p>"; dst.appendChild(cd); continue;
         }
         var hasBlock = false; for (var g = c.firstElementChild; g; g = g.nextElementSibling) if (BLOCK.test(g.tagName.toUpperCase())) { hasBlock = true; break; }
@@ -121,7 +121,7 @@
         shown(c, e); look(e); orig(c, e); dst.appendChild(e); continue;
       }
       br(c, e);
-      if (t === "LI") { var ch = c.getAttribute("data-checked"); if (ch === "true" || ch === "false") e.setAttribute("data-checked", ch); }
+      if (t === "LI") { var ch = c.getAttribute("data-checked"); if (ch === "true" || ch === "false") e.setAttribute("data-checked", ch); var du = c.getAttribute("data-due"); if (/^\d{4}-\d\d-\d\d$/.test(du || "")) e.setAttribute("data-due", du); }
       if (t === "UL" && c.classList.contains("checklist")) e.className = "checklist";
       if (t === "PRE") { var lg = c.getAttribute("data-lang"); if (/^(py|js|ts|html|css|json|sql|java|c|cpp|sh|php|go|rust|text)$/.test(lg || "")) e.setAttribute("data-lang", lg); }
       if (t === "OL") { var stt = parseInt(c.getAttribute("start"), 10); if (stt > 1 && stt < 10000) e.setAttribute("start", stt); }

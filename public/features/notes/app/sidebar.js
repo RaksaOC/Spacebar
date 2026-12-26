@@ -8,7 +8,7 @@ NotesApp.part(function (App) {
   /* for the other files */
   App.addRecent = addRecent; App.fileMenu = fileMenu; App.filtered = filtered; App.folderById = folderById; App.folderPath = folderPath; App.here = here;
   App.inFolder = inFolder; App.loadFolders = loadFolders; App.mountSort = mountSort; App.moveNode = moveNode; App.moveToFolder = moveToFolder;
-  App.nameBox = nameBox; App.newFolder = newFolder; App.noteSort = noteSort; App.pathText = pathText; App.projName = projName; App.projOf = projOf;
+  App.iconOf = iconOf; App.saveFolders = saveFolders; App.nextColor = function () { return F_COLORS[App.FOLDERS.length % F_COLORS.length]; }; App.placeOf = function (n) { return awayPath(n.folder); }; App.nameBox = nameBox; App.newFolder = newFolder; App.noteSort = noteSort; App.pathText = pathText; App.projName = projName; App.projOf = projOf;
   App.renameHere = renameHere; App.renderRecent = renderRecent; App.renderSide = renderSide; App.root = root; App.spot = spot; App.toProject = toProject;
 
   var treeEl = App.treeEl = $("#tree"), qEl = App.qEl = $("#q");
@@ -60,10 +60,10 @@ NotesApp.part(function (App) {
     if (U.sort === "created") return y.created - x.created;
     return y.updated - x.updated;
   }
-  function filtered() {
+  function filtered(away) {
     var q = qEl.value.trim().toLowerCase(), qs = q ? q.split(/\s+/) : [];
     return Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (n) {
-      if (!inFolder(n, U.folder === "trash" ? "trash" : U.pinOnly ? "pinned" : "all") || (U.folder !== "trash" && !here(n))) return false;
+      if (!inFolder(n, U.folder === "trash" ? "trash" : U.pinOnly ? "pinned" : "all") || (U.folder !== "trash" && here(n) === !!away)) return false;
       if (qs.length) { var hay = (n.title + " " + noteText(n)).toLowerCase(); for (var i = 0; i < qs.length; i++) if (hay.indexOf(qs[i]) < 0) return false; }
       return true;
     }).sort(noteSort);
@@ -92,11 +92,12 @@ NotesApp.part(function (App) {
       ? '<svg class="ni ni-cv" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5" class="ni-pg"/><circle cx="9" cy="9.5" r="3" fill="#fff"/><path d="M13 17.5l3.2-6 3.3 6z" fill="#fff" fill-opacity=".85"/><path d="M5.5 17.5c1.6-2.6 3.4-2.6 5 0" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>'
       : '<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="15.5" height="19" rx="3.4" class="ni-pg"/><path d="M9.5 8h7M9.5 11.5h7M9.5 15h4.2" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><path d="M3.2 7h3.6M3.2 12h3.6M3.2 17h3.6" class="ni-ring" stroke-width="1.9" stroke-linecap="round"/></svg>';
   }
+  function awayPath(fid) { return projName(projOf(fid)) + (pathText(fid) ? " / " + pathText(fid) : ""); }
   function noteRow(n, d, q, withPath) {
     var title = n.title.trim(), acts = n.trashed
       ? '<button type="button" data-act="restore" data-tip="Restore">' + ic("restore") + '</button><button type="button" data-act="purge" data-tip="Delete forever">' + ic("x") + "</button>"
       : '<button type="button" data-act="nmenu" aria-label="More" aria-haspopup="menu">' + ic("more") + "</button>";
-    var path = withPath && n.folder ? pathText(n.folder) : "";
+    var path = !withPath ? "" : here(n) ? pathText(n.folder) : awayPath(n.folder);
     return '<div class="tr-row tr-note' + (App.cur && App.cur.id === n.id ? " on" : "") + '" role="treeitem" tabindex="-1" data-k="note" data-id="' + n.id + '" style="--d:' + d + '"' + (n.trashed ? "" : ' draggable="true"') + ">" +
       (n.pinned && !n.trashed ? ic("pin", ' class="pin"') : "") +
       '<div class="t' + (title ? "" : " untitled") + '">' + iconOf(n) + (title ? esc(title) : "Untitled") + "</div>" +
@@ -106,7 +107,7 @@ NotesApp.part(function (App) {
   }
   function fileRow(f, d, withPath) {
     var K = App.fileKind(f.name, f.type);
-    return '<div class="tr-row tr-file' + (U.sel === "file:" + f.id ? " on" : "") + '" role="treeitem" tabindex="-1" data-k="file" data-id="' + f.id + '" style="--d:' + d + '"' + (f.trashed ? "" : ' draggable="true"') + ' data-tip="' + esc(f.name) + '" data-hint="' + esc(App.KIND_NAME[K] + " · " + App.bytes(f.size) + (withPath && pathText(f.folder) ? " · " + pathText(f.folder) : "")) + '">' +
+    return '<div class="tr-row tr-file' + (U.sel === "file:" + f.id ? " on" : "") + '" role="treeitem" tabindex="-1" data-k="file" data-id="' + f.id + '" style="--d:' + d + '"' + (f.trashed ? "" : ' draggable="true"') + ' data-tip="' + esc(f.name) + '" data-hint="' + esc(App.KIND_NAME[K] + " · " + App.bytes(f.size) + (!withPath ? "" : !here(f) ? " · " + awayPath(f.folder) : pathText(f.folder) ? " · " + pathText(f.folder) : "")) + '">' +
       App.fileIcon(K, "fi") + '<span class="nm">' + esc(f.name) + "</span>" +
       '<span class="tr-tools">' + (f.trashed ? '<button type="button" data-act="frestore" aria-label="Restore">' + ic("restore") + '</button><button type="button" data-act="fpurge" aria-label="Delete forever">' + ic("x") + "</button>" : '<button type="button" data-act="fmenu" aria-label="More">' + ic("more") + "</button>") + "</span></div>";
   }
@@ -184,10 +185,11 @@ NotesApp.part(function (App) {
     }
     if (q || U.pinOnly) {
       var ns = filtered(), lq = q.toLowerCase();
-      var fs = q ? Object.keys(App.FILES).map(function (k) { return App.FILES[k]; }).filter(function (f) { return !f.att && !f.trashed && here(f) && f.name.toLowerCase().indexOf(lq) >= 0; }) : [];
+      var named = q ? Object.keys(App.FILES).map(function (k) { return App.FILES[k]; }).filter(function (f) { return !f.att && !f.trashed && f.name.toLowerCase().indexOf(lq) >= 0; }) : [], fs = named.filter(here);
       var fos = q ? App.FOLDERS.filter(function (f) { return !f.p && projOf(f.id) === root() && f.n.toLowerCase().indexOf(lq) >= 0; }) : [];
       h = fos.map(function (f) { return '<div class="tr-row tr-fold" role="treeitem" tabindex="-1" data-k="folder" data-id="' + f.id + '" data-jump="1" style="--d:0">' + ic("folder", ' class="fi" style="color:' + f.c + '"') + '<span class="nm">' + esc(pathText(f.id)) + "</span></div>"; }).join("") +
         ns.map(function (n) { return noteRow(n, 0, q, true); }).join("") + fs.map(function (f) { return fileRow(f, 0, true); }).join("");
+      var far = q && !U.pinOnly ? filtered(true).map(function (n) { return noteRow(n, 0, q, true); }).concat(named.filter(function (f) { return !here(f); }).map(function (f) { return fileRow(f, 0, true); })) : []; if (far.length) h += '<div class="tr-far">Other projects</div>' + far.join("");
       treeEl.innerHTML = h || '<div class="tr-empty">' + (q ? "Nothing matches “" + esc(q) + "”." : "No pinned notes.") + "</div>";
       return;
     }
@@ -418,7 +420,7 @@ NotesApp.part(function (App) {
     if (d) moveNode(d.k, d.id, t.to);
   });
   qEl.addEventListener("input", debounce(renderSide, 120));
-  qEl.addEventListener("keydown", function (e) { if (e.key === "Enter") { var f = filtered()[0]; if (f) App.openNote(f.id); } if (e.key === "Escape") { qEl.value = ""; renderSide(); } });
+  qEl.addEventListener("keydown", function (e) { if (e.key === "Enter") { var f = filtered()[0] || (qEl.value.trim() && !U.pinOnly && U.folder !== "trash" && filtered(true)[0]); if (f) App.openNote(f.id); } if (e.key === "Escape") { qEl.value = ""; renderSide(); } });
   var sortDD = null;
   function mountSort() {
     var slot = $("#sort"); if (!slot) return;
@@ -445,9 +447,11 @@ NotesApp.part(function (App) {
     var t = trashCount();
     App.menuAt(e.currentTarget, [
       ["trash", "Trash" + (t ? " (" + t + ")" : ""), function () { U.folder = "trash"; qEl.value = ""; saveU(); renderSide(); }],
+      ["date", "Today's note", App.dailyNote],
       null,
+      ["globe", "Save a web page", function () { App.askClip($("#sf-more")); }],
       ["upload", "Add files", function () { App.pickFiles(U.cwd); }],
-      ["upload", "Import Markdown or text as notes", function () { $("#file-imp").click(); }],
+      ["upload", "Import notes, or a Notion or Obsidian zip", function () { $("#file-imp").click(); }],
     ], { up: true });
   });
   function emptyTrash() {

@@ -12,6 +12,7 @@
   function get(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function put(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   var P = {
+    talk: '<path d="M4 5.500h16v11H10l-4.500 3.500v-3.500H4z"/>',
     find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
     wide: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>', page: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2-1 1.5-2.2-.6-1.5.3-2.8 2-2.8h2A3 3 0 0 0 20.5 12c0-4.8-3.8-8.5-8.5-8.5z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="10" r="1"/>',
     more: '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>', up: '<path d="M6 15l6-6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -110,7 +111,7 @@
     if (note) return; note = n; heads(n); var s = document.createElement("script"); s.src = "/features/share/share-wide.js"; s.onerror = function () { note = null; gone("It couldn\u2019t be opened", "Check your connection.", start); };
     s.onload = function () {
       if (!n.edit && !adm) $(".ro").textContent = "Read only"; if (!adm) { $(".tools").hidden = false; ShareTools.wake(); }
-      ShareWide.show(n, { id: id, toast: toast, fetchNote: fetchNote, slot: $(".ro"), name: function (t) { heads(note = Object.assign({}, note, { title: t })); } }).then(function (w) { wide = w; if (!adm) HubLive.open({ share: id, on: function (m) { if (m.t === "link") return recheck(); if (wide.heard) return wide.heard(m, hello); if (m.t === "lesson" || (m.t === "note" && m.by !== HubLive.id) || (m.t === "hello" && hello++)) wide.pull ? wide.pull() : later(); } }); }).catch(s.onerror);
+      ShareWide.show(n, { id: id, toast: toast, fetchNote: fetchNote, slot: $(".ro"), name: function (t) { heads(note = Object.assign({}, note, { title: t })); } }).then(function (w) { wide = w; if (!adm) HubLive.open({ share: id, on: function (m) { if (m.t === "talk") return HubTalk.refresh(); if (m.t === "link") return recheck(); if (wide.heard) return wide.heard(m, hello); if (m.t === "lesson" || (m.t === "note" && m.by !== HubLive.id) || (m.t === "hello" && hello++)) wide.pull ? wide.pull() : later(); } }); }).catch(s.onerror);
     }; document.head.appendChild(s);
   }
   function part(src, then) { var s = document.createElement("script"); s.src = src; s.onload = then; s.onerror = function () { gone("It couldn\u2019t be opened", "Check your connection.", start); }; document.head.appendChild(s); }
@@ -129,13 +130,14 @@
       if (r.status === 429 && !quiet) return gone("Too many people at once", "Wait a minute, then try again.", start);
       if (!r.ok) throw 0;
       return r.json().then(function (n) {
+        if (!adm && n.kind !== "project" && n.kind !== "file" && n.kind !== "tasks") HubTalk.start({ at: "id=" + encodeURIComponent(id), ed: function () { return ed; }, toast: toast, btn: $('[data-tool="talk"]'), signin: function () { (inner ? window.top : window).location.href = "/login?next=" + encodeURIComponent(inner ? "/s/" + id.replace(".", "#") : location.pathname); } }); else $('[data-tool="talk"]').hidden = true;
         if (wide) return wide.take(n); if (note && quiet && n.rev === note.rev && n.updated === note.updated) return; if (editor) return editor.take(n); if (n.kind === "project") return part("/features/share/share-project.js", function () { ShareProject.open(id); });
-        if (n.kind === "file" || n.kind === "deck") return part("/features/share/share-file.js", function () { note = n; heads(n); ed.removeAttribute("aria-busy"); if (!adm) { $(".tools").hidden = false; $('[data-tool="find"]').hidden = true; wide = { take: function () {} }; } ShareFile.show(n, ed, id); HubLive.open({ share: id, on: function (m) { if (m.t === "link") recheck(); if (n.kind === "deck" && m.t === "note") location.reload(); } }); });
+        if (n.kind === "file" || n.kind === "deck") return part("/features/share/share-file.js", function () { note = n; heads(n); ed.removeAttribute("aria-busy"); if (!adm) { $(".tools").hidden = false; $('[data-tool="find"]').hidden = true; wide = { take: function () {} }; } ShareFile.show(n, ed, id); HubLive.open({ share: id, on: function (m) { if (m.t === "talk") return HubTalk.refresh(); if (m.t === "link") recheck(); if (n.kind === "deck" && m.t === "note") location.reload(); } }); });
         if (n.kind === "lesson" || n.kind === "canvas" || n.kind === "tasks") return big(n);
         show(n); if (quiet) return; if (adm) return; $(".tools").hidden = false; ShareTools.note = slides; ShareTools.wake();
         if (n.edit) editor = ShareEdit.start({ id: id, ed: ed, title: $("#title"), note: function () { return note; }, set: function (x) { note = Object.assign({}, note, x); heads(note); }, show: show, whole: whole, dress: dress, toast: toast, svg: svg, esc: esc, fetchNote: fetchNote, close: shut, url: shareUrl, look: function () { return L; }, setLook: setLook, name: $(".ro") });
         else { $(".ro").textContent = "Read only"; reader = ShareRead.start({ id: id, ed: ed, toast: toast, clip: clip, pop: pop, close: shut, look: function () { return L; }, setLook: setLook, openLook: openLook, strip: strip, span: span, after: function () { if (code) code.refresh(); if (!fb.hidden) run(true); } }); }
-        HubLive.open({ share: id, on: function (m) { if (m.t === "link") return recheck(); if (m.t === "note" && m.by !== HubLive.id) later(); if (m.t === "who" && editor) editor.who(m.list); if (m.t === "hello" && hello++) later(); } });
+        HubLive.open({ share: id, on: function (m) { if (m.t === "talk") return HubTalk.refresh(); if (m.t === "link") return recheck(); if (m.t === "note" && m.by !== HubLive.id) later(); if (m.t === "who" && editor) editor.who(m.list); if (m.t === "hello" && hello++) later(); } });
       });
     }).catch(function () { if (!quiet) gone("The note couldn\u2019t be opened", "Check your connection.", start); });
   }
@@ -144,6 +146,10 @@
 
   /* ================================================================ tools */
   var popEl = null;
+  document.addEventListener("click", function (e) {
+    var x = e.target, nl = x.closest && x.closest('.ed a[href^="#note="]'); if (nl) { e.preventDefault(); return; } if (ed.isContentEditable || !x.matches || !x.matches('.ed .callout[data-kind="fold"]')) return; var b = x.getBoundingClientRect(); if (e.clientX - b.left > 44 || e.clientY - b.top > 44) return;
+    if (x.hasAttribute("data-shut")) x.removeAttribute("data-shut"); else x.setAttribute("data-shut", "1");
+  });
   function shut() { if (popEl) { popEl.remove(); popEl = null; all(".tools [aria-expanded=true],.ebar [aria-expanded=true]").forEach(function (b) { b.setAttribute("aria-expanded", "false"); }); } }
   function pop(btn, cls, html) {
     var was = popEl && popEl._b === btn; shut(); if (was) return null; popEl = document.createElement("div"); popEl.className = "pop " + cls; popEl._b = btn; popEl.innerHTML = html; document.body.appendChild(popEl); btn.setAttribute("aria-expanded", "true"); place(btn); return popEl;
@@ -206,7 +212,8 @@
   fi.addEventListener("input", function () { run(); }); fi.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(e.shiftKey ? -1 : 1); } });
   fb.addEventListener("click", function (e) { var x = e.target.closest("[data-g]"); if (!x) return; if (x.dataset.g === "x") findOff(); else go(+x.dataset.g); });
   all("[data-i]").forEach(function (b) { b.innerHTML = svg(b.dataset.i) + b.innerHTML; });
-  $(".tools").addEventListener("click", function (e) { var b = e.target.closest("[data-tool]"); if (!b || !note) return; ({ find: function () { fb.hidden ? findOn() : findOff(); }, more: openMore })[b.dataset.tool](b); });
+  $('[data-tool="talk"]').addEventListener("mousedown", function (e) { e.preventDefault(); });
+  $(".tools").addEventListener("click", function (e) { var b = e.target.closest("[data-tool]"); if (!b || !note) return; ({ find: function () { fb.hidden ? findOn() : findOff(); }, more: openMore, talk: HubTalk.toggle })[b.dataset.tool](b); });
   document.head.appendChild(Object.assign(document.createElement("style"), { textContent: NoteFonts.css() }));
 
   window.NotesFonts = { list: NoteFonts.list, of: NoteFonts.of, load: NoteFonts.load, lazy: function (box) { all("[data-fv]", box).forEach(function (x) { NoteFonts.load(NoteFonts.of(x.getAttribute("data-fv"))); }); } }; /* a canvas uses the same fonts */

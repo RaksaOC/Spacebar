@@ -52,7 +52,7 @@
     imgs.forEach(function(i){i.loading="eager";});
     await Promise.all(imgs.map(function(i){
       return new Promise(function(r){
-        if(i.complete&&i.naturalWidth)return r();
+        if(i.complete)return r();
         i.addEventListener("load",r,{once:true});i.addEventListener("error",r,{once:true});setTimeout(r,20000);
       });
     }));
@@ -280,7 +280,11 @@
     if(WEBKIT){await pause(120);paint();await pause(120);paint();}
     return c;
   }
-  function toBlob(c,type,q){return new Promise(function(ok,no){c.toBlob(function(b){b?ok(b):no(new Error("This device ran out of memory."));},type,q);});}
+  /* not canvas.toBlob: Chrome makes that wait about a second per sheet in a frame that is off screen */
+  async function toBlob(c,type,q){
+    var u=c.toDataURL(type,q),at=u.indexOf(",");if(at<0||u.length<30)throw new Error("This device ran out of memory.");
+    var s=atob(u.slice(at+1)),b=new Uint8Array(s.length);for(var i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return new Blob([b],{type:type});
+  }
 
   /* ---------- file writers ---------- */
   function pdfText(s){var h="FEFF";for(var i=0;i<s.length;i++)h+=("000"+s.charCodeAt(i).toString(16)).slice(-4);return "<"+h+">";}

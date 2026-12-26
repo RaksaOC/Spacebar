@@ -1,8 +1,10 @@
 /* Addresses other people give us are only ever fetched from the public internet: the address is checked at the moment of connecting,
    so a public name that points inside a private network is refused too. */
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
+import http from "node:http";
 import https from "node:https";
 import { isIP, type LookupFunction } from "node:net";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 
 export function isPrivate(ip: string): boolean {
   if (isIP(ip) === 6) {
@@ -36,4 +38,34 @@ export function fetchJson(u: URL, max = 20_000): Promise<unknown> {
     const all = setTimeout(() => r.destroy(new Error("timeout")), 6000);
     r.on("close", () => { clearTimeout(all); ok(null); }); r.on("timeout", () => r.destroy(new Error("timeout"))); r.on("error", () => ok(null)); r.end();
   });
+}
+
+function get(u: URL, max: number): Promise<{ to?: string; type: string; body: Buffer } | null> {
+  return new Promise((ok) => {
+    const r = (u.protocol === "https:" ? https : http).request(u, { lookup: safeLookup, timeout: 8000, headers: { accept: "text/html,application/xhtml+xml", "accept-language": "en", "accept-encoding": "identity", "user-agent": "Mozilla/5.0 (compatible; page reader)" } }, (res) => {
+      const status = res.statusCode ?? 0, type = String(res.headers["content-type"] ?? ""), parts: Buffer[] = []; let n = 0;
+      if (status >= 300 && status < 400 && res.headers.location) { ok({ to: res.headers.location, type, body: Buffer.alloc(0) }); res.destroy(); return; }
+      if (status !== 200 || !/^(text\/html|application\/xhtml\+xml)/i.test(type)) { ok(null); res.destroy(); return; }
+      res.on("data", (d: Buffer) => { n += d.length; if (n > max) { ok(null); res.destroy(); } else parts.push(d); });
+      res.on("end", () => {
+        const body = Buffer.concat(parts), how = String(res.headers["content-encoding"] ?? "identity");
+        try { ok({ type, body: how === "gzip" ? gunzipSync(body, { maxOutputLength: max }) : how === "br" ? brotliDecompressSync(body, { maxOutputLength: max }) : body }); } catch { ok(null); }
+      });
+    });
+    const all = setTimeout(() => r.destroy(new Error("timeout")), 12_000);
+    r.on("close", () => { clearTimeout(all); ok(null); }); r.on("timeout", () => r.destroy(new Error("timeout"))); r.on("error", () => ok(null)); r.end();
+  });
+}
+/** A web page from a public address, as text. The address is checked again after every redirect. Null when anything is off. */
+export async function fetchPage(u: URL, max = 4_000_000): Promise<{ url: string; html: string } | null> {
+  for (let hop = 0; hop < 6; hop++) {
+    const host = u.hostname.replace(/^\[|\]$/g, "");
+    if (!/^https?:$/.test(u.protocol) || u.port || u.username || u.password || (isIP(host) && isPrivate(host))) return null;
+    const p = await get(u, max); if (!p) return null;
+    if (p.to !== undefined) { try { u = new URL(p.to, u); } catch { return null; } continue; }
+    const set = /charset=["']?([\w-]+)/i.exec(p.type)?.[1] ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(p.body.subarray(0, 4000).toString("latin1"))?.[1] ?? "utf-8";
+    let dec: TextDecoder; try { dec = new TextDecoder(set); } catch { dec = new TextDecoder(); }
+    return { url: u.href, html: dec.decode(p.body) };
+  }
+  return null;
 }

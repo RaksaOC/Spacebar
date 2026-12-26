@@ -49,6 +49,20 @@ NotesApp.part(function (App) {
     { id: "reflect", g: "Plan", n: "Reflection", d: "Gibbs cycle: what happened, what next", icon: "edit", title: "Reflection",
       html: "<h2>What happened</h2><p><br></p><h2>What I thought and felt</h2><p><br></p><h2>What was good and bad</h2><table><thead><tr><th>Good</th><th>Bad</th></tr></thead><tbody><tr><td><br></td><td><br></td></tr></tbody></table><h2>Why it went that way</h2><p><br></p><h2>What I could have done differently</h2><p><br></p><h2>Action plan</h2><ul class=\"checklist\"><li data-checked=\"false\"><br></li></ul>" }
   ];
+  var OWN = "hub-templates";
+  App.keepTemplate = keepTemplate; App.dropTemplates = dropTemplates; App.readTemplates = readTemplates;
+  function readTemplates() {
+    var L = jget(OWN, []); for (var i = TPL.length - 1; i >= 0; i--) if (TPL[i].own) TPL.splice(i, 1);
+    if (Array.isArray(L)) L.forEach(function (t) { if (t && /^own-\w+$/.test(t.id)) TPL.push({ id: t.id, own: 1, g: "Yours", n: String(t.n), d: "", icon: "template", title: String(t.n), html: App.clean(String(t.html), true) }); });
+  }
+  function keepTemplate() {
+    if (!App.cur || App.cur.kind) return; save(); var L = jget(OWN, []), c = el("div"); if (!Array.isArray(L)) L = []; if (L.length >= 30) return toast("You have 30 templates. Remove one first."); c.innerHTML = serialize();
+    $$("[data-board]", c).forEach(function (x) { x.setAttribute("data-board", "NEW"); }); $$("[data-checked]", c).forEach(function (x) { x.setAttribute("data-checked", "false"); x.removeAttribute("data-due"); }); $$('.emb[data-kind="file"]', c).forEach(function (x) { x.remove(); });
+    var t = { id: "own-" + uid(), n: App.cur.title.trim() || "Untitled", html: c.innerHTML || "<p><br></p>" }; if (t.html.length > 4e5) return toast("That note is too big for a template.");
+    if (!jset(OWN, L.concat(t))) return toast("Your browser is out of room."); readTemplates(); toast("Saved as template");
+  }
+  function dropTemplates(at) { App.menuAt(at, TPL.filter(function (t) { return t.own; }).map(function (t) { return ["trash", t.n, function () { var was = jget(OWN, []); jset(OWN, was.filter(function (x) { return x.id !== t.id; })); readTemplates(); toast("Template removed", "Undo", function () { jset(OWN, was); readTemplates(); }); }]; })); }
+  addEventListener("storage", function (e) { if (e.key === OWN || e.key === null) readTemplates(); }); addEventListener("hub-first", readTemplates); readTemplates();
   function newNote(tplId, opt) {
     opt = opt || {};
     var t = TPL.filter(function (x) { return x.id === tplId; })[0] || TPL[0], now = Date.now();
@@ -60,6 +74,7 @@ NotesApp.part(function (App) {
     var n = { id: uid(), title: opt.title != null ? opt.title : (t.title || ""), html: html, subject: sj, folder: fid, tags: [], pinned: false, created: now, updated: now, trashed: 0 };
     if (t.id === "canvas") n.kind = "canvas"; if (t.id === "tasks") n.kind = "tasks";
     if (t.id === "deck") { var lk = jget("hub-present", {}) || {}; n.kind = "deck"; if (!jset(DPFX + n.id, opt.deck || HubDeck.fresh(lk.tpl, lk.dark))) { toast("Your browser is out of room. Use fewer or smaller pictures."); return null; } }
+    if (opt.quiet) { App.N[n.id] = n; persist(n); renderSide(); return n; }
     if (fid) U.open[fid] = true;
     U.folder = "all"; U.pinOnly = false; qEl.value = "";
     App.N[n.id] = n; persist(n); if (opt.side) { App.addPane(n.id, opt.side, true); renderSide(); return n; }
@@ -74,7 +89,7 @@ NotesApp.part(function (App) {
   function beside(id) { return !!App.PANE || App.panes().some(function (p) { return p.t === "note" && p.id === id; }); }
   function leaveCurrent() {
     if (!App.cur) return;
-    closeDeck(); save();
+    closeDeck(); save(); App.titleKept();
     if (isBlank(App.cur) && App.N[App.cur.id] && !beside(App.cur.id)) dropNote(App.cur.id);
   }
   /* each project comes back at what was open in it */
@@ -104,6 +119,7 @@ NotesApp.part(function (App) {
     titleEl.readOnly = !!n.trashed;
     App.applyEdPrefs();
     App.paintMeta(); App.paintCrumb(); App.paintEmpty(); App.paintFoot(); App.renderOutline(); renderSide(); paintStatus();
+    App.titleKept(n); App.paintBacks(); App.paintDue(); App.paintCards();
     scroller.scrollTop = 0;
     if (isDeck()) openDeck(fresh); else if (isCanvas()) openCanvas(); else if (isLesson()) openLesson(opt); else if (isTasks()) openTasks(fresh, opt && opt.task); else if (fresh) { if (n.title) App.placeCaret(App.ed, true); else titleEl.focus(); }
     App.liveRoom(); if (App.AI.note !== id) { if (App.AI.ctrl) App.AI.ctrl.abort(); App.AI.ctrl = null; App.AI.busy = false; App.AI.msgs = []; App.AI.histId = null; App.AI.note = id; App.renderChat(); }
@@ -201,6 +217,7 @@ NotesApp.part(function (App) {
   function serialize() { return bare(App.ed.cloneNode(true)); }
   /* a copy of the note (or part of it) as it is saved: none of the editor's own bits */
   function bare(c) {
+    $$("li[aria-expanded]", c).forEach(function (x) { x.removeAttribute("aria-expanded"); }); $$("[data-when]", c).forEach(function (x) { x.removeAttribute("data-when"); x.classList.remove("late"); if (!x.className) x.removeAttribute("class"); });
     $$(".ai-sug", c).forEach(function (x) { x.remove(); }); $$(".ai-old,.ai-dim", c).forEach(function (x) { x.classList.remove("ai-old", "ai-dim"); if (!x.className) x.removeAttribute("class"); });
     $$(".sel", c).forEach(function (x) { x.classList.remove("sel"); if (!x.className) x.removeAttribute("class"); });
     $$(".cur", c).forEach(function (x) { x.classList.remove("cur"); if (!x.className) x.removeAttribute("class"); });

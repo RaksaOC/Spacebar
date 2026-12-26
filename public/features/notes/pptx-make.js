@@ -29,7 +29,7 @@
     o = o || {}; var bg = /^#[0-9a-f]{6}$/i.test(o.bg || "") ? o.bg.slice(1).toUpperCase() : "FFFFFF", files = [], ids = "", types = "", n = list.length;
     var back = '<p:bg><p:bgPr><a:solidFill><a:srgbClr val="' + bg + '"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>', map = "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>";
     for (var i = 1; i <= n; i++) {
-      var it = list[i - 1], pic = await new Promise(function (ok) { it.canvas.toBlob(ok, "image/png"); }); if (!pic) throw new Error("too big");
+      var it = typeof list[i - 1] === "function" ? list[i - 1]() : list[i - 1], pic = await new Promise(function (ok) { it.canvas.toBlob(ok, "image/png"); }); if (!pic) throw new Error("too big"); if (o.onStep) o.onStep(i, n);
       files.push(["ppt/media/image" + i + ".png", new Uint8Array(await pic.arrayBuffer())], ["ppt/slides/_rels/slide" + i + ".xml.rels", rels([["slideLayout", "../slideLayouts/slideLayout1.xml"], ["image", "../media/image" + i + ".png"]])],
         ["ppt/slides/slide" + i + ".xml", X + "<p:sld" + NS + "><p:cSld>" + back + "<p:spTree>" + TREE + '<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture" descr="' + esc(it.title) + '"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + W + '" cy="' + H + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld>' + map + "</p:sld>"]);
       ids += '<p:sldId id="' + (255 + i) + '" r:id="rId' + (i + 2) + '"/>'; types += '<Override PartName="/ppt/slides/slide' + i + '.xml" ContentType="' + CT + 'slide+xml"/>';

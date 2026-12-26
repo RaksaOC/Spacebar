@@ -64,15 +64,47 @@ NotesApp.part(function (App) {
     if (img && App.ed.contains(img)) { pickImg(img); return; } /* no preventDefault: that would stop the picture being dragged */
     if (App.selImg) pickImg(null);
   });
-  document.addEventListener("mouseup", function () { if (!mouseDown) return; mouseDown = false; setTimeout(function () { onSel(true); }, 0); });
+  document.addEventListener("mouseup", function () { if (!mouseDown) return; mouseDown = false; setTimeout(function () { trimFold(); onSel(true); }, 0); });
+  function fold(x) {
+    var shut = !x.hasAttribute("data-shut"); if (shut) x.setAttribute("data-shut", "1"); else x.removeAttribute("data-shut");
+    if (!App.ed.contains(x)) return; var r = rangeIn(); if (shut && r && x.contains(r.startContainer) && !x.firstElementChild.contains(r.startContainer)) placeCaret(x.firstElementChild, false); onEdit();
+  }
+  /* what a closed section hides is never deleted unseen: it opens first, unless the whole section was selected. True: it opened, so do nothing else */
+  function guardFold(back, ahead) {
+    var r = rangeIn(); if (!r) return false; var hit = [];
+    if (r.collapsed) {
+      var b = curBlock(), t = b && topBlock(b), x = b && b.closest("[data-shut]"), pv = t && t.previousElementSibling;
+      if (x && !x.firstElementChild.contains(r.startContainer)) { x.removeAttribute("data-shut"); return false; }
+      if (ahead && x && b === x.firstElementChild && caretAtEnd(b, r)) hit = [x];
+      if (back && !x && pv && pv.matches("[data-shut]") && caretAtStart(t, r)) hit = [pv];
+    } else hit = $$("[data-shut]", App.ed).filter(function (x) {
+      if (!r.intersectsNode(x)) return false; var f = x.firstElementChild, a = x.contains(r.startContainer), z = x.contains(r.endContainer);
+      return (a || z) && !(f.contains(r.startContainer) && f.contains(r.endContainer));
+    });
+    if (hit.length) { hit.forEach(function (x) { x.removeAttribute("data-shut"); }); onEdit(); } return hit.length > 0;
+  }
+  paper.addEventListener("beforeinput", function (e) {
+    var t = e.inputType || ""; if (App.ed.contains(e.target) && /^(delete|insert)/.test(t) && guardFold(/^delete.*Backward$/.test(t), /^delete.*Forward$/.test(t))) e.preventDefault();
+  });
+  /* Chrome leaves out what isn't shown when it copies or pastes, so closed sections are open for that moment */
+  function openCopy() { var r = rangeIn(); if (!r) return; var L = $$("[data-shut]", App.ed).filter(function (x) { return r.intersectsNode(x); }); L.forEach(function (x) { x.removeAttribute("data-shut"); }); if (L.length) setTimeout(function () { L.forEach(function (x) { if (x.isConnected) x.setAttribute("data-shut", "1"); }); }, 0); }
+  paper.addEventListener("copy", openCopy); paper.addEventListener("cut", function (e) { if (guardFold()) e.preventDefault(); else openCopy(); });
+  function trimFold() {
+    var r = rangeIn(), x = r && !r.collapsed && closestIn("[data-shut]", r.startContainer), f = x && x.firstElementChild, b = x && !x.contains(r.endContainer) && blockOf(r.endContainer);
+    if (b && f.contains(r.startContainer) && x.nextElementSibling === topBlock(b) && caretAtStart(b, (function () { var c = r.cloneRange(); c.collapse(false); return c; })())) { r = r.cloneRange(); r.setEnd(f, f.childNodes.length); sel().removeAllRanges(); sel().addRange(r); }
+  }
   paper.addEventListener("click", function (e) {
+    var le = App.ed.lastElementChild; if (e.target === App.ed && le && le.matches('.callout[data-kind="fold"]') && e.clientY > le.getBoundingClientRect().bottom && App.cur && !App.cur.trashed) { var np = el("p", "", "<br>"); le.after(np); placeCaret(np, true); return; }
+    var fo = e.target.matches('.callout[data-kind="fold"]') && e.target, fb = fo && fo.getBoundingClientRect(); if (fo && e.clientX - fb.left < 44 && e.clientY - fb.top < 44 && !(App.cur && App.cur.trashed)) { e.preventDefault(); fold(fo); return; }
     if (!App.ed.contains(e.target)) return;
     var li = e.target.closest("ul.checklist > li");
+    if (li && App.cur && !App.cur.trashed && App.dueAt(li, e)) { e.preventDefault(); App.pickDue(li); return; }
     if (li && App.cur && !App.cur.trashed) {
       var r = li.getBoundingClientRect(), fs = parseFloat(getComputedStyle(li).fontSize) || 16;
       if (e.clientX - r.left < fs * 1.5 && e.clientY - r.top < fs * 1.7) { li.setAttribute("data-checked", li.getAttribute("data-checked") === "true" ? "false" : "true"); onEdit(); e.preventDefault(); return; }
     }
     var a = e.target.closest("a");
+    var to = a && App.linkedNote(a); if (to) { e.preventDefault(); if (sel().isCollapsed) App.goLink(to, e.metaKey || e.ctrlKey); return; }
     if (a && App.ed.contains(a)) { if (e.metaKey || e.ctrlKey) { window.open(a.href, "_blank", "noopener"); e.preventDefault(); } else if (sel().isCollapsed) linkPeek(a); }
   });
   paper.addEventListener("input", function (e) {
@@ -116,6 +148,12 @@ NotesApp.part(function (App) {
       if (!e.shiftKey) document.execCommand("insertText", false, "\u00a0\u00a0\u00a0\u00a0");
       return;
     }
+    var fd = k === "Enter" && !e.shiftKey && b && closestIn('.callout[data-kind="fold"]', b);
+    if (fd && mod) { e.preventDefault(); fold(fd); return; }
+    if (fd && b === fd.firstElementChild && r.collapsed && caretAtEnd(b, r)) {
+      e.preventDefault(); var nx = b.nextElementSibling; fd.removeAttribute("data-shut");
+      if (!nx || nx.tagName !== "P" || nx.textContent.replace(/\u200b/g, "").trim() || nx.querySelector("img,.math,.emb")) { nx = el("p", "", "<br>"); b.after(nx); } placeCaret(nx, true); onEdit(); return;
+    }
     if (k === "Enter" && !e.shiftKey && b) {
       if (b.tagName === "PRE") {
         e.preventDefault();
@@ -132,8 +170,10 @@ NotesApp.part(function (App) {
       if (/^H[1-3]$/.test(b.tagName) && r.collapsed && caretAtEnd(b, r)) { e.preventDefault(); var np2 = el("p", "", "<br>"); b.after(np2); placeCaret(np2, true); onEdit(); return; }
       var cl = b.closest(".callout,.cols");
       if (cl && b.tagName === "P" && !b.textContent.trim() && b === cl.lastElementChild && cl.children.length > 1) { e.preventDefault(); b.remove(); var np3 = el("p", "", "<br>"); cl.after(np3); placeCaret(np3, true); onEdit(); return; }
+      var bq = closestIn("blockquote", b);
+      if (bq && b.tagName !== "LI" && r.collapsed && !b.textContent.replace(/\u200b/g, "").trim() && !b.querySelector("img,.math,.emb")) { e.preventDefault(); leaveQuote(bq, b); return; }
       var li = b.closest("li");
-      if (li && li.parentElement.classList.contains("checklist")) setTimeout(function () { var nb = curBlock(), nl = nb && nb.closest("li"); if (nl && nl !== li && nl.parentElement.classList.contains("checklist")) nl.setAttribute("data-checked", "false"); }, 0);
+      if (li && li.parentElement.classList.contains("checklist")) setTimeout(function () { var nb = curBlock(), nl = nb && nb.closest("li"); if (nl && nl !== li && nl.parentElement.classList.contains("checklist")) { nl.setAttribute("data-checked", "false"); var od = !li.textContent.trim() && nl.textContent.trim() ? li : nl; od.removeAttribute("data-due"); od.removeAttribute("data-when"); od.classList.remove("late"); if (!od.className) od.removeAttribute("class"); } }, 0);
     }
     if (k === "Backspace" && b && r.collapsed && caretAtStart(b, r)) {
       /* in front of a picture, an equation or a file: only the bullet goes, the thing stays */
@@ -146,6 +186,17 @@ NotesApp.part(function (App) {
     }
     if (k === "Escape") { hideBubble(); closePops(); }
   });
+  function leaveQuote(bq, b) {
+    App.change(function () {
+      var p = el("p", "", "<br>");
+      if (b === bq) bq.replaceWith(p);
+      else {
+        var rest = bq.cloneNode(false); while (b.nextSibling) rest.appendChild(b.nextSibling);
+        b.remove(); bq.after(p); if (rest.textContent.trim() || rest.querySelector("img,.math,.emb")) p.after(rest); if (!bq.textContent.trim() && !bq.querySelector("img,.math,.emb")) bq.remove();
+      }
+      placeCaret(p, true);
+    });
+  }
   function beforeIt(r, th) { var t = document.createRange(); t.selectNode(th); return r.compareBoundaryPoints(Range.START_TO_START, t) <= 0; }
   function lastTextNode(n) { var w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT), last = null; while (w.nextNode()) last = w.currentNode; return last; }
   function caretAtEnd(b, r) { var t = document.createRange(); t.selectNodeContents(b); t.setStart(r.endContainer, r.endOffset); return !t.toString().replace(/\u200b/g, "").length && !t.cloneContents().querySelector("img"); }
@@ -206,12 +257,18 @@ NotesApp.part(function (App) {
     var r3 = document.createRange(); r3.setStart(an, Math.max(0, ao - inner.length)); r3.setEnd(an, ao); s3.removeAllRanges(); s3.addRange(r3);
     if (tag === "mark") colorSel("bg", App.lastHl); else document.execCommand(tag, false, null);
     s3 = sel(); s3.collapseToEnd();
+    var hs = tag === "mark" && closestIn("[style*='background']", s3.anchorNode); if (hs) { var zw = document.createTextNode("\u200b"); hs.after(zw); s3.collapse(zw, 1); onEdit(); }
     if (tag !== "mark") { try { if (document.queryCommandState(tag)) document.execCommand(tag, false, null); } catch (e) {} }
+  }
+  function linked(t) {
+    var w = t.trim(), a = function (u) { return '<a href="' + esc(u) + '">' + esc(u) + "</a>"; };
+    if (/^https?:\/\/\S+$/.test(w)) return a(w) + "\u200b";
+    return t.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])/).map(function (x, i) { return i % 2 ? a(x) : esc(x); }).join("") + "\u200b";
   }
   /* paste and drop */
   paper.addEventListener("paste", function (e) {
     if (!App.ed.contains(e.target) && e.target !== App.ed) return;
-    var cd = e.clipboardData; if (!cd) return;
+    var cd = e.clipboardData; if (!cd) return; if (guardFold()) { e.preventDefault(); return; }
     var ps = NoteClean.pics(cd).concat([].filter.call(cd.files || [], function (f) { return !/^image\//.test(f.type); }));
     if (ps.length) { e.preventDefault(); attachFiles(ps); return; }
     var r = rangeIn(), inPre = r && closestIn("pre", r.startContainer);
@@ -228,6 +285,7 @@ NotesApp.part(function (App) {
     if (html && !/^\s*<meta[^>]*>\s*$/i.test(html)) {
       var own = /class="(callout|checklist)"/.test(html) && /data-(kind|checked)/.test(html);
       var c = clean(html.replace(/<!--[\s\S]*?-->/g, ""), own);
+      c = c.replace(/(<div class="callout" data-kind="fold") data-shut="1"/g, "$1");
       if (/<table/.test(c)) { /* first row of plain cells that reads like headings */
         var hd = document.createElement("div"); hd.innerHTML = c; $$("table", hd).forEach(function (t) { if (t.tHead || t.querySelector("th") || t.querySelector("[rowspan],[colspan]")) return; if (NoteTable.headed([].map.call(t.rows, function (x) { return [].map.call(x.cells, function (y) { return y.textContent.trim(); }); }))) { var f = t.rows[0], h = t.createTHead(); [].slice.call(f.cells).forEach(function (y) { var n = document.createElement("th"); n.innerHTML = y.innerHTML; y.replaceWith(n); }); h.appendChild(f); } }); c = hd.innerHTML;
         if (hd.children.length === 1 && hd.firstElementChild.tagName === "TABLE") return App.change(function () { insertBlockHTML(c); });
@@ -239,6 +297,7 @@ NotesApp.part(function (App) {
     var lines = text.split(/\r?\n/), mdish = lines.filter(function (l) { return /^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|```|\|.*\|)/.test(l) || /\*\*[^*]+\*\*/.test(l); }).length;
     if (mdish >= 2 || (mdish >= 1 && lines.length >= 3)) { document.execCommand("insertHTML", false, clean(mdToHtml(text, true))); onEdit(); return; }
     if (/^https?:\/\/\S+$/.test(text.trim()) && r && !r.collapsed) { exec("createLink", text.trim()); return; }
+    if (r && lines.length === 1 && /https?:\/\/\S/.test(text) && !closestIn("a,code", r.startContainer)) { document.execCommand("insertHTML", false, linked(text)); onEdit(); return; }
     document.execCommand("insertText", false, text); onEdit();
   });
   /* a picture pasted while nothing is being typed in, or in the title, still goes into the note */

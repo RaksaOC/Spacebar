@@ -5,7 +5,7 @@ type Bag = Record<string, unknown>;
 const MAX_ITEMS = 10_000, MAX_POINTS = 20_000;
 const TYPES = new Set("rect ellipse tri diamond star hex text sticky image chart table callout code math diagram line arrow pen".split(" "));
 const NUM = "x y w h rot op sw size rad r cx cy ls lh".split(" "), BOOL = "bold italic auto lock hidden hl cover head under strike".split(" ");
-const PLAIN = "stroke fill color mark font align list dash cap route start end kind lang".split(" ");
+const PLAIN = "stroke fill color mark font align list dash cap route start end kind lang grp".split(" ");
 const ID = /^[a-z0-9]{1,40}$/i, WORD = /^[\w #.,()%+-]{0,80}$/, PIC = /^data:image\/(png|jpe?g|gif|webp|avif|svg\+xml);base64,[a-z0-9+/=]+$/i;
 const bag = (v: unknown): v is Bag => !!v && typeof v === "object" && !Array.isArray(v);
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1e12;

@@ -21,7 +21,7 @@ NotesApp.part(function (App) {
   }
   /* the note laid out on white paper in a hidden frame, ready to be printed or drawn */
   function noteSheet(how) {
-    save(); var title = App.cur.title.trim() || "Untitled", f = fontOf(U.font), fr = document.createElement("iframe"), c = App.ed.cloneNode(true), live = $$(".emb", App.ed); fr.style.cssText = "position:fixed;left:-10000px;top:0;width:" + (how === "pdf" ? 794 : 800) + "px;height:1100px;border:0"; fr.setAttribute("aria-hidden", "true");
+    save(); var title = App.cur.title.trim() || "Untitled", f = fontOf(U.font), fr = document.createElement("iframe"), c = App.ed.cloneNode(true), live = $$(".emb", App.ed); $$("[data-shut]", c).forEach(function (x) { x.removeAttribute("data-shut"); }); fr.style.cssText = "position:fixed;left:-10000px;top:0;width:" + (how === "pdf" ? 794 : 800) + "px;height:1100px;border:0"; fr.setAttribute("aria-hidden", "true");
     $$(".emb", c).forEach(function (x, i) {
       var k = x.getAttribute("data-kind"), L = live[i], cv = L && L.querySelector("canvas"), g = L && L.querySelector(".dg svg"), im = L && L.querySelector(".ei-wrap img"), o = null;
       if (k === "board" && cv) { o = new Image(); try { o.src = cv.toDataURL("image/png"); } catch (e) {} o.style.width = "100%"; } else if (k === "diagram" && g) { o = el("div", "emb dg"); o.appendChild(g.cloneNode(true)); }
@@ -40,7 +40,7 @@ NotesApp.part(function (App) {
   }
   /* a page that stands on its own: equations as MathML and diagrams as pictures, which browsers show without our scripts */
   function exportHtml() {
-    var d = document.createElement("div"); d.innerHTML = serialize();
+    var d = document.createElement("div"); d.innerHTML = serialize(); $$("[data-shut]", d).forEach(function (x) { x.removeAttribute("data-shut"); }); $$('a[href^="#note="]', d).forEach(function (x) { x.replaceWith.apply(x, [].slice.call(x.childNodes)); });
     $$(".math", d).forEach(function (m) { m.innerHTML = HubMath.mathml(m.getAttribute("data-tex"), m.hasAttribute("data-block")); });
     var live = $$('.emb[data-kind="diagram"] .dg', App.ed); $$('.emb[data-kind="diagram"]', d).forEach(function (x, i) { x.innerHTML = live[i] ? live[i].innerHTML : ""; x.removeAttribute("data-src"); });
     return d.innerHTML;
@@ -49,7 +49,7 @@ NotesApp.part(function (App) {
     if (!App.cur || isCanvas() || isLesson() || App.isTasks()) return; if (isDeck() && /^(pdf|print)$/.test(kind)) return HubDeck.press("pdf"); save();
     var name = slug(App.cur.title || "note"), title = App.cur.title || "Untitled";
     if (kind === "md") download(name + ".md", "# " + title + "\n\n" + toMd(App.ed), "text/markdown");
-    if (kind === "txt") download(name + ".txt", title + "\n\n" + (App.ed.innerText || ""), "text/plain");
+    if (kind === "txt") { var shut = $$("[data-shut]", App.ed); shut.forEach(function (x) { x.removeAttribute("data-shut"); }); var plain = App.ed.innerText || ""; shut.forEach(function (x) { x.setAttribute("data-shut", "1"); }); download(name + ".txt", title + "\n\n" + plain, "text/plain"); }
     if (kind === "html") download(name + ".html", '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title><style>body{max-width:760px;margin:40px auto;padding:0 20px;font:16px/1.7 system-ui,sans-serif;color:#111}h1,h2,h3{line-height:1.25}h2{border-bottom:1px solid #ddd;padding-bottom:.2em}pre{background:#f4f4f4;padding:12px 14px;border-radius:6px;overflow:auto}code{background:#f4f4f4;padding:.1em .3em;border-radius:4px}blockquote{border-left:3px solid #999;margin:1em 0;padding-left:1em;color:#555}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px 9px;text-align:left}th{background:#f4f4f4}img{max-width:100%}ul.checklist{list-style:none;padding-left:.2em}ul.checklist li::before{content:"☐ "}ul.checklist li[data-checked=true]::before{content:"☑ "}.callout{border:1px solid #cfd8e3;background:#f3f7fb;border-radius:6px;padding:10px 14px;margin:1em 0}</style></head><body><h1>' + esc(title) + "</h1>" + exportHtml() + "</body></html>", "text/html");
     if (kind === "pdf") savePdf(); if (kind === "print") printNote();
     if (kind === "copy") { var md = "# " + title + "\n\n" + toMd(App.ed); (navigator.clipboard ? navigator.clipboard.writeText(md) : Promise.reject()).then(function () { toast("Copied as Markdown"); }, function () { toast("Couldn't copy"); }); }
@@ -58,21 +58,9 @@ NotesApp.part(function (App) {
     if (App.cur) NoteParts.open({ ed: function () { return App.ed; }, esc: esc, ic: ic, toast: toast, bytes: bytes, file: function (id) { return App.FILES[id]; }, kind: function (m) { return fileKind(m.name, m.type); }, kindName: function (k) { return KIND_NAME[k]; }, fileIcon: fileIcon, openFile: openFile, download: downloadFile, savePic: function (im) { App.IMG.save(im); }, openBoard: toggleFull, openDiagram: function (x) { if (!App.cur.trashed) editDiagram(x); }, boardPng: function (x) { x._inst.exportPng(); } });
   }
   function importFiles(files) {
-    var list = [].slice.call(files || []); if (!list.length || !HubGuest.room("notes", list.length)) return;
+    var list = [].slice.call(files || []); if (!list.length) return;
     var les = list.filter(LessonStudio.is); if (les.length) { LessonStudio.files(les); list = list.filter(function (f) { return les.indexOf(f) < 0; }); if (!list.length) return; }
-    var made = 0, lastId = null;
-    Promise.all(list.map(function (f) { return f.text().then(function (t) { return { f: f, t: t }; }); })).then(function (rs) {
-      rs.forEach(function (x) {
-        var html, title = x.f.name.replace(/\.[^.]+$/, "");
-        if (/\.html?$/i.test(x.f.name)) { var tm = x.t.match(/<title>([^<]*)<\/title>/i); if (tm) title = tm[1]; var bm = x.t.match(/<body[^>]*>([\s\S]*)<\/body>/i); html = clean(bm ? bm[1] : x.t); }
-        else { var md = x.t, h1 = md.match(/^\s*#\s+(.+)\n/); if (h1) { title = h1[1].trim(); md = md.replace(/^\s*#\s+.+\n/, ""); } html = clean(mdToHtml(md, /\.txt$/i.test(x.f.name))); }
-        var hd = document.createElement("div"); hd.innerHTML = html; var h1e = hd.firstElementChild; if (h1e && h1e.tagName === "H1" && h1e.textContent.trim() === title.trim()) { h1e.remove(); html = hd.innerHTML; }
-        var now = Date.now(), n = { id: uid(), title: title.slice(0, 200), html: html, subject: U.folder.indexOf("s:") === 0 ? U.folder.slice(2) : "", folder: root(), tags: [], pinned: false, created: now, updated: now, trashed: 0 };
-        App.N[n.id] = n; if (persist(n)) { made++; lastId = n.id; }
-      });
-      if (lastId) openNote(lastId);
-      toast("Imported " + plural(made, "note"));
-    });
+    App.bringIn(list);
   }
   $("#file-imp").addEventListener("change", function (e) { importFiles(e.target.files); e.target.value = ""; });
 });
