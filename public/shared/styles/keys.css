@@ -1,12 +1,12 @@
 /* Every regular button of the app is a key. How a key looks is keycap.css, loaded before this; here is which colour each one has.
    What a button does and how big it is stays where it was. Loaded after the page's own styles or not, hence :root four times. */
-:root{--ke:color-mix(in srgb,var(--ink) 16%,transparent);--kf:var(--fill,var(--ink));--kfs:color-mix(in srgb,var(--kf) 62%,var(--bg));--kon:var(--on-fill,var(--bg));--ka:var(--hi,var(--ink));--kr:9px;
+:root{--ke:color-mix(in srgb,var(--ink) 16%,transparent);--kf:var(--fill,var(--ink));--kfs:color-mix(in srgb,var(--kf) 62%,var(--bg));--kon:var(--on-fill,var(--bg));--ka:var(--hi,var(--ink));
   --br-key:var(--hi,#54a9ff);--br-side:color-mix(in srgb,var(--br-key) 60%,#000);--br-ink:var(--on-hi,#04162b)}
 
 /* buttons with words on them. The icons in the toolbars stay flat: many keys side by side is too much */
-:root:root:root:root :is(.btn,.dd:not(:where(.dd-ft,.dd-tidy,.dd-icon)),.hd-btn,.fvc-b,.ai-rb,.ai-a,.dck-b,.qd-end,.tpl,.gst-p,.wh-b){--cap:var(--kc);--case:var(--ks);--gap:var(--kd);border-radius:var(--kr);color:var(--ink);transform:none}
+:root:root:root:root :is(.btn,.dd:not(:where(.dd-ft,.dd-tidy,.dd-icon)),.hd-btn,.fvc-b,.ai-rb,.ai-a,.dck-b,.qd-end,.tpl,.gst-p,.wh-b){--cap:var(--kc);--case:var(--ks);--gap:var(--kd);border-radius:var(--kr,9px);color:var(--ink);transform:none}
 :root:root:root:root :is(.btn,.dd:not(:where(.dd-ft,.dd-tidy,.dd-icon)),.hd-btn,.fvc-b,.ai-rb,.ai-a,.dck-b,.qd-end,.tpl,.gst-p,.wh-b):hover{--cap:color-mix(in srgb,var(--ink) 9%,var(--kc))}
-:root:root:root:root :is(.btn.primary,.btn.on,.hd-btn.pri,.fvc-b.pri,.ai-rb.pri,.dck-go,.ai-send){--cap:var(--kf);--case:var(--kfs);--gap:initial;border-radius:var(--kr);color:var(--kon)}
+:root:root:root:root :is(.btn.primary,.btn.on,.hd-btn.pri,.fvc-b.pri,.ai-rb.pri,.dck-go,.ai-send){--cap:var(--kf);--case:var(--kfs);--gap:initial;border-radius:var(--kr,9px);color:var(--kon)}
 :root:root:root:root :is(.btn.primary,.btn.on,.hd-btn.pri,.fvc-b.pri,.ai-rb.pri,.dck-go,.ai-send):hover{--cap:var(--kf);filter:brightness(1.08)}
 :root:root .dd-icon{border-color:transparent;background:none;box-shadow:none}:root:root .dd-icon:is(:hover,[aria-expanded="true"]){background:color-mix(in srgb,var(--ink) 8%,transparent)}
 /* answers keep the colours that say right and wrong: there it is the line and the walls that change */
@@ -14,10 +14,10 @@
 :root:root:root:root .xq-opt.on{--rim:var(--x-hi);--case:color-mix(in srgb,var(--x-hi) 45%,var(--bg))}
 :root:root:root:root :is(.xq-opt,.q button.opt).right{--rim:var(--x-ok,var(--ok,var(--ink)));--case:color-mix(in srgb,var(--x-ok,var(--ok,var(--ink))) 45%,var(--bg));--cap:var(--x-okt,color-mix(in srgb,var(--ok,var(--ink)) 20%,var(--card,var(--bg))));color:var(--ink)}
 :root:root:root:root :is(.xq-opt,.q button.opt).wrong{--rim:var(--x-bad,var(--bad,var(--muted)));--case:color-mix(in srgb,var(--x-bad,var(--bad,var(--muted))) 45%,var(--bg));--cap:var(--x-badt,var(--card,var(--bg)))}
-:root:root:root:root .dd-tidy{--cap:#25332e;--case:#3b5148;--gap:#0b110e;border-radius:var(--kr)}:root:root:root:root .dd-tidy:is(:hover,.act){--cap:#3a4e46}
+:root:root:root:root .dd-tidy{--cap:#25332e;--case:#3b5148;--gap:#0b110e;border-radius:var(--kr,9px)}:root:root:root:root .dd-tidy:is(:hover,.act){--cap:#3a4e46}
 
 /* the note, file or folder you are on */
-:root:root:root:root :is(.tr-row.on,.rc-it.on,.fold.on){--cap:var(--ka);--case:color-mix(in srgb,var(--ka) 70%,var(--bg));border-radius:var(--kr);color:var(--on-hi,var(--bg));font-weight:700}
+:root:root:root:root :is(.tr-row.on,.rc-it.on,.fold.on){--cap:var(--ka);--case:color-mix(in srgb,var(--ka) 70%,var(--bg));border-radius:var(--kr,9px);color:var(--on-hi,var(--bg));font-weight:700}
 :root:root:root:root :is(.tr-row.on,.rc-it.on,.fold.on) :is(svg,.t,.s,.m,.ct,.nm,button){color:inherit}
 :root:root:root:root .tr-row.on .ni .ni-pg{fill:currentColor}:root:root:root:root .tr-row.on .ni [stroke="#fff"]{stroke:var(--ka)}:root:root:root:root .tr-row.on .ni [fill="#fff"]{fill:var(--ka)}:root:root:root:root .tr-row.on .ni-ring{stroke:currentColor}
 :root:root:root:root :is(.tr-row,.rc-it,.fold){transition:translate .1s}:root:root:root:root :is(.tr-row,.rc-it,.fold):active{translate:0 2px}

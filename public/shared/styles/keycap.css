@@ -5,6 +5,7 @@
    Pressed, the cap goes down in its case: the thick wall moves from the foot to the top, and the key stays where it is. Loaded in shadow roots too, hence no :root in the lists. */
 @property --cap{syntax:"*";inherits:false}@property --case{syntax:"*";inherits:false}@property --gap{syntax:"*";inherits:false}@property --rim{syntax:"*";inherits:false}
 @property --k1{syntax:"*";inherits:false}@property --k2{syntax:"*";inherits:false}@property --k3{syntax:"*";inherits:false}@property --kg{syntax:"*";inherits:false}@property --kw{syntax:"*";inherits:false}
+@property --wt{syntax:"*";inherits:false}@property --ws{syntax:"*";inherits:false}@property --wf{syntax:"*";inherits:false}@property --wg{syntax:"*";inherits:false}
 
 /* a key without a colour of its own takes the page's: --kc its cap, --ks its walls, --kd its groove */
 :root{--kc:var(--bg);--ks:color-mix(in srgb,var(--ink) 20%,var(--bg));--kd:color-mix(in srgb,var(--ink) 46%,var(--bg));--kl:var(--ink)}
@@ -12,15 +13,16 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ks:color-mix(in srgb,var(--ink) 24%,var(--bg));--kd:#000}}
 
 :is(.keycap,.btn,.dd:not(:where(.dd-ft,.dd-icon)),.hd-btn,.fvc-b,.ai-rb,.ai-a,.ai-send,.dck-b,.qd-end,.tpl,.gst-p,.wh-b,.xq-opt,.q button.opt,.seg button[aria-checked="true"],.gone a,.tr-row.on,.rc-it.on,.fold.on,.dd-tidy,.hm-tidy,.tk-go,.hm-find,.hm-hits>:is(.ask,.new),.wings>.ht:not(.ask,.new),.ob-card :is(.ib,.ob-row),.hm-k,.hm-big,.gt-k,.rw-b span,.fx-c button,#co-go,.ls-o,.ls-key,.tidy-go,.lp-go>span,.lp-btn.big,.lp-foot a,.cards .card,.bento>.bx2,.hero-key,.fin-key):not(#_#_){
-  border:solid;border-width:var(--k1,2px) var(--k2,3px) var(--k3,6px);border-color:rgba(255,255,255,.36) rgba(0,0,0,.15) rgba(0,0,0,.34) transparent;
-  background:linear-gradient(rgba(0,0,0,.08),transparent 46%,rgba(255,255,255,.13)) padding-box,linear-gradient(var(--cap,var(--kc)) 0 0) padding-box,
-    linear-gradient(0deg,rgba(0,0,0,.42),transparent calc(var(--k3,6px) - 2px),rgba(255,255,255,.24) var(--k3,6px),transparent var(--k3,6px)) border-box,linear-gradient(90deg,rgba(0,0,0,.2),transparent var(--k2,3px) calc(100% - var(--k2,3px)),rgba(0,0,0,.2)) border-box,
+  --wt:calc(var(--k1,2px)*var(--pt,1));--ws:calc(var(--k2,3px)*var(--ps,1));--wf:calc(var(--k3,6px)*var(--pf,1));--wg:calc(var(--kg,1px)*var(--pg,1));
+  border:solid;border-width:var(--wt) var(--ws) var(--wf);border-color:rgba(255,255,255,.36) rgba(0,0,0,.15) rgba(0,0,0,.34) transparent;
+  background:var(--dish,linear-gradient(rgba(0,0,0,.08),transparent 46%,rgba(255,255,255,.13))) padding-box,linear-gradient(var(--cap,var(--kc)) 0 0) padding-box,var(--wall,linear-gradient(transparent 0 0)) border-box,
+    linear-gradient(0deg,rgba(0,0,0,.42),transparent calc(var(--wf) - 2px),rgba(255,255,255,.24) var(--wf),transparent var(--wf)) border-box,linear-gradient(90deg,rgba(0,0,0,.2),transparent var(--ws) calc(100% - var(--ws)),rgba(0,0,0,.2)) border-box,
     linear-gradient(var(--case,color-mix(in srgb,var(--cap,var(--kc)) 74%,#000)) 0 0) border-box;
-  box-shadow:0 0 0 var(--kw,1.5px) var(--rim,var(--kl)),inset 0 0 0 var(--kg,1px) var(--gap,color-mix(in srgb,var(--cap,var(--kc)) 28%,#000)),inset 0 calc(var(--kg,1px)*-2) 0 var(--gap,color-mix(in srgb,var(--cap,var(--kc)) 28%,#000)),inset 0 calc(var(--kg,1px)*2) 0 rgba(255,255,255,.42),inset 0 0 calc(var(--kg,1px)*5) var(--kg,1px) rgba(0,0,0,.24);
+  box-shadow:0 0 0 var(--kw,1.5px) var(--rim,var(--kl)),inset 0 0 0 var(--wg) var(--gap,color-mix(in srgb,var(--cap,var(--kc)) 28%,#000)),inset 0 calc(var(--wg)*-2) 0 var(--gap,color-mix(in srgb,var(--cap,var(--kc)) 28%,#000)),inset 0 calc(var(--wg)*2) 0 rgba(255,255,255,.42),inset 0 0 calc(var(--kg,1px)*5) var(--wg) rgba(0,0,0,.24);
   transition:border-width .1s,filter .12s}
 /* down */
 :is(.keycap,.btn,.dd:not(:where(.dd-ft,.dd-icon)),.hd-btn,.fvc-b,.ai-rb,.ai-a,.ai-send,.dck-b,.qd-end,.tpl,.gst-p,.wh-b,.xq-opt,.q button.opt,.seg button[aria-checked="true"],.gone a,.dd-tidy,.hm-tidy,.tk-go,.hm-hits>:is(.ask,.new),.wings>.ht:not(.ask,.new),.ob-card :is(.ib,.ob-row),.hm-k,.hm-big,.gt-k,.rw-b span,.fx-c button,#co-go,.ls-o,.ls-key,.tidy-go,.lp-go>span,.lp-btn.big,.lp-foot a,.hero-key,.fin-key):active:not(:disabled,#_#_),:is(.keycap.hit,.hm-find.tap,.rw-b .hit,#co-go.hit,.ls-key.hit,.key.hit):not(#_#_){
-  border-width:var(--k3,6px) var(--k2,3px) var(--k1,2px);border-top-color:rgba(0,0,0,.36);border-bottom-color:rgba(0,0,0,.2);transition-duration:.02s}
+  border-width:var(--wf) var(--ws) var(--wt);border-top-color:rgba(0,0,0,.36);border-bottom-color:rgba(0,0,0,.2);transition-duration:.02s}
 
 /* how thick: small ones as they are above, then the ones you answer or start something with, then the big ones, then the cards of the front page */
 .keycap.m,.xq-opt,.q button.opt,.gone a,.hm-find,.hm-hits>:is(.ask,.new),.wings>.ht:not(.ask,.new),.hm-k,.hm-big,.gt-k,.ls-o,.tidy-go,#co-go{--k1:3px;--k2:5px;--k3:9px;--kg:2px;--kw:2px}.xq-opt,.q button.opt{--kw:1.5px}
@@ -33,5 +35,22 @@
 .tr-row.on,.rc-it.on,.fold.on{--k2:2px;--k3:4px;--kw:0px}.qd-end{--k2:2px;--k3:4px}.seg button[aria-checked="true"]{--k1:1px;--k2:2px;--k3:3px}
 @media (max-width:860px){.cards .card,.bento>.bx2,.lp-foot a{--k1:5px;--k2:8px;--k3:15px;--kg:2.5px}.hm-k,.hm-big{--k2:3px;--k3:8px;--kg:1.5px}}
 @media (prefers-reduced-motion:reduce){:is(.keycap,.btn,.dd,.hd-btn,.fvc-b,.ai-rb,.tpl,.dck-b,.ai-a,.xq-opt,.hm-k,.hm-big,.hm-find):not(#_#_){transition:none}}
+
+/* The profiles: the shapes keycaps come in, chosen in Settings (data-caps on <html>, set by themes.js) and shown there as small keys. Ours is "space" and needs no attribute.
+   These pass on to everything inside: how many times thicker the walls are than above (--pt top, --ps sides, --pf foot) and the groove (--pg), how the top is hollowed (--dish), what lies over the walls (--wall), and the corner (--kr).
+   Cherry, OEM: hollowed like a cylinder, along the key. SA, MT3, KAT, DSA, MDA: like a ball. XDA and low ones: nearly flat. SA and MT3 stand tall, DSA and XDA are the same height all over. */
+[data-caps]{--pt:1;--ps:1;--pf:1;--pg:1;--dish:initial;--wall:initial;--kr:9px}
+[data-caps="cherry"]{--pt:1.3;--ps:.8;--pf:.72;--pg:.8;--dish:linear-gradient(90deg,rgba(255,255,255,.17),rgba(0,0,0,.09) 50%,rgba(255,255,255,.17));--kr:7px}
+[data-caps="oem"]{--pt:.8;--ps:1.15;--pf:1.12;--pg:.8;--dish:linear-gradient(90deg,rgba(255,255,255,.2),rgba(0,0,0,.12) 50%,rgba(255,255,255,.2));--kr:6px}
+[data-caps="sa"]{--pt:1.2;--ps:1.55;--pf:1.22;--dish:radial-gradient(farthest-corner at 50% 40%,rgba(0,0,0,.1),rgba(0,0,0,.03) 58%,rgba(255,255,255,.3));--kr:11px}
+[data-caps="mt3"]{--pt:1.35;--ps:1.7;--pf:1.15;--pg:1.35;--dish:radial-gradient(farthest-corner at 50% 40%,rgba(0,0,0,.26),rgba(0,0,0,.1) 46%,rgba(255,255,255,.3) 88%);--kr:5px}
+[data-caps="kat"]{--pt:1.1;--ps:1.3;--pf:1.1;--pg:.6;--dish:radial-gradient(farthest-corner at 50% 45%,rgba(0,0,0,.07),transparent 66%,rgba(255,255,255,.2));--kr:13px}
+[data-caps="dsa"]{--pt:1.9;--ps:1.5;--pf:.75;--pg:.7;--dish:radial-gradient(farthest-corner at 50% 50%,rgba(0,0,0,.09),rgba(0,0,0,.02) 60%,rgba(255,255,255,.24));--kr:9px}
+[data-caps="xda"]{--pt:1.2;--ps:.7;--pf:.6;--pg:.6;--dish:linear-gradient(rgba(255,255,255,.05),rgba(255,255,255,.05));--kr:8px}
+[data-caps="mda"]{--pt:.9;--ps:1;--pf:.88;--pg:.5;--dish:radial-gradient(farthest-corner at 50% 35%,rgba(0,0,0,.06),transparent 60%,rgba(255,255,255,.16));--kr:15px}
+[data-caps="low"]{--pt:.5;--ps:.4;--pf:.42;--pg:.5;--dish:linear-gradient(transparent 0 0);--kr:7px}
+[data-caps="pudding"]{--pt:1.3;--ps:1.5;--pf:1.2;--pg:.5;--dish:linear-gradient(rgba(255,255,255,.1),transparent);--wall:linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,.72));--kr:9px}
+[data-caps="type"]{--pt:1.4;--ps:1.2;--pf:.8;--pg:1.4;--dish:radial-gradient(farthest-corner at 50% 30%,rgba(255,255,255,.22),transparent 45%,rgba(0,0,0,.12));--wall:linear-gradient(#f4f5f7,#8b929d 46%,#dfe3e8 62%,#747b86);--kr:19px}
+
 /* a letter of a word that bends with the cap (shared/ui/keycap.js) */
 .kw{white-space:nowrap}.kl{display:inline-block;transform-origin:50% 60%}
