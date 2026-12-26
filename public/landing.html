@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html data-sound lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -29,6 +29,8 @@
 <script src="/shared/ui/brand.js" defer></script>
 <script src="/shared/ui/helmet.js" defer></script>
 <script src="/shared/ui/keycap.js" defer></script>
+<script src="/shared/ui/sound.js" defer></script>
+<script src="/features/landing/landing-sound.js" defer></script>
 <script src="/features/landing/landing.js" defer></script>
 <script src="/features/info/info.js" defer></script>
 <script src="/shared/ui/tips.js" defer></script>
@@ -39,6 +41,7 @@
 <header class="lp-top" id="nav">
   <a class="lp-br" href="#top" aria-label="Spacebar, back to the top"><img src="/logo.svg" alt="" width="292" height="198"><b aria-hidden="true"><span>Space</span><i></i>Bar</b></a>
   <button class="lp-ib" id="theme" type="button" aria-label="Light or dark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="currentColor"/></svg></button>
+  <button class="lp-ib lp-mu" id="mute" type="button" aria-pressed="false" aria-label="Turn the sounds off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path class="wv" d="M15.500 9a4 4 0 0 1 0 6M18.300 6.500a7.500 7.500 0 0 1 0 11"/><path class="mx" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
   <button class="lp-dl" id="get" type="button">Download</button>
   <a class="lp-go" id="enter" href="/projects" aria-label="Open Spacebar"><span aria-hidden="true"><b>Open</b><img src="/logo.svg" alt="" width="292" height="198"></span></a>
 </header>
@@ -158,7 +161,7 @@
     <article class="card lay full mood" id="mood" style="--c:#0b0f26;--n:9">
       <canvas id="scene" aria-hidden="true"></canvas>
       <div class="mood-in"><h3>Sit anywhere.</h3><p>A view, a soft sound and a small friend.</p>
-      <div class="mood-t"><button type="button" class="snd" id="snd" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="wv" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/></svg><span>Sound</span></button><button type="button" class="clock" id="clock" aria-label="Start the focus timer"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle cx="60" cy="60" r="54" id="ring" pathLength="1"/></svg><b id="time">25:00</b><span id="time-s">Start</span></button></div></div>
+      <div class="mood-t"><button type="button" class="snd" id="snd" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="wv" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/></svg><span>Sound</span></button><button type="button" class="clock" id="clock" aria-label="Start the focus timer"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle cx="60" cy="60" r="54" id="ring" pathLength="1"/></svg><b id="time">25:00</b><span id="time-s">Start</span></button></div></div>
       <div class="pets" id="pets" aria-hidden="true"></div>
       <div class="scenes" id="scenes" role="group" aria-label="Backgrounds"></div>
     </article>
