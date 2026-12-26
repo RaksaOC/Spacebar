@@ -10,10 +10,15 @@ NotesApp.part(function (App) {
   App.change = change; App.done = done; App.inlineOf = inlineOf; App.showHistory = showHistory; App.snapshot = snapshot; App.wholeNote = wholeNote;
 
   /* changes made without typing (tables, pictures, columns, AI answers): the browser can't undo those, so we keep what was there.
-     change(fn) is one step; Ctrl/Cmd+Z brings it back, with Shift it's done again. Typing starts a new history */
-  var DOM = App.DOM = { u: [], r: [], on: false };
-  function change(fn) { if (!App.cur || App.cur.trashed) return; var was = serialize(); DOM.on = true; try { fn(); } finally { DOM.on = false; } done(was); }
-  function done(was) { if (serialize() === was) return; DOM.on = true; try { onEdit(); } finally { DOM.on = false; } DOM.u.push(was); if (DOM.u.length > 60) DOM.u.shift(); DOM.r = []; }
+     change(fn) is one step; Ctrl/Cmd+Z brings it back, with Shift it's done again. What is typed after such a change is kept here too, a step for each pause */
+  var DOM = App.DOM = { u: [], r: [], on: false, now: null, t: 0, busy: false };
+  App.typedStep = function () {
+    if (DOM.on) return; DOM.r = []; if (!DOM.u.length) return; if (!DOM.busy && DOM.now !== null) { DOM.busy = true; DOM.u.push(DOM.now); if (DOM.u.length > 60) DOM.u.shift(); }
+    clearTimeout(DOM.t); DOM.t = setTimeout(endBurst, 700);
+  };
+  function endBurst() { clearTimeout(DOM.t); if (!DOM.busy) return; DOM.busy = false; if (App.cur) DOM.now = serialize(); }
+  function change(fn) { if (!App.cur || App.cur.trashed) return; endBurst(); var was = serialize(); DOM.on = true; try { fn(); } finally { DOM.on = false; } done(was); }
+  function done(was) { if (serialize() === was) return; DOM.on = true; try { onEdit(); } finally { DOM.on = false; } DOM.u.push(was); if (DOM.u.length > 60) DOM.u.shift(); DOM.r = []; DOM.now = serialize(); }
   /* puts another version of the note on screen, touching only the blocks that differ */
   function morph(html) {
     var d = document.createElement("div"); d.innerHTML = clean(html, true) || "<p><br></p>"; var key = function (x) { return x.outerHTML; }, A = [].slice.call(App.ed.children), B = [].slice.call(d.children), a = A.map(function (x) { var c = document.createElement("div"); c.appendChild(x.cloneNode(true)); bare(c); return clean(c.innerHTML, true); }), b = B.map(key), i = 0, j = 0;
@@ -24,8 +29,8 @@ NotesApp.part(function (App) {
   function wholeNote(html) { change(function () { morph(html); }); if (App.SHARED && App.SHARED[App.cur.id]) App.shareSoon(); }
   document.addEventListener("keydown", function (e) {
     var k = (e.key || "").toLowerCase(), redo = (k === "z" && e.shiftKey) || (k === "y" && !MAC); if (!(e.metaKey || e.ctrlKey) || e.altKey || (k !== "z" && !redo) || !App.cur || (e.target !== document.body && !App.ed.contains(e.target)) || (e.target.closest && e.target.closest(".cv,.emb.full"))) return;
-    var from = redo ? DOM.r : DOM.u; if (!from.length) return; e.preventDefault(); e.stopPropagation(); var now = serialize(), h = from.pop(); (redo ? DOM.u : DOM.r).push(now);
-    DOM.on = true; try { closePops(); if (App.TBL) App.TBL.clear(); stay(function () { morph(h); }); onEdit(); } finally { DOM.on = false; }
+    endBurst(); var from = redo ? DOM.r : DOM.u; if (!from.length) return; e.preventDefault(); e.stopPropagation(); var now = serialize(), h = from.pop(); (redo ? DOM.u : DOM.r).push(now);
+    DOM.on = true; try { closePops(); if (App.TBL) App.TBL.clear(); stay(function () { morph(h); }); onEdit(); DOM.now = serialize(); } finally { DOM.on = false; }
   }, true);
   /* the AI often wraps a phrase in <p> or a one-item list: going back into a line, keep just the words */
   function inlineOf(html) {
