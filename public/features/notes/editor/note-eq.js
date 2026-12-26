@@ -8,7 +8,7 @@
     grip: '<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/></g>',
     flow: '<path d="M3.5 6h17M3.5 18h17M3.5 12h3.5M17 12h3.5"/><rect x="9.5" y="9.7" width="5" height="4.6" rx="1"/>', block: '<path d="M3.5 5h17M3.5 19h17"/><rect x="6" y="9" width="12" height="6" rx="1.2"/>',
     mid: '<path d="M3.5 5h17M7.5 12h9M3.5 19h17"/>', less: '<path d="M3.5 5h17M11 12h9.5M3.5 19h17M7 9l-3 3 3 3"/>', more: '<path d="M3.5 5h17M11 12h9.5M3.5 19h17M4 9l3 3-3 3"/>',
-    dot: '<circle cx="5" cy="12" r="1.8" fill="currentColor"/><path d="M10 12h10.5"/>', edit: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.500 19z"/>', trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'
+    dot: '<circle cx="5" cy="12" r="1.8" fill="currentColor"/><path d="M10 12h10.5"/>', steps: '<path d="M4 19h5v-5h5V9h5V4"/>', edit: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.500 19z"/>', trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'
   };
   var svg = function (k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + "</svg>"; };
   var MAX = 8;
@@ -33,10 +33,10 @@
       A.change(function () { m.removeAttribute("data-in"); if (own) m.setAttribute("data-block", "1"); else m.removeAttribute("data-block"); var x = m.nextSibling; if (own && x && x.nodeType === 3) x.nodeValue = x.nodeValue.replace(/^[\s\u200b]+/, ""); draw(m); });
     }
     function remove(m) { A.change(function () { var p = m.parentNode, at = document.createTextNode("\u200b"); m.replaceWith(at); var b = at.parentNode; at.remove(); L.sweep(b); if (b.isConnected) { if (!b.firstChild) b.innerHTML = "<br>"; A.caret(b, false); } }); sel = hov = null; paint(); }
-    var ACT = { flow: function (m) { make(m, false); }, block: function (m) { make(m, true); }, less: function (m) { indent(m, -1); }, more: function (m) { indent(m, 1); }, mid: function (m) { A.change(function () { if (m.hasAttribute("data-in")) m.removeAttribute("data-in"); else m.setAttribute("data-in", "0"); }); }, dot: function (m) { A.change(function () { if (L.own(m)) L.undot(m); else L.dot(m); }); }, edit: function (m) { pick(null); A.edit(m); }, trash: remove };
+    var ACT = { flow: function (m) { make(m, false); }, block: function (m) { make(m, true); }, less: function (m) { indent(m, -1); }, more: function (m) { indent(m, 1); }, mid: function (m) { A.change(function () { if (m.hasAttribute("data-in")) m.removeAttribute("data-in"); else m.setAttribute("data-in", "0"); }); }, dot: function (m) { A.change(function () { if (L.own(m)) L.undot(m); else L.dot(m); }); }, steps: function (m) { pick(null); A.steps(m); }, edit: function (m) { pick(null); A.edit(m); }, trash: remove };
     function tools(m) {
       var li = L.item(m), b = block(m), n = depth(m);
-      return [["flow", "In the line", !b], ["block", "On its own line", b], null].concat(b ? [["less", "Less indent", false, !li && n === 0], ["more", "More indent", false, n >= MAX]] : [], b && !li ? [["mid", "In the middle", n < 0]] : [], li ? [["dot", L.own(m) ? "Remove the bullet" : "Give it a bullet", L.own(m)]] : [], [b || li ? null : 0, ["edit", "Edit"], ["trash", "Delete"]]).filter(function (t) { return t !== 0; });
+      return [["flow", "In the line", !b], ["block", "On its own line", b], null].concat(b ? [["less", "Less indent", false, !li && n === 0], ["more", "More indent", false, n >= MAX]] : [], b && !li ? [["mid", "In the middle", n < 0]] : [], li ? [["dot", L.own(m) ? "Remove the bullet" : "Give it a bullet", L.own(m)]] : [], [b || li ? null : 0, A.steps && HubSteps.can(m.getAttribute("data-tex")) ? ["steps", "Steps"] : 0, ["edit", "Edit"], ["trash", "Delete"]]).filter(function (t) { return t !== 0; });
     }
 
     /* ---------- the bar ---------- */
@@ -57,7 +57,7 @@
       clearTimeout(wait); wait = setTimeout(function () { wait = 0; hov = on; paint(); }, on ? 160 : 280);
     });
     bar.addEventListener("mousedown", function (e) { e.preventDefault(); });
-    bar.addEventListener("click", function (e) { var b = e.target.closest("[data-q]"), m = shown; if (!b || !m) return; ACT[b.dataset.q](m); if (b.dataset.q !== "edit" && m.isConnected) { take(m); m.scrollIntoView({ block: "nearest" }); } });
+    bar.addEventListener("click", function (e) { var b = e.target.closest("[data-q]"), m = shown; if (!b || !m) return; ACT[b.dataset.q](m); if (!/^(edit|steps)$/.test(b.dataset.q) && m.isConnected) { take(m); m.scrollIntoView({ block: "nearest" }); } });
     document.addEventListener("pointerdown", function (e) { if (sel && !bar.contains(e.target) && !sel.contains(e.target)) { pick(null); } }, true);
     document.addEventListener("keydown", function (e) {
       if (!sel || !valid(sel) || A.locked() || document.querySelector("dialog[open]") || HubMath.isOpen() || (e.target !== document.body && !A.ed().contains(e.target)) || e.isComposing) return; var m = sel, k = e.key;
