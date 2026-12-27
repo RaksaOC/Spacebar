@@ -125,6 +125,7 @@ NotesApp.part(function (App) {
     else if (mod && !e.altKey && e.shiftKey && k === "k") { done = true; if (pre) codeDrop(pre); else drop(); }
     else if (mod && !e.altKey && k === "enter" && !pre) done = newLine(e.shiftKey);
     else if (mod && !e.altKey && !e.shiftKey && k === "l") { done = true; pickLine(); }
+    else if (mod && !e.altKey && !e.shiftKey && k === "a" && pre) { var c = span(pre); done = c.a > 0 || c.z < c.t.length; if (done) selectIn(pre, 0, c.t.length); }
     else if (mod && !e.altKey && !e.shiftKey && (k === "c" || k === "x") && r.collapsed) done = grabLine(k === "x");
     else if (mod && !e.altKey && !e.shiftKey && (k === "]" || k === "[")) { var li = App.closestIn("li", r.startContainer); if (pre) codeIn(pre, k === "["); else if (li) App.exec(k === "[" ? "outdent" : "indent"); done = !!(pre || li); }
     else if (mod && !e.altKey && k === "/" && pre) { done = true; codeNote(pre); }
