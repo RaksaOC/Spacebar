@@ -11,7 +11,7 @@
       if (k) { x += g.rx * Math.sin(a) * W * k; y -= g.ry * Math.cos(a) * W * k + 560 * k * k; z += .5 * k; }
       var front = a > Math.PI, u = Math.max(0, Math.min(1, (t - .04) / .6)), d = g.go * (1 - Math.pow(1 - u, 3)), off = Math.abs(g.x0 + x - (g.cut - d / 2)) / (g.w * .62), p = front && !k ? Math.min(1, Math.max(0, 1 - off) * 2.2) : 0;
       im.style.transform = t ? "translate(" + x + "px," + y + "px) rotate(" + (k * 40 - 9 * Math.sin(a)) + "deg) scale(" + z + ")" : ""; im.style.zIndex = front ? 2 : 0; im.style.visibility = t >= END ? "hidden" : "";
-      sp.style.transform = d ? "translateX(" + -d + "px)" : ""; key.style.left = g.sw - d + 5 + "px"; key.style.width = Math.max(0, d - 10) + "px"; key.style.opacity = Math.max(0, Math.min(1, (d - 10) / 8)); key.style.transform = p ? "translateY(" + 3 * p + "px)" : ""; key.style.boxShadow = p ? "0 " + 3 * (1 - p) + "px 0 var(--br-side,#1b63b0)" : "";
+      sp.style.transform = d ? "translateX(" + -d + "px)" : ""; key.style.left = g.sw - d + 5 + "px"; key.style.width = Math.max(0, d - 10) + "px"; key.style.opacity = Math.max(0, Math.min(1, (d - 10) / 8)); key.classList.toggle("hit", p > .5);
     };
     var step = function (now) { t = Math.max(0, Math.min(END, t + dir * Math.max(0, Math.min(.05, (now - last) / 1000)))); last = now; draw(); el.classList.toggle("in", t >= END); raf = (dir > 0 ? t < END : t > 0) ? requestAnimationFrame(step) : 0; };
     var go = function (d) {
