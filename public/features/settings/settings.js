@@ -1,9 +1,10 @@
 /* Settings: one dialog for everything that can be set, and what there is to read about the app. HubSettings.open("look") opens it at a section; sync.js loads this file the
    first time someone asks for it. What a setting does stays where it was (themes.js, focus-timer.js, notes/app, offline.js, backup.js,
-   connect.js): this file only shows it and changes the same saved values. */
+   connect.js): this file only shows it and changes the same saved values.
+   The admin panel opens it too (admin.js). It has window.HubAdmin = { user(), signOut() } in place of an account, and only the sections in FOR. */
 (function () {
   "use strict";
-  var LS = window.localStorage, A = window.StudyHubSync, D = null, root, main, now = "", turn = 0, MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent), MOD = MAC ? "\u2318" : "Ctrl+", ALT = MAC ? "\u2325" : "Alt+";
+  var LS = window.localStorage, M = window.HubAdmin, A = M || window.StudyHubSync, FOR = /^(me|look)$/, D = null, root, main, now = "", turn = 0, MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent), MOD = MAC ? "\u2318" : "Ctrl+", ALT = MAC ? "\u2325" : "Alt+";
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var get = function (k, d) { try { var v = JSON.parse(LS.getItem(k)); return v && typeof v === "object" ? v : d; } catch (e) { return d; } }, str = function (k) { try { return LS.getItem(k) || ""; } catch (e) { return ""; } };
   var put = function (k, v) { try { if (v === "") LS.removeItem(k); else LS.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
@@ -98,7 +99,7 @@
   var S = [
     ["me", "Account", function () {
       var u = A.user(); if (!u) { row("You\u2019re not signed in", "Your notes stay in this browser", btn("Sign in", function () { A.signIn(); }, "go")); return; }
-      var me = el("div", "me", (/^https:/.test(u.picture || "") ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(u.picture) + '">' : "<i>" + esc((u.name || u.email || "?")[0]) + "</i>") + "<span><b>" + esc(u.name || "") + "</b><small>" + esc(u.email || "") + "</small></span>"); main.appendChild(me); myName(me, u);
+      var me = el("div", "me", (/^https:/.test(u.picture || "") ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(u.picture) + '">' : "<i>" + esc((u.name || u.email || "?")[0]) + "</i>") + "<span><b>" + esc(u.name || "") + "</b><small>" + esc(u.email || "") + "</small></span>"); main.appendChild(me); if (M) return void row("Sign out", "", btn("Sign out", function () { close(); M.signOut(); })); myName(me, u);
       row("Wrapped", "Your year in study", btn("Open", function () { close(); A.wrapped(); }));
       row("Sign out", "Your notes stay in your account", btn("Sign out", function (b) { b.disabled = true; A.signOut(); }));
       row("Delete account", "Everything in it goes, for good", btn("Delete", function (b) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Delete everything?"; b.classList.add("bad"); setTimeout(function () { if (b.disabled) return; delete b.dataset.sure; b.textContent = "Delete"; b.classList.remove("bad"); }, 4000); return; } b.disabled = true; b.textContent = "Deleting\u2026"; A.signOut(true); }));
@@ -108,7 +109,7 @@
       row("Mode", "", seg("Mode", [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["", "System", "sys"]], L.mode(), function (v) { L.setMode(v); paintLooks(); }));
       var g = el("div", "lk", L.list.map(function (l) { return '<button type="button" data-v="' + l.id + '" title="' + esc(l.note) + '"><i></i><span>' + esc(l.name) + "</span></button>"; }).join("")); head("Theme"); main.appendChild(group(g, "Theme", L.now(), function (v) { L.choose(v); }));
       function paintLooks() { ink(); [].forEach.call(g.children, function (b, i) { var c = L.list[i].sw[L.dark() ? "d" : "l"], s = b.firstChild.style; s.setProperty("--a", c[0]); s.setProperty("--b", c[1]); s.setProperty("--c", L.list[i].id ? c[2] : c[1]); }); } paintLooks();
-      keycaps();
+      keycaps(); if (M) return;
       part("Switch sounds", !!get("hub-sound", {}).on, [["HubSound", "/shared/ui/sound.js"]], sounds);
       part("On-screen keyboard", !!document.querySelector(".kb"), function () { return import("/features/keyboard/keyboard.js"); }, function (box, m) { light(box, m.inside()); return { on: m.isOpen, set: function (v) { if (v !== m.isOpen()) m.open(toast); } }; });
       var dock = ["HubDock", "/shared/ui/dock-card.js"], pets = get("hub-pets", {});
@@ -171,9 +172,10 @@
   /* its styles, fetched with this file, so the dialog doesn't wait for them when it opens */
   var SHEET = null, HREF = "/features/settings/settings.css", KEYS = "/shared/styles/keycap.css"; if (window.CSSStyleSheet && "replaceSync" in CSSStyleSheet.prototype) Promise.all([KEYS, HREF].map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw r; return r.text(); }); })).then(function (t) { var s = new CSSStyleSheet(); s.replaceSync(t.join("\n")); SHEET = s; }).catch(function () { /* the link does it */ });
   function ink() { var h = root.host, d = window.HubLooks ? HubLooks.dark() : document.documentElement.getAttribute("data-theme") === "dark"; h.toggleAttribute("data-dark", d); h.toggleAttribute("data-ink", d && !getComputedStyle(document.documentElement).getPropertyValue("--hi").trim()); }
+  function has(s) { return (!M || FOR.test(s[0])) && (!s[3] || s[3]()); }
   function show(k, o) {
     if (k === "agents") { k = "ai"; o = "agents"; } if (/^(faq|privacy|terms|credits)$/.test(k)) { o = k; k = "about"; } if (k === "about" && now === k && goTo && main.querySelector(".jp")) return goTo(o || k);
-    var s = S.filter(function (x) { return x[0] === k && (!x[3] || x[3]()); })[0] || S[1]; now = s[0]; turn++; if (window.HubApp) HubApp.changed = null;
+    var s = S.filter(function (x) { return x[0] === k && has(x); })[0] || S[1]; now = s[0]; turn++; if (window.HubApp) HubApp.changed = null;
     [].forEach.call(root.querySelectorAll("nav button"), function (b) { if (b.dataset.s === now) { b.setAttribute("aria-current", "page"); b.scrollIntoView({ block: "nearest", inline: "center" }); } else b.removeAttribute("aria-current"); });
     main.textContent = ""; main.scrollTop = 0; root.host.replaceChildren(); main.appendChild(el("h2", "", s[1])); s[2](o);
   }
@@ -181,7 +183,7 @@
   function open(k, o) {
     if (D) return show(k || now, o);
     var host = el("div"), css = el("link"); root = host.attachShadow({ mode: "open" }); css.rel = "stylesheet"; css.href = HREF; if (!SHEET) { var kc = el("link"); kc.rel = "stylesheet"; kc.href = KEYS; root.append(kc); }
-    D = el("dialog", "", '<nav aria-label="Settings"><h1>Settings</h1>' + S.filter(function (s) { return !s[3] || s[3](); }).map(function (s) { return '<button type="button" data-s="' + s[0] + '">' + ic(s[0]) + s[1] + "</button>"; }).join("") + '</nav><main tabindex="-1"></main><button type="button" class="x" aria-label="Close" title="Close">' + ic("x") + "</button>");
+    D = el("dialog", "", '<nav aria-label="Settings"><h1>Settings</h1>' + S.filter(has).map(function (s) { return '<button type="button" data-s="' + s[0] + '">' + ic(s[0]) + s[1] + "</button>"; }).join("") + '</nav><main tabindex="-1"></main><button type="button" class="x" aria-label="Close" title="Close">' + ic("x") + "</button>");
     D.setAttribute("aria-label", "Settings"); main = D.querySelector("main"); HubStates.dress(root); if (SHEET) { root.adoptedStyleSheets = [SHEET]; root.append(D); } else root.append(css, D); document.body.appendChild(host); var d = D;
     d.addEventListener("click", function (e) { var a = e.composedPath().filter(function (x) { return x.tagName === "A"; })[0], to = a && !e.metaKey && !e.ctrlKey && a.origin === location.origin && /^\/(about|faq|privacy|terms|credits|connect)$/.exec(a.pathname); if (to) { e.preventDefault(); return show(to[1] === "connect" ? "agents" : to[1]); } var b = e.target.closest("[data-s]"); if (b) return show(b.dataset.s); if (e.target === d || e.target.closest(".x")) d.close(); });
     d.addEventListener("close", function () { D = null; turn++; if (window.HubApp) HubApp.changed = null; host.remove(); }); host.addEventListener("keydown", function (e) { e.stopPropagation(); }); /* the page has keys of its own */
