@@ -1,6 +1,6 @@
 /* The planets of the home page in 3D (WebGL): one small shader draws all of them on one hidden sheet, and each planet takes its own part of it, so that
    they stay ordinary links that can be pointed at, dragged and tabbed to. HomePlanets.make() gives draw(list, now, lite), or null where there is no WebGL.
-   In the list: { cv: canvas, z: size in px, seed: 0 to 1, rgb: colour, moons: colours }. The canvas is WIDE times as wide as its planet: moons go round it */
+   In the list: { cv: canvas, z: size in px, seed: 0 to 1, rgb: colour, moons: colours, turn: how far it is turned back }. The canvas is WIDE times as wide as its planet: moons go round it */
 (function () {
   "use strict";
   var WIDE = 1.56, COLS = 6;
@@ -38,7 +38,7 @@
       list.forEach(function (b) { b.px = Math.max(16, Math.round(b.z * WIDE * D)); cell = Math.max(cell, b.px); }); var w = COLS * cell, hi = Math.ceil(list.length / COLS) * cell; if (c.width < w || c.height < hi) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, hi); }
       g.uniform1f(U.lite, lite ? 1 : 0);
       list.forEach(function (b, i) {
-        var x = i % COLS * cell, y = Math.floor(i / COLS) * cell, m = [], mc = []; b.sx = x; b.sy = c.height - y - b.px; g.viewport(x, y, b.px, b.px); g.scissor(x, y, b.px, b.px); g.uniform3fv(U.C, b.rgb); g.uniform1f(U.S, b.seed); g.uniform1f(U.T, now * (.13 + b.seed * .12) + b.seed * 9); g.uniform1f(U.px, 1.1 * WIDE * 2 / b.px);
+        var x = i % COLS * cell, y = Math.floor(i / COLS) * cell, m = [], mc = []; b.sx = x; b.sy = c.height - y - b.px; g.viewport(x, y, b.px, b.px); g.scissor(x, y, b.px, b.px); g.uniform3fv(U.C, b.rgb); g.uniform1f(U.S, b.seed); g.uniform1f(U.T, now * (.13 + b.seed * .12) + b.seed * 9 - (b.turn || 0)); g.uniform1f(U.px, 1.1 * WIDE * 2 / b.px);
         for (var j = 0; j < 3; j++) { var a = now * .45 + j * 2.094 + b.seed * 6, t = b.moons[j]; m.push(Math.cos(a) * 1.32, -Math.sin(a) * .42 + Math.cos(a) * .22, Math.sin(a) * 1.25, t ? .19 : 0); mc = mc.concat(t || [0, 0, 0]); }
         g.uniform4fv(U.M, m); g.uniform3fv(U.MC, mc); g.drawArrays(g.TRIANGLES, 0, 3);
       });

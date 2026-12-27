@@ -12,7 +12,6 @@
     ai: '<path d="M12 3.5l2 6.5 6.5 2-6.5 2-2 6.5-2-6.5-6.5-2 6.5-2z"/>', act: '<rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01" />',
     write: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>', keys: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>',
     data: '<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>', about: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
-    "new": '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7 4.5S10 2.5 12 7c2-4.5 5-4 5-2.5S15 7 12 7"/>', faq: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.5M12 16.5h.01"/>', privacy: '<path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2.2 2.2L15.2 10"/>', terms: '<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M9.5 12h6M9.5 16h6"/>', credits: '<path d="M12 20s-7.5-4.5-7.5-10A4 4 0 0 1 12 7.5 4 4 0 0 1 19.5 10c0 5.5-7.5 10-7.5 10z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', moon: '<path d="M20.4 14.5A8.5 8.5 0 0 1 9.5 3.6a8.5 8.5 0 1 0 10.9 10.9z"/>', sys: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
   var ic = function (n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[n] + "</svg>"; };
@@ -80,8 +79,22 @@
   }
   /* something that is styled by the page: it stays outside the shadow root, and shows in the box */
   var slots = 0; function light(box, x) { var s = el("slot"); s.name = x.slot = "p" + ++slots; root.host.appendChild(x); box.appendChild(s); }
-  /* one of the pages about the app, written out here */
-  function page(k) { return function () { need("HubInfo", "/features/info/info.js", function () { var b = el("div"), go = function () { HubInfo.into(b, "/" + k).catch(function () { var n = el("div"); b.replaceWith(n); b = n; n.appendChild(HubStates.problem(new TypeError("no page"), function () { var m = el("div"); b.replaceWith(m); b = m; go(); })); }); }; main.appendChild(b); go(); }); }; }
+  /* the pages about the app, all written out one below the other, with their names on top to go to one. part: the one to begin at */
+  var ABOUT = [["about", "About"], ["faq", "Questions"], ["privacy", "Privacy"], ["terms", "Terms"], ["credits", "Credits"]], goTo = null;
+  function about(part) {
+    need("HubInfo", "/features/info/info.js", function () {
+      var at = null, bar = el("nav", "jp", ABOUT.map(function (x) { return '<button type="button" data-p="' + x[0] + '">' + x[1] + "</button>"; }).join("")), P = ABOUT.map(function (x) { var p = el("section", "inf", x[0] === "about" ? "" : "<h3>" + x[1] + "</h3>"), b = el("div"); p.dataset.p = x[0]; p.append(b); return { k: x[0], el: p, b: b }; });
+      bar.setAttribute("aria-label", "About"); main.append(bar); P.forEach(function (p) { main.append(p.el); fill(p); });
+      P[0].el.prepend(row("Take the tour", "", btn("Start", function () { try { sessionStorage.setItem("hub-tour", "{}"); } catch (e) { return fail(); } location.href = "/projects"; })), row("What\u2019s new", "", btn("Play", function () { close(); A.whatsNew(); })));
+      function fill(p) { HubInfo.into(p.b, "/" + p.k).then(keep, function () { var n = el("div"); p.b.replaceWith(n); p.b = n; n.appendChild(HubStates.problem(new TypeError("no page"), function () { var m = el("div"); p.b.replaceWith(m); p.b = m; fill(p); })); }); }
+      /* the ones above it still get longer while they load: it stays where it was asked for, until someone scrolls */
+      function keep() { if (at && bar.isConnected) { main.scrollTop = at === P[0] ? 0 : at.el.getBoundingClientRect().top - bar.getBoundingClientRect().bottom + main.scrollTop; } mark(); }
+      function mark() { var y = bar.getBoundingClientRect().bottom + 24, now = P[0]; P.forEach(function (p) { if (p.el.getBoundingClientRect().top <= y) now = p; }); if (main.scrollTop + main.clientHeight > main.scrollHeight - 4) now = P[4]; if (at) now = at; [].forEach.call(bar.children, function (b) { if (b.dataset.p === now.k) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); }); }
+      goTo = function (k) { at = P.filter(function (p) { return p.k === k; })[0] || P[0]; keep(); };
+      bar.addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) goTo(b.dataset.p); }); ["wheel", "touchmove", "keydown", "pointerdown"].forEach(function (t) { main.addEventListener(t, function (e) { if (bar.isConnected && !bar.contains(e.target)) at = null; }, { passive: true }); }); main.addEventListener("scroll", function () { if (bar.isConnected) mark(); }, { passive: true });
+      goTo(part);
+    });
+  }
   var S = [
     ["me", "Account", function () {
       var u = A.user(); if (!u) { row("You\u2019re not signed in", "Your notes stay in this browser", btn("Sign in", function () { A.signIn(); }, "go")); return; }
@@ -132,21 +145,18 @@
       var s = seg("Shortcuts for", [["note", "Notes"], ["les", "Lessons"]], o || "note", show); s.style.width = "max-content"; main.appendChild(s); main.appendChild(box); show(o || "note");
     }],
     ["data", "Data", function () {
+      /* how much of their storage is used (src/server/files/space.ts), and the files that aren't in the account yet */
+      if (window.StudyHubSync && StudyHubSync.user()) { var fr = el("div", "sto"), mb = function (b) { var m = b / 1048576; return !b ? "0 MB" : m >= 1024 ? +(m / 1024).toFixed(1) + " GB" : m >= 10 ? Math.round(m) + " MB" : m >= .1 ? +m.toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB"; }; main.appendChild(fr); var paintF = function () { HubStates.load(fr, { wait: "page", n: 3, small: true, get: function () { return load("HubFiles", "/shared/core/file-store.js").catch(function () { throw new TypeError("no script"); }).then(function () { return Promise.all([HubStates.fetch("/api/my-files"), HubFiles.loose()]); }); }, show: function (x) {
+        var was = main, j = x[0], full = j.used >= j.max, K = [["files", "Files"], ["notes", "Notes"], ["lessons", "Lessons"]]; main = fr; fr.innerHTML = '<p class="big"><b>' + mb(j.used) + "</b><span>of " + mb(j.max) + ' used</span></p><i class="bar kinds">' + K.map(function (k) { return j.by[k[0]] ? '<s class="' + k[0] + '" style="width:' + Math.min(100, 100 * j.by[k[0]] / Math.max(j.max, j.used)) + '%"></s>' : ""; }).join("") + '</i><p class="lg">' + K.map(function (k) { return '<span><i class="' + k[0] + '"></i>' + k[1] + " <b>" + mb(j.by[k[0]]) + "</b></span>"; }).join("") + '</p><p class="sub' + (full ? ' bad">Full. New files stay in this browser only. Notes are still saved.' : '">Each file can be up to ' + mb(j.one)) + "</p>";
+        if (x[1].length) { var b = btn("Save to my account", function () { b.disabled = true; HubFiles.claim().then(paintF); }); row(x[1].length + (x[1].length === 1 ? " file is" : " files are") + " only in this browser", "", b); } main = was; } }); }; paintF(); }
       var app = el("div"), more = [["LessonFormat", "/features/lessons/lesson-format.js"], ["LessonStore", "/features/lessons/lesson-store.js"], ["NoteClean", "/features/notes/note-clean.js"], ["HubBackup", "/shared/core/backup.js"]], ready = function (f) { return function () { more.reduce(function (p, x) { return p.then(function () { return load(x[0], x[1]); }); }, Promise.resolve()).then(f, function () { toast("That didn\u2019t load. Check your connection."); }); }; };
       row("Back up all notes", "Notes and folders in one file, without your files", btn("Download", ready(function () { HubBackup.save(toast); }))); var rs = btn("Choose a file", ready(function () { HubBackup.pick(toast); })); rs.addEventListener("pointerenter", ready(function () {}), { once: true }); row("Restore a backup", "Newer notes here are kept", rs);
       if (!window.spacebarDesktop) row("Get the app", "On your desktop, or from the browser", btn("Download", function () { load("HubDownload", "/features/download/download.js").then(function () { HubDownload.open(); }, fail); }));
       main.appendChild(app); var draw = function () { if (!app.isConnected) return; var was = main; main = app; app.textContent = ""; if (window.HubApp) HubApp.items().forEach(function (x) { row(x[1], "", btn(x[0] === "tick" ? "Update" : "Save", function () { x[2](); })); }); main = was; }; draw(); if (window.HubApp) HubApp.changed = draw;
       var n = 0, size = 0, k, v; for (var i = 0; i < LS.length; i++) { k = LS.key(i); v = LS.getItem(k) || ""; size += (k.length + v.length) * 2; if (/^hub-note-/.test(k)) try { if (!JSON.parse(v).trashed) n++; } catch (e) { /* a broken note isn't counted */ } }
       row("In this browser", n + (n === 1 ? " note, " : " notes, ") + (size > 1048576 ? (size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(size / 1024)) + " KB"));
-      if (window.StudyHubSync && StudyHubSync.user()) { var fr = el("div"); main.appendChild(fr); var paintF = function () { HubStates.load(fr, { wait: "list", n: 1, small: true, get: function () { return load("HubFiles", "/shared/core/file-store.js").catch(function () { throw new TypeError("no script"); }).then(function () { return Promise.all([HubStates.fetch("/api/my-files"), HubFiles.loose()]); }); }, show: function (x) {
-        var was = main, mb = function (b) { return b && b < 1048576 ? "under 1 MB" : Math.round(b / 1048576) + " MB"; }; main = fr; fr.textContent = ""; row("Files in your account", mb(x[0].used) + " of " + mb(x[0].max) + ", up to " + mb(x[0].one) + " each");
-        if (x[1].length) { var b = btn("Save to my account", function () { b.disabled = true; HubFiles.claim().then(paintF); }); row(x[1].length + (x[1].length === 1 ? " file is" : " files are") + " only in this browser", "", b); } main = was; } }); }; paintF(); }
     }],
-    ["about", "About", function () {
-      row("Take the tour", "", btn("Start", function () { try { sessionStorage.setItem("hub-tour", "{}"); } catch (e) { return fail(); } location.href = "/projects"; })); page("about")();
-    }],
-    ["new", "What\u2019s new", function () { need("HubNews", "/features/news/news.js", function () { var b = el("div"), x = el("div"); HubNews.into(x); light(b, x); row("With pictures", "", btn("Play", function () { close(); HubNews.open(); })); main.appendChild(b); }); }],
-    ["faq", "Questions", page("faq")], ["privacy", "Privacy", page("privacy")], ["terms", "Terms", page("terms")], ["credits", "Credits", page("credits")]
+    ["about", "About", about]
   ];
   /* a section that needs a script of its own: it shows that it's on its way, and has "Try again" when it doesn't come */
   function need(has, src, f) {
@@ -160,7 +170,7 @@
   var SHEET = null, HREF = "/features/settings/settings.css", KEYS = "/shared/styles/keycap.css"; if (window.CSSStyleSheet && "replaceSync" in CSSStyleSheet.prototype) Promise.all([KEYS, HREF].map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw r; return r.text(); }); })).then(function (t) { var s = new CSSStyleSheet(); s.replaceSync(t.join("\n")); SHEET = s; }).catch(function () { /* the link does it */ });
   function ink() { var h = root.host, d = window.HubLooks ? HubLooks.dark() : document.documentElement.getAttribute("data-theme") === "dark"; h.toggleAttribute("data-dark", d); h.toggleAttribute("data-ink", d && !getComputedStyle(document.documentElement).getPropertyValue("--hi").trim()); }
   function show(k, o) {
-    if (k === "agents") { k = "ai"; o = "agents"; }
+    if (k === "agents") { k = "ai"; o = "agents"; } if (/^(faq|privacy|terms|credits)$/.test(k)) { o = k; k = "about"; } if (k === "about" && now === k && goTo && main.querySelector(".jp")) return goTo(o || k);
     var s = S.filter(function (x) { return x[0] === k && (!x[3] || x[3]()); })[0] || S[1]; now = s[0]; turn++; if (window.HubApp) HubApp.changed = null;
     [].forEach.call(root.querySelectorAll("nav button"), function (b) { if (b.dataset.s === now) { b.setAttribute("aria-current", "page"); b.scrollIntoView({ block: "nearest", inline: "center" }); } else b.removeAttribute("aria-current"); });
     main.textContent = ""; main.scrollTop = 0; root.host.replaceChildren(); main.appendChild(el("h2", "", s[1])); s[2](o);

@@ -1,10 +1,11 @@
 import { currentUser } from "@/server/auth/auth";
 import { publish } from "@/server/core/bus";
 import { json, limit, originAllowed } from "@/server/core/guard";
-import { dropFile, FILE_ID, keepFile, listFiles, maxAll, maxOne, metaOf, openFile, setMeta, usedBy } from "@/server/files/user-files";
+import { dropFile, FILE_ID, keepFile, listFiles, maxOne, metaOf, openFile, setMeta } from "@/server/files/user-files";
+import { spaceOf } from "@/server/files/space";
 
 /* The files of the person who is signed in, for all their devices (src/server/files/user-files.ts, public/shared/core/file-store.js).
-   GET             { files, used, max, one }     GET ?id=   what is in one
+   GET             { files, used, max, by, one }     GET ?id=   what is in one. used, max and by are all of their storage (src/server/files/space.ts)
    PUT             body = the file, header x-file = what it is (JSON, URI-encoded: names stay out of the address)
    PATCH { … }     its name, folder or bin changed        DELETE { id }   gone for good
    The header x-page says which page did it, so that one doesn't fetch its own change. */
@@ -14,7 +15,7 @@ const tell = (req: Request, user: string) => publish(`u:${user}`, { t: "files", 
 export async function GET(req: Request): Promise<Response> {
   const user = currentUser(req); if (!user) return json({ error: "signed out" }, 401);
   const id = new URL(req.url).searchParams.get("id"), slow = limit(req, id === null ? "my-files" : "my-files-get", id === null ? 120 : 600); if (slow) return slow;
-  if (id === null) return json({ files: await listFiles(user.id), used: usedBy(user.id), max: maxAll(), one: maxOne() });
+  if (id === null) { const files = await listFiles(user.id); return json({ files, ...spaceOf(user.id), one: maxOne() }); }
   const f = FILE_ID.test(id) ? await openFile(user.id, id) : null; if (!f) return json({ error: "gone" }, 404);
   /* always handed over as a download: nothing in here is ever opened as a page of this site */
   return new Response(f.body, { headers: { "content-type": f.row.type, "content-length": String(f.size), "x-v": String(f.row.v), "content-disposition": "attachment", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, no-store, no-transform" } });

@@ -3,7 +3,9 @@ import { statSync, statfsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { dataDir, getDb } from "@/server/core/db";
-import { allSettings } from "@/server/core/settings";
+import { used } from "@/server/ai/credits";
+import { allSettings, limitsOf, setting } from "@/server/core/settings";
+import { SPACE, SPACE_ALL, spaceOf } from "@/server/files/space";
 import { flushRequests } from "@/server/ai/usage";
 
 type R = Record<string, unknown>;
@@ -34,6 +36,13 @@ const dbSize = () => fileSize("hub.db") + fileSize("hub.db-wal");
 const aiDays = (s: Span) => byDay(s, all(`SELECT ${dayOf(s)} AS d, tool AS k, COUNT(*) AS n FROM ai_log WHERE t >= ? GROUP BY 1, 2`, s.from));
 const reqDays = (s: Span) => byDay(s, all(`SELECT ${dayOf(s, "h * 3600000")} AS d, CASE WHEN route LIKE '/api/%' THEN 'api' WHEN route IN ('files', 'not found') THEN 'files' ELSE 'pages' END AS k, SUM(n) AS n FROM req_log WHERE h >= ? GROUP BY 1, 2`, Math.floor(s.from / 36e5)));
 
+/** What takes the space, of one person or of everyone: by kind, as space.ts counts it. */
+function kinds(id?: string): { k: string; n: number }[] {
+  const who = id === undefined ? "user_id" : "?1", a = id === undefined ? [] : [id], kv = all<{ k: string; n: number }>(`SELECT ${KIND} AS k, SUM(${SIZE}) AS n FROM kv WHERE user_id = ${who} AND value IS NOT NULL GROUP BY 1`, ...a);
+  const s = one<{ files: number; notes: number; lessons: number }>(`SELECT ${SPACE.files(who)} AS files, ${SPACE.notes(who)} AS notes, ${SPACE.lessons(who)} AS lessons`, ...a);
+  return [...kv, { k: "files", n: s.files }, { k: "lessons", n: s.lessons }, { k: "sheets", n: s.notes - kv.reduce((n, r) => n + r.n, 0) }].filter((r) => r.n > 0);
+}
+
 const VIEWS: Record<string, (s: Span, q: URLSearchParams) => unknown> = {
   overview(s) {
     flushRequests();
@@ -45,21 +54,21 @@ const VIEWS: Record<string, (s: Span, q: URLSearchParams) => unknown> = {
       ai: one("SELECT COUNT(*) AS n, COALESCE(SUM(status = 0), 0) AS failed, COALESCE(SUM(tin), 0) + COALESCE(SUM(tout), 0) AS tokens FROM ai_log WHERE t >= ?", s.from),
       req: one("SELECT COALESCE(SUM(n), 0) AS n, COALESCE(SUM(err), 0) AS err FROM req_log WHERE h >= ?", Math.floor(s.from / 36e5)),
       aiDays: aiDays(s), reqDays: reqDays(s),
-      kinds: all(`SELECT ${KIND} AS k, SUM(${SIZE}) AS n FROM kv WHERE value IS NOT NULL GROUP BY 1`), pics: one<{ n: number }>("SELECT COALESCE(SUM(LENGTH(data)), 0) AS n FROM share_files").n,
+      kinds: kinds(), pics: one<{ n: number }>("SELECT COALESCE(SUM(LENGTH(data)), 0) AS n FROM share_files").n,
       people: all("SELECT u.id, u.name, u.email, u.picture, (SELECT MAX(st) FROM kv WHERE user_id = u.id) AS last FROM users u ORDER BY last DESC LIMIT 6"),
     };
   },
   users(s) {
-    return { users: all(`SELECT u.id, u.name, u.email, u.picture, u.created, u.seen, k.last, COALESCE(k.size, 0) AS size, COALESCE(k.notes, 0) AS notes, COALESCE(a.n, 0) AS ai, COALESCE(a.tok, 0) AS tokens
-      FROM users u LEFT JOIN (SELECT user_id, MAX(st) AS last, SUM(CASE WHEN value IS NULL THEN 0 ELSE ${SIZE} END) AS size, SUM(CASE WHEN key LIKE 'hub-note-%' AND value IS NOT NULL THEN 1 ELSE 0 END) AS notes FROM kv GROUP BY user_id) k ON k.user_id = u.id
+    return { users: all(`SELECT u.id, u.name, u.email, u.picture, u.created, u.seen, k.last, ${SPACE_ALL("u.id")} AS size, COALESCE(k.notes, 0) AS notes, COALESCE(a.n, 0) AS ai, COALESCE(a.tok, 0) AS tokens
+      FROM users u LEFT JOIN (SELECT user_id, MAX(st) AS last, SUM(CASE WHEN key LIKE 'hub-note-%' AND value IS NOT NULL THEN 1 ELSE 0 END) AS notes FROM kv GROUP BY user_id) k ON k.user_id = u.id
       LEFT JOIN (SELECT user_id, COUNT(*) AS n, COALESCE(SUM(tin), 0) + COALESCE(SUM(tout), 0) AS tok FROM ai_log WHERE t >= ? GROUP BY user_id) a ON a.user_id = u.id ORDER BY k.last DESC`, s.from) };
   },
   user(s, q) {
     const id = q.get("id") ?? "", user = one("SELECT id, name, email, picture, created, seen FROM users WHERE id = ?", id);
     if (!user) return null;
     return {
-      user, last: one<{ n: number }>("SELECT MAX(st) AS n FROM kv WHERE user_id = ?", id).n, sessions: one<{ n: number }>("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires > ?", id, Date.now()).n,
-      shares: one<{ n: number }>("SELECT COUNT(*) AS n FROM shares WHERE user_id = ?", id).n, kinds: all(`SELECT ${KIND} AS k, SUM(${SIZE}) AS n FROM kv WHERE user_id = ? AND value IS NOT NULL GROUP BY 1`, id),
+      user, limits: limitsOf(id), space: spaceOf(id), credits: used(id), last: one<{ n: number }>("SELECT MAX(st) AS n FROM kv WHERE user_id = ?", id).n, sessions: one<{ n: number }>("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires > ?", id, Date.now()).n,
+      shares: one<{ n: number }>("SELECT COUNT(*) AS n FROM shares WHERE user_id = ?", id).n, kinds: kinds(id),
       aiDays: byDay(s, all(`SELECT ${dayOf(s)} AS d, tool AS k, COUNT(*) AS n FROM ai_log WHERE t >= ? AND user_id = ? GROUP BY 1, 2`, s.from, id)), notes: notes("AND k.user_id = ?", id),
     };
   },
@@ -86,8 +95,8 @@ const VIEWS: Record<string, (s: Span, q: URLSearchParams) => unknown> = {
   storage() {
     const fs = (() => { try { const f = statfsSync(/* turbopackIgnore: true */ dataDir()); return { free: f.bavail * f.bsize, total: f.blocks * f.bsize }; } catch { return null; } })(), m = process.memoryUsage();
     return {
-      db: fileSize("hub.db"), wal: fileSize("hub.db-wal"), disk: fs, kinds: all(`SELECT ${KIND} AS k, SUM(${SIZE}) AS n, COUNT(*) AS c FROM kv WHERE value IS NOT NULL GROUP BY 1`), pics: one("SELECT COALESCE(SUM(LENGTH(data)), 0) AS n, COUNT(*) AS c FROM share_files"), files: one("SELECT COALESCE(SUM(size), 0) AS n, COUNT(*) AS c FROM user_files WHERE gone = 0"),
-      users: all(`SELECT u.id, u.name, u.email, SUM(${SIZE}) AS size FROM kv JOIN users u ON u.id = user_id WHERE value IS NOT NULL GROUP BY u.id ORDER BY size DESC LIMIT 12`), limit: 40_000_000,
+      db: fileSize("hub.db"), wal: fileSize("hub.db-wal"), disk: fs, kinds: kinds(), pics: one("SELECT COALESCE(SUM(LENGTH(data)), 0) AS n, COUNT(*) AS c FROM share_files"), files: one("SELECT COALESCE(SUM(size), 0) AS n, COUNT(*) AS c FROM user_files WHERE gone = 0"),
+      users: all(`SELECT u.id, u.name, u.email, ${SPACE_ALL("u.id")} AS size, COALESCE((SELECT value FROM user_limits WHERE user_id = u.id AND key = 'filesMb'), ${setting("filesMb")}) * 1048576 AS max FROM users u ORDER BY size DESC LIMIT 12`),
       server: { up: process.uptime(), node: process.version, rss: m.rss, heap: m.heapUsed, load: os.loadavg()[0], cpus: os.cpus().length, memFree: os.freemem(), memTotal: os.totalmem() },
     };
   },

@@ -96,7 +96,7 @@
             if (x.ok) return change(r.id, function (n) { n.up = ver(r); n.mu = r.updated; if (!n.v) n.v = n.up; });
             return x.json().catch(function () { return {}; }).then(function (j) {
               if (j.why === "gone") { changed = true; return drop(r.id); }
-              if (j.why === "full") { H.full = true; stop = true; tell("full", "Your " + Math.round(H.max / MB) + " MB for files is full. New files stay in this browser only."); }
+              if (j.why === "full") { H.full = true; stop = true; tell("full", "Your " + Math.round(H.max / MB) + " MB of storage is full. New files stay in this browser only."); }
               if (j.why === "disk") { H.full = true; stop = true; tell("disk", "There is no room to save files right now. New ones stay in this browser only."); }
             });
           }); }); }, Promise.resolve());

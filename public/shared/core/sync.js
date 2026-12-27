@@ -218,7 +218,7 @@
   /* ---------- the account button and its menu ---------- */
   var flash = /[?&]signin=failed/.test(location.search) ? "Sign-in didn't finish. Try again." : "";
   var box, btn, menu, gear, SV = function (p) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + "</svg>"; };
-  var MI = { gear: SV('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-2.8 1.2v.1a2 2 0 1 1-4 0V21a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.9l.1-.1A1.7 1.7 0 0 0 3 14h-.1a2 2 0 1 1 0-4H3a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.9-2.8l.1.1A1.7 1.7 0 0 0 10 3v-.1a2 2 0 1 1 4 0V3a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.9l-.1.1A1.7 1.7 0 0 0 21 10h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/>'), wrap: SV('<path d="M12 3.5l2 6.5 6.5 2-6.5 2-2 6.5-2-6.5-6.5-2 6.5-2z"/>'), out: SV('<path d="M10 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4M15 8l4 4-4 4M19 12H9.5"/>') };
+  var MI = { gear: SV('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-2.8 1.2v.1a2 2 0 1 1-4 0V21a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.9l.1-.1A1.7 1.7 0 0 0 3 14h-.1a2 2 0 1 1 0-4H3a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.9-2.8l.1.1A1.7 1.7 0 0 0 10 3v-.1a2 2 0 1 1 4 0V3a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.9l-.1.1A1.7 1.7 0 0 0 21 10h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/>'), news: SV('<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7 4.5S10 2.5 12 7c2-4.5 5-4 5-2.5S15 7 12 7"/>'), out: SV('<path d="M10 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4M15 8l4 4-4 4M19 12H9.5"/>') };
   var G = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.500" r="4"/><path d="M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/></svg>';
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   function build() {
@@ -227,7 +227,7 @@
     var st = document.createElement("style");
     st.textContent =
       ".acct{position:relative;display:inline-flex;gap:8px;align-items:stretch}" +
-      ".acct-btn{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.acct-btn svg{width:16px;height:16px;flex:none}" +
+      ".acct-btn{position:relative;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.acct.news .acct-btn::after,.acct.news [data-acct=news]::after{content:\"\";flex:none;width:9px;height:9px;border-radius:50%;background:#ff5a3c}.acct.news .acct-btn::after{position:absolute;right:-3px;top:-3px;width:11px;height:11px;box-sizing:content-box;border:2px solid var(--bg,#fff)}.acct.news [data-acct=news]::after{margin-left:auto}.acct-btn svg{width:16px;height:16px;flex:none}" +
       ".hub-ctl .acct-gear{display:inline-grid;place-items:center;flex:none;width:40px;min-width:40px;padding:0}.hub-ctl .acct-gear svg{width:18px;height:18px}.acct-gear[hidden]{display:none!important}" +
       ".acct .notes-btn{flex:none;width:auto;min-width:40px;aspect-ratio:1;padding:0!important;margin:0;display:inline-grid;place-items:center;text-decoration:none;color:var(--ink,#000)}.acct .notes-btn svg{width:19px;height:19px;display:block}.slidebar .acct .notes-btn{border-radius:var(--kr,7px)!important}" +
       ".acct-av{width:22px;height:22px;border-radius:50%;flex:none;object-fit:cover;background:var(--ink,#000);color:var(--bg,#fff);display:inline-grid;place-items:center;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0}" +
@@ -256,7 +256,7 @@
     menu.addEventListener("click", function (e) {
       var a = e.target.closest("[data-acct]"); if (!a) return; var k = a.dataset.acct;
       if (k === "out") { a.disabled = true; a.style.opacity = 0.5; return signOut(); }
-      open(false); if (k === "ai") api.settings("ai");
+      open(false); if (k === "ai") api.settings("ai"); if (k === "news") api.whatsNew();
     });
     /* composedPath: opening redraws the button, so the clicked element may no longer be inside it */
     document.addEventListener("click", function (e) { if (!menu.hidden && (e.composedPath ? e.composedPath().indexOf(box) < 0 : !box.contains(e.target))) open(false); });
@@ -272,7 +272,9 @@
     if (window.HubWrapped) return HubWrapped.open(); var need = [["NoteClean", "/features/notes/note-clean.js"], ["PetArt", "/features/focus/pet-art.js"], ["HubWrapped", "/features/focus/wrapped.js"]].filter(function (x) { return !window[x[0]]; });
     wait(need.reduce(function (p, x) { return p.then(function () { return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = x[1]; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }); }, Promise.resolve())).then(function () { HubWrapped.open(); }, function () { toast("That didn\u2019t load. Check your connection."); });
   }
-  /* Settings (settings.js), at a section: me, look, ai, act, write, keys, data, about, faq, privacy, terms or credits. "agents" is a part of ai */
+  /* What\u2019s new (news.js). news(true): there is something they haven\u2019t seen */
+  var fresh = false; api.whatsNew = function () { need("HubNews", "/features/news/news.js", function () { HubNews.open(); }); }; api.news = function (v) { fresh = v; if (box) box.classList.toggle("news", !!(fresh && user)); };
+  /* Settings (settings.js), at a section: me, look, ai, act, write, keys, data or about. "agents" is a part of ai; faq, privacy, terms and credits are parts of about */
   api.settings = function (k, o) { need("HubSelect", "/shared/ui/select.js", function () { need("HubStates", "/shared/ui/states.js", function () { need("HubSettings", "/features/settings/settings.js", function () { HubSettings.open(k, o); }); }); }); };
   /* the on-screen keyboard, when it was left open */
   addEventListener("load", function () { try { if (window.top !== window.self || !localStorage.getItem("sync:keyboard")) return; } catch (e) { return; } import("/features/keyboard/keyboard.js").then(function (m) { if (!m.isOpen()) m.open(); }).catch(function () { /* no connection */ }); });
@@ -303,7 +305,7 @@
   function paint() {
     mark();
     if (!box) return;
-    box.hidden = !enabled && !user; if (box.hidden) box.after(gear); else btn.after(gear);
+    box.classList.toggle("news", !!(fresh && user)); box.hidden = !enabled && !user; if (box.hidden) box.after(gear); else btn.after(gear);
     if (!user) { btn.innerHTML = G + "<span>Sign in</span>"; btn.setAttribute("aria-label", "Sign in to save your work"); btn.removeAttribute("aria-expanded"); menu.hidden = true; return; }
     var first = (user.name || user.email || "?").split(" ")[0];
     var av = user.picture ? '<img class="acct-av" alt="" referrerpolicy="no-referrer" src="' + esc(user.picture) + '">' : '<span class="acct-av">' + esc(first[0]) + "</span>";
@@ -311,7 +313,7 @@
     btn.setAttribute("aria-label", "Account: " + (user.name || user.email));
     btn.setAttribute("aria-expanded", menu.hidden ? "false" : "true");
     var it = function (k, t) { return '<button type="button" data-acct="' + k + '">' + MI[k] + t + "</button>"; };
-    menu.innerHTML = '<div class="acct-who"><b>' + esc(user.name) + "</b><small>" + esc(user.email) + '</small></div><button type="button" class="acct-cr" data-acct="ai">' + (cr ? crRow() : "") + "</button><hr>" + it("out", "Sign out");
+    menu.innerHTML = '<div class="acct-who"><b>' + esc(user.name) + "</b><small>" + esc(user.email) + '</small></div><button type="button" class="acct-cr" data-acct="ai">' + (cr ? crRow() : "") + "</button><hr>" + it("news", "What\u2019s new") + it("out", "Sign out");
   }
   function toast(t) {
     var d = document.createElement("div"); d.className = "acct-toast"; d.setAttribute("role", "status"); d.textContent = t;
