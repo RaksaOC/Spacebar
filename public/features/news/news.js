@@ -1,6 +1,7 @@
 (function () {
   "use strict";
   var NEWS = [
+    { id: "2026-12-27c", items: [["Many cursors", "Ctrl D", "#54a9ff"], ["Move a line", "Alt \u2191", "#63d39b"], ["All commands", "F1", "#ffc24a"], ["Brackets close", "( )", "#ff8ac2"]] },
     { id: "2026-12-27b", items: [["Numbers in Steps", "12.5", "#63d39b"], ["Check my work", "\u2713", "#ff8ac2"], ["50 formulas", "\u0394v", "#ffc24a"]] },
     { id: "2026-12-27", items: [["Steps", "/steps", "#54a9ff"]] },
     { id: "2026-12-26", big: true, items: [

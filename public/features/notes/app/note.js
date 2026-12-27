@@ -103,7 +103,7 @@ NotesApp.part(function (App) {
     pickNext();
   }
   function openNote(id, fresh, opt) {
-    App.sugClose(); App.closeSteps(); App.lastSpot = null; if (!App.cur || App.cur.id !== id) { App.DOM.u = []; App.DOM.r = []; } if (App.IMG) App.IMG.pick(null); if (App.TBL) App.TBL.clear();
+    App.sugClose(); App.closeSteps(); App.manyEnd(); App.lastSpot = null; if (!App.cur || App.cur.id !== id) { App.DOM.u = []; App.DOM.r = []; App.DOM.now = null; App.DOM.busy = false; } if (App.IMG) App.IMG.pick(null); if (App.TBL) App.TBL.clear();
     if (App.cur && App.cur.id !== id) leaveCurrent();
     var n = App.N[id]; if (!n) return showBlank();
     if (App.PANE && id !== App.PANE) { App.PANE = id; try { parent.StudyHubNotes.paneTo(window, id); } catch (x) {} }
@@ -258,8 +258,8 @@ NotesApp.part(function (App) {
     App.IMG.refresh(); App.TBL.refresh();
   }, 0);
   /* code blocks: a bar with Run on each one, output underneath (coderun.js) */
-  var code = App.code = HubCode.attach({ ed: function () { return App.ed; }, paper: $("#paper"), toast: toast, onLang: function () { onEdit(); } });
-  function onEdit() { if (!App.cur || App.cur.trashed) return; if (!App.DOM.on) { App.DOM.u = []; App.DOM.r = []; } App.liftLists(); App.liftImages(); App.dirty = true; paintStatus(); saveSoon(); App.paintEmpty(); App.paintFootSoon(); App.outlineSoon(); }
+  var code = App.code = HubCode.attach({ ed: function () { return App.ed; }, paper: $("#paper"), toast: toast, onLang: function () { onEdit(); }, onDelete: function (pre) { App.dropCode(pre); } });
+  function onEdit() { if (!App.cur || App.cur.trashed) return; App.typedStep(); App.liftLists(); App.liftImages(); App.dirty = true; paintStatus(); saveSoon(); App.paintEmpty(); App.paintFootSoon(); App.outlineSoon(); }
   function paintStatus() { var s = $("#status"); s.classList.toggle("dirty", App.dirty); s.querySelector("span").textContent = !App.cur ? "" : App.dirty ? "Saving…" : "Saved"; s.hidden = !App.cur; }
   function trashNote(id) {
     var n = App.N[id]; if (!n) return;

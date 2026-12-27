@@ -2,7 +2,7 @@
    Python (numpy, pandas, matplotlib and more come along when imported), JavaScript, Lua, Ruby, PHP, R, C and C++ run in this browser, in
    runner.html: a sandboxed frame that can't touch the page or the account. Nothing is sent to our server. HubCode.cad reads CAD drawings there too.
    The bars and output sit in a layer over the note, never in its text, so they are not saved, copied or undone.
-   HubCode.attach({ ed: function () { return element; }, paper, readOnly, onLang(pre), toast }) -> { refresh, clear } */
+   HubCode.attach({ ed: function () { return element; }, paper, readOnly, onLang(pre), onDelete(pre), toast }) -> { refresh, clear } */
 (function () {
   "use strict";
   var PY = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/", CACHE = "hub-python-314.0.8", NPM = "https://cdn.jsdelivr.net/npm/";
@@ -14,7 +14,7 @@
   var RUNS = { py: 1, js: 1, sql: 1, lua: 1, ruby: 1, php: 1, c: 1, cpp: 1, r: 1 }; if (!SHARE) RUNS.ts = RUNS.html = 1;
   /* SQL runs in Python's own small database: every statement in turn, a table for what it finds */
   var SQL = 'import sqlite3 as _s\ndef _go(src):\n    db = _s.connect(":memory:"); buf = ""\n    def show(c):\n        if not c.description: return\n        h = [d[0] for d in c.description]; R = c.fetchmany(501); n = len(R); R = [["NULL" if v is None else str(v) for v in r] for r in R[:500]]\n        w = [min(60, max([len(h[i])] + [len(r[i]) for r in R])) for i in range(len(h))]; line = lambda r: "  ".join(v[:60].ljust(w[i]) for i, v in enumerate(r)).rstrip()\n        print(line(h)); print("  ".join("-" * x for x in w)); [print(line(r)) for r in R]; print("(%s row%s)\\n" % ("more than 500" if n > 500 else n, "" if n == 1 else "s"))\n    for ch in src:\n        buf += ch\n        if ch == ";" and _s.complete_statement(buf):\n            if buf.strip(" \\n\\t;"): show(db.execute(buf))\n            buf = ""\n    if buf.strip(" \\n\\t;"): show(db.execute(buf))\ntry:\n    _go(__SRC__)\nexcept _s.Error as e:\n    import sys; print("SQL: " + str(e), file=sys.stderr)\n';
-  var IC = { play: '<path d="M7 4.5l12 7.5-12 7.5z" fill="currentColor" stroke="none"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>', copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>' };
+  var IC = { play: '<path d="M7 4.5l12 7.5-12 7.5z" fill="currentColor" stroke="none"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>', copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>' };
   var svg = function (k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + "</svg>"; };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   function css() {
@@ -97,6 +97,7 @@
       bar.addEventListener("click", function (e) {
         var b = e.target.closest("[data-c]"); if (!b) return;
         if (b.dataset.c === "copy") { navigator.clipboard && navigator.clipboard.writeText(codeOf(pre)).then(function () { o.toast("Copied"); }); }
+        if (b.dataset.c === "del") { halt(pre, s); o.onDelete(pre); }
         if (b.dataset.c === "run") { if (s.job) halt(pre, s); else { s.answers = []; go(pre, s); } }
       });
       bar.addEventListener("change", function (e) { if (e.target.tagName !== "HUB-SELECT") return; pre.setAttribute("data-lang", e.target.value); if (o.onLang) o.onLang(pre); s.lang = ""; refresh(); });
@@ -104,7 +105,7 @@
     }
     function paintBar(pre, s) {
       var l = langOf(pre), k = l + (s.job ? 1 : 0); if (s.lang === k) return; s.lang = k;
-      s.bar.innerHTML = (o.readOnly ? '<span class="cr-lang">' + NAMES[l] + "</span>" : '<hub-select class="cr-lang" aria-label="Language">' + ["Common", "More"].map(function (g, i) { var K = Object.keys(NAMES); return '<optgroup label="' + g + '">' + (i ? K.slice(COMMON).sort(function (a, b) { return NAMES[a].localeCompare(NAMES[b]); }) : K.slice(0, COMMON)).map(function (x) { return '<option value="' + x + '"' + (x === l ? " selected" : "") + ">" + NAMES[x] + "</option>"; }).join("") + "</optgroup>"; }).join("") + "</hub-select>") + '<span class="sp"></span><button type="button" data-c="copy" aria-label="Copy the code" title="Copy">' + svg("copy") + "</button>" +
+      s.bar.innerHTML = (o.readOnly ? '<span class="cr-lang">' + NAMES[l] + "</span>" : '<hub-select class="cr-lang" aria-label="Language">' + ["Common", "More"].map(function (g, i) { var K = Object.keys(NAMES); return '<optgroup label="' + g + '">' + (i ? K.slice(COMMON).sort(function (a, b) { return NAMES[a].localeCompare(NAMES[b]); }) : K.slice(0, COMMON)).map(function (x) { return '<option value="' + x + '"' + (x === l ? " selected" : "") + ">" + NAMES[x] + "</option>"; }).join("") + "</optgroup>"; }).join("") + "</hub-select>") + '<span class="sp"></span><button type="button" data-c="copy" aria-label="Copy the code" title="Copy">' + svg("copy") + "</button>" + (o.onDelete && !o.readOnly ? '<button type="button" data-c="del" aria-label="Delete the code block" title="Delete">' + svg("trash") + "</button>" : "") +
         (!RUNS[l] ? "" : '<button type="button" class="cr-run' + (s.job ? " stop" : "") + '" data-c="run" title="' + (s.job ? "Stop" : "Run (Ctrl/\u2318 + Enter)") + '">' + svg(s.job ? "stop" : "play") + (s.job ? "Stop" : "Run") + "</button>");
     }
     function outBox(pre, s) {
