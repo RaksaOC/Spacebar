@@ -19,7 +19,7 @@
             id, with its pictures (lesson_files) and earlier versions (lesson_versions). src/server/lessons/lesson.ts reads and writes them
    credits  how much AI an account has used in a month (src/server/ai/credits.ts)
    agents, oauth_clients, oauth_codes   apps and agents a user connected, and the ones waiting to be (src/server/auth/oauth.ts)
-   settings    the limits an admin changed (src/server/core/settings.ts)
+   settings, user_limits   the limits an admin changed, for everyone and for one person (src/server/core/settings.ts)
    admins, admin_sessions, admin_log   the admin panel's own accounts, and what they did (src/server/admin/admin.ts)
    ai_log, req_log   how much the AI tools and the pages are used, never what was written (src/server/ai/usage.ts) */
 import { DatabaseSync } from "node:sqlite";
@@ -121,6 +121,8 @@ export function getDb(): DatabaseSync {
       access TEXT UNIQUE, access_exp INTEGER NOT NULL, refresh TEXT UNIQUE, refresh_old TEXT, created INTEGER NOT NULL, used INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS agents_user ON agents(user_id);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS user_limits (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, key TEXT NOT NULL, value INTEGER NOT NULL, PRIMARY KEY (user_id, key)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS admins (email TEXT PRIMARY KEY, hash TEXT NOT NULL, created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS admin_sessions (
       hash TEXT PRIMARY KEY, email TEXT NOT NULL REFERENCES admins(email) ON DELETE CASCADE, created INTEGER NOT NULL, expires INTEGER NOT NULL);

@@ -1,6 +1,6 @@
 /* Search the open project: one bar in the middle, like the one on the projects page. Typing finds folders, notes and files by their words;
    Enter opens the row chosen with the arrows, and with none chosen asks the AI, whose answer comes in a box under the bar (ask-all.js).
-   HubFind.open({ name, rows(v) -> [{ icon, name, side, go }], only(id), go(src) }), called by notes/app */
+   HubFind.open({ name, rows(v) -> [{ icon, name, side, go }], only(id), go(src) }), called by notes/app. With plain: true it only lists, and Enter opens the first row (palette.js) */
 (function () {
   "use strict";
   var D = null;
@@ -15,22 +15,22 @@
   document.head.appendChild(css);
   function need(has, src) { return window[has] ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
   function open(o) {
-    if (D) return; var d = D = document.createElement("dialog"), pick = -1, L = [], ans = null; d.className = "fd"; d.setAttribute("aria-label", "Search " + o.name);
+    if (D) return; var d = D = document.createElement("dialog"), pick = -1, L = [], ans = null, went = false; d.className = "fd"; d.setAttribute("aria-label", "Search " + o.name);
     d.innerHTML = '<div class="fd-in"><form role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="text" maxlength="200" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="fd-l"><button title="Ask the AI (Enter)">Ask</button></form><div class="fd-l" id="fd-l" role="listbox" aria-label="Found"></div></div><div hidden></div>';
-    var q = d.querySelector("input"), list = d.querySelector(".fd-l"), box = d.lastChild; q.placeholder = "Search or ask " + o.name; q.setAttribute("aria-label", q.placeholder);
+    var q = d.querySelector("input"), list = d.querySelector(".fd-l"), box = d.lastChild; q.placeholder = o.plain ? o.name : "Search or ask " + o.name; if (o.plain) { d.setAttribute("aria-label", o.name); d.querySelector("form button").remove(); } q.setAttribute("aria-label", q.placeholder);
     var word = function () { return q.value.replace(/\s+/g, " ").trim(); };
     function mark() { q.removeAttribute("aria-activedescendant"); [].forEach.call(list.children, function (r, i) { r.setAttribute("aria-selected", i === pick); if (i === pick) { r.scrollIntoView({ block: "nearest" }); q.setAttribute("aria-activedescendant", r.id); } }); }
     function find() {
-      pick = -1; L = o.rows(word()); list.hidden = !L.length || (!word() && !box.hidden); q.setAttribute("aria-expanded", String(!list.hidden));
-      list.replaceChildren.apply(list, L.map(function (x, i) { var r = document.createElement("div"), b = document.createElement("b"); r.className = "fd-r"; r.id = "fd-" + i; r.setAttribute("role", "option"); r.innerHTML = x.icon; b.textContent = x.name; r.appendChild(b); if (x.side) { var s = document.createElement("small"); s.textContent = x.side; r.appendChild(s); } r.addEventListener("pointerdown", function (e) { e.preventDefault(); }); r.addEventListener("click", function () { d.close(); x.go(); }); return r; })); mark();
+      L = o.rows(word()); pick = o.plain && L.length ? 0 : -1; list.hidden = !L.length || (!word() && !box.hidden); q.setAttribute("aria-expanded", String(!list.hidden));
+      list.replaceChildren.apply(list, L.map(function (x, i) { var r = document.createElement("div"), b = document.createElement("b"); r.className = "fd-r"; r.id = "fd-" + i; r.setAttribute("role", "option"); r.innerHTML = x.icon; b.textContent = x.name; r.appendChild(b); if (x.side) { var s = document.createElement("small"); s.textContent = x.side; r.appendChild(s); } r.addEventListener("pointerdown", function (e) { e.preventDefault(); }); r.addEventListener("click", function () { went = true; d.close(); x.go(); }); return r; })); mark();
     }
     function ask(v) {
       need("AskAll", "/features/ask/ask-all.js").then(function () { if (D !== d) return; ans = ans || AskAll.mount(box, { only: o.only, none: "Nothing about that in this project.", go: function (s) { d.close(); o.go(s); }, closed: function () { find(); q.focus(); } }); q.value = ""; ans.ask(v); find(); if (matchMedia("(pointer:coarse)").matches) q.blur(); else q.focus(); }, function () { q.setCustomValidity("No connection."); q.reportValidity(); setTimeout(function () { q.setCustomValidity(""); }, 2500); });
     }
     q.addEventListener("input", find);
     q.addEventListener("keydown", function (e) { var n = L.length; if ((e.key === "ArrowDown" || e.key === "ArrowUp") && n && !list.hidden) { e.preventDefault(); pick = pick < 0 ? (e.key === "ArrowDown" ? 0 : n - 1) : (pick + (e.key === "ArrowDown" ? 1 : -1) + n) % n; mark(); } if (e.key === "Escape" && q.value) { e.preventDefault(); q.value = ""; find(); } });
-    d.querySelector("form").addEventListener("submit", function (e) { e.preventDefault(); if (!list.hidden && list.children[pick]) return list.children[pick].click(); var v = word(); if (v) ask(v); else q.focus(); });
-    d.addEventListener("keydown", function (e) { e.stopPropagation(); }); d.addEventListener("click", function (e) { if (e.target === d) d.close(); }); d.addEventListener("close", function () { if (ans) ans.close(); D = null; d.remove(); });
+    d.querySelector("form").addEventListener("submit", function (e) { e.preventDefault(); if (!list.hidden && list.children[pick]) return list.children[pick].click(); var v = word(); if (v && !o.plain) ask(v); else q.focus(); });
+    d.addEventListener("keydown", function (e) { e.stopPropagation(); }); d.addEventListener("click", function (e) { if (e.target === d) d.close(); }); d.addEventListener("close", function () { if (ans) ans.close(); D = null; d.remove(); if (o.closed && !went) o.closed(); });
     document.body.appendChild(d); d.showModal(); find(); q.focus();
   }
   window.HubFind = { open: open };

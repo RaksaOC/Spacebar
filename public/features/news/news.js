@@ -1,6 +1,7 @@
 (function () {
   "use strict";
   var NEWS = [
+    { id: "2026-12-27c", items: [["Many cursors", "Ctrl D", "#54a9ff"], ["Move a line", "Alt \u2191", "#63d39b"], ["All commands", "F1", "#ffc24a"], ["Brackets close", "( )", "#ff8ac2"]] },
     { id: "2026-12-27b", items: [["Numbers in Steps", "12.5", "#63d39b"], ["Check my work", "\u2713", "#ff8ac2"], ["50 formulas", "\u0394v", "#ffc24a"]] },
     { id: "2026-12-27", items: [["Steps", "/steps", "#54a9ff"]] },
     { id: "2026-12-26", big: true, items: [
@@ -9,7 +10,7 @@
     ] }
   ];
   var LS = window.localStorage, KEY = "hub-news", LAST = NEWS[0].id, touched = false, box = null, back = null;
-  var P = { x: "M6 6l12 12M18 6L6 18", next: "M5 12h14M13 6l6 6-6 6", done: "M5 12.5l4.5 4.5L19 7", more: "M6 15l6-6 6 6", news: "M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7 4.5S10 2.5 12 7c2-4.5 5-4 5-2.5S15 7 12 7" };
+  var P = { x: "M6 6l12 12M18 6L6 18", next: "M5 12h14M13 6l6 6-6 6", done: "M5 12.5l4.5 4.5L19 7", more: "M6 15l6-6 6 6" };
   if (!document.querySelector('link[href="/features/news/news.css"]')) { var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/features/news/news.css"; document.head.appendChild(css); }
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function btn(c, k, label, fn) { var b = el("button", c); b.type = "button"; icon(b, k, label); b.addEventListener("click", fn); return b; }
@@ -35,11 +36,9 @@
     close(); var c = box = el("aside", "nw-c"), h = el("div", "nw-h"), im = el("img"); c.setAttribute("aria-label", "What\u2019s new"); im.src = "/logo.svg"; im.alt = ""; h.append(im, el("h2", "", "What\u2019s new"));
     if (L.length > 4) h.appendChild(btn("nw-x", "more", "Show all", function () { c.classList.add("all"); this.remove(); })); h.appendChild(btn("nw-x", "x", "Close", close)); c.append(h, rows(L)); document.body.appendChild(c);
   }
-  var home = null;
-  function dot() { var was = null; try { was = JSON.parse(LS.getItem(KEY)); } catch (e) {} if (home) home.classList.toggle("nw-new", typeof was === "string" && was < LAST); }
+  /* a dot on the account button and on "What\u2019s new" in its menu (sync.js), until it was opened */
+  function dot() { var was = null; try { was = JSON.parse(LS.getItem(KEY)); } catch (e) {} if (window.StudyHubSync && StudyHubSync.news) StudyHubSync.news(typeof was === "string" && was < LAST); }
   function open(id) { var V = since(id), L = []; if (!V.length) V = [NEWS[0]]; V.forEach(function (v) { L = L.concat(v.items); }); seen(); dot(); if (V.some(function (v) { return v.big; })) big(L); else small(L); }
-  /* the last ones as a list, for Settings */
-  function into(box) { seen(); dot(); var L = []; NEWS.forEach(function (v) { L = L.concat(v.items); }); box.appendChild(rows(L)); }
   function play() { seen(); dot(); big([].concat.apply([], NEWS.map(function (v) { return v.items; }))); }
   function start() {
     if (LS.getItem("hub-welcome")) return LAST; var first = Infinity;
@@ -52,8 +51,7 @@
     if (first) { if (tries) setTimeout(look, 1000, tries - 1); return; } was = was || start(); if (was >= LAST) return;
     if (busy()) { if (tries && !touched) setTimeout(look, 1000, tries - 1); return; } open(was);
   }
-  window.HubNews = { open: play, into: into };
-  var side = document.querySelector(".hm-side"); if (side) { home = btn("btn acct-gear nw-b", "news", "What\u2019s new", play); side.insertBefore(home, side.firstChild); dot(); }
+  window.HubNews = { open: play }; dot();
   if (window.top !== window.self || !document.querySelector("#sky,#ed") || /[?&](clip|cards|new|file)=/.test(location.search)) return;
   ["keydown", "pointerdown"].forEach(function (k) { addEventListener(k, function () { touched = true; }, { capture: true, once: true }); }); setTimeout(look, 1800, 10);
 })();

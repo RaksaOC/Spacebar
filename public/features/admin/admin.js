@@ -12,11 +12,11 @@
   var full = C.full, big = function (n) { n = +n || 0; return n >= 1e6 ? (n / 1e6).toFixed(1).replace(".0", "") + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : full(n); }, size = function (n) { n = +n || 0; return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " KB" : full(n) + " B"; }, ms = function (n) { return n >= 1000 ? (n / 1000).toFixed(1) + " s" : Math.round(n || 0) + " ms"; }, pct = function (a, b) { return b ? (a / b * 100).toFixed(a / b < 0.1 && a ? 1 : 0) + "%" : "0%"; };
   function ago(t) { if (!t) return "Never"; var s = (Date.now() - t) / 1000; return s < 60 ? "Just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 86400 ? Math.floor(s / 3600) + " h ago" : s < 86400 * 14 ? Math.floor(s / 86400) + (s < 172800 ? " day ago" : " days ago") : new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
   var when = function (t) { return new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); };
-  var TOOLS = [["notes", "Notes AI"], ["lesson", "Lesson AI"], ["ask", "Ask first"], ["voice", "Voice notes"], ["photo", "Photo to text"], ["all", "Ask all my notes"]], KINDS = [["notes", "Notes"], ["versions", "Older versions"], ["marks", "Highlights"], ["chats", "AI chats"], ["other", "Progress and settings"]], tool = function (k) { return (TOOLS.filter(function (t) { return t[0] === k; })[0] || [k, k])[1]; }, col = function (i) { return "var(--c" + (i + 1) + ")"; };
+  var TOOLS = [["notes", "Notes AI"], ["lesson", "Lesson AI"], ["ask", "Ask first"], ["voice", "Voice notes"], ["photo", "Photo to text"], ["all", "Ask all my notes"]], KINDS = [["notes", "Notes"], ["versions", "Older versions"], ["marks", "Highlights"], ["chats", "AI chats"], ["other", "Progress and settings"], ["files", "Files"], ["lessons", "Lessons"], ["sheets", "Spreadsheets and tasks"]], tool = function (k) { return (TOOLS.filter(function (t) { return t[0] === k; })[0] || [k, k])[1]; }, col = function (i) { return "var(--c" + (i + 1) + ")"; };
   var act = function (l) { var a = { keyterms: "key terms", conceptmap: "concept map", custom: "own question", layout: "format", format: "tidy" }[l.action] || l.action; return tool(l.tool) + (a ? ": " + a : ""); };
   var dates = function () { var d = new Date(); d.setHours(12, 0, 0, 0); return Array.from({ length: days }, function (_, i) { var x = new Date(d); x.setDate(x.getDate() - (days - 1 - i)); return x; }); };
   var toolSeries = function (o) { return TOOLS.map(function (t, i) { return { name: t[1], color: col(i), v: o[t[0]] || dates().map(function () { return 0; }) }; }); }, series = function (o, k, name, c) { return { name: name, color: col(c || 0), v: o[k] || dates().map(function () { return 0; }) }; };
-  function nums(list) { var g = el("div.nums"); list.forEach(function (n) { var s = n[2] ? el("small" + (n[3] ? ".bad" : ""), n[2]) : null; g.append(el("div", el("span", n[0]), el("b", n[1]), s)); }); view.append(g); }
+  function nums(list) { var g = el("div.nums"); list.forEach(function (n) { var s = n[2] ? el("small" + (n[3] ? ".bad" : ""), n[2]) : null; g.append(el("div", el("span", n[0]), el("b", n[1]), s)); }); view.append(g); return g; }
   function row() { var r = el("div.row"); view.append(r); return r; }
   function box(host, t) { var b = el("section.box", el("div.box-h", el("h3", t))); host.append(b); return b; }
   function person(u) { var p = el("span.per"), n = u.name || u.email || "?"; if (/^https:\/\//.test(u.picture || "")) { var i = new Image(); i.src = u.picture; i.alt = ""; i.referrerPolicy = "no-referrer"; p.append(i); } else p.append(el("i", n[0].toUpperCase())); p.append(el("span", n, u.email ? el("small", u.email) : null)); return p; }
@@ -34,6 +34,21 @@
   function openNote(n) { var d = el("dialog.dlg.view"), x = el("button.ib"), f = el("iframe"), h = el("div.dlg-h", el("h3", (String(n.title || "").trim() || "Untitled") + " \u00b7 " + n.owner), x); x.type = "button"; x.innerHTML = ic("x"); x.setAttribute("aria-label", "Close"); f.title = "Note"; f.onload = function () { d.classList.add("in"); }; f.src = "/admin/note?user=" + encodeURIComponent(n.uid) + "&id=" + encodeURIComponent(n.id); var sk = el("div.sk.page", A.bar("46%", 30), A.bar("92%", 13), A.bar("84%", 13), A.bar("66%", 13), A.bar("34%", 20), A.bar("88%", 13), A.bar("90%", 13), A.bar("52%", 13)); sk.setAttribute("aria-hidden", "true"); d.append(h, el("div.dlg-v", f, sk)); document.body.append(d); d.showModal(); d.onclick = function (e) { if (e.target === d || e.target.closest(".ib")) d.close(); }; d.onclose = function () { d.remove(); }; }
   var kindBars = function (host, k, pics) { C.bars(host, KINDS.map(function (x) { return { name: x[1], n: (k.filter(function (r) { return r.k === x[0]; })[0] || {}).n || 0 }; }).concat(pics ? [{ name: "Pictures in shared notes", n: pics }] : []).filter(function (r) { return r.n; }).sort(function (a, b) { return b.n - a.n; }), size); };
 
+  /* a limit with a Save button. For everyone, or with who ({ id, name, saved }) for that person only: then it can go back to what everyone gets */
+  function limit(s, who) {
+    var i = el("input.ta-plain"), m = el("small"), b = el("button.btn", "Save"), back = who && el("button.btn", "Same as everyone"), name = who ? who.name : s.name, f = el("form.lim", el("label", name, m), el("span", i, el("em", s.unit)), el("span", back, b)), is = s.value, own = s.own;
+    var begin = function () { return !who ? "Normally " + full(s.def) : own ? "Everyone else gets " + full(s.all) : "Same as everyone"; }, say = function (t, bad) { m.textContent = t; m.className = bad ? "bad" : ""; };
+    function rest() { b.disabled = i.value === "" || +i.value === is; if (back) { back.hidden = !own; back.disabled = false; } }
+    i.type = "number"; i.min = s.min; i.max = s.max; i.step = 1; i.required = true; i.value = is; i.setAttribute("aria-label", name + ", " + s.unit); m.setAttribute("role", "status"); say(begin()); b.type = "submit"; rest(); i.oninput = function () { rest(); say(begin()); };
+    function save(v) {
+      b.disabled = true; if (back) back.disabled = true;
+      fetch("/api/admin/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: s.key, value: v, user: who && who.id }) }).then(function (r) { if (r.status === 401) { gate(); throw 0; } return r.json().then(function (j) {
+        if (!r.ok) throw new Error(r.status === 422 ? j.error : ""); var n = (j.limits || j.settings).filter(function (x) { return x.key === s.key; })[0]; is = n.value; own = n.own; if (who) { s.all = n.all; who.saved(j.limits); } i.value = is; if (document.activeElement === back && !own) i.focus(); rest(); say("Saved. " + begin());
+      }); }).catch(function (x) { if (x === 0) return; rest(); say((x instanceof Error && !(x instanceof TypeError) && x.message) || "Not saved. Try again.", 1); });
+    }
+    f.onsubmit = function (e) { e.preventDefault(); if (!b.disabled) save(+i.value); }; if (back) { back.type = "button"; back.onclick = function () { save(null); }; } return f;
+  }
+
   /* ---------- the pages ---------- */
   var PAGES = {
     overview: ["Overview", "home", function (d) {
@@ -47,7 +62,9 @@
     }],
     user: ["User", "", function (d) {
       var back = el("a.btn", "All users"); back.href = "#users"; view.append(el("div.head", person(d.user), back)); $("#ttl").textContent = d.user.name || d.user.email;
-      var total = d.kinds.reduce(function (a, k) { return a + k.n; }, 0); nums([["Joined", ago(d.user.created)], ["Last active", ago(d.last)], ["Notes", full(d.notes.filter(function (n) { return !n.trashed; }).length)], ["Storage", size(total), pct(total, 40e6) + " of 40 MB"], ["Signed-in devices", full(d.sessions)], ["Shared notes", full(d.shares)]]);
+      var uses = nums([["AI credits", "", " "], ["Storage", "", " "], ["Notes", full(d.notes.filter(function (n) { return !n.trashed; }).length)], ["Shared notes", full(d.shares)], ["Signed-in devices", full(d.sessions)], ["Last active", ago(d.last)], ["Joined", ago(d.user.created)]]), lim = box(view, "Limits");
+      var use = function (i, n, of, over) { var c = uses.children[i], m = c.lastChild; c.children[1].textContent = n; m.textContent = of; m.className = over ? "bad" : ""; }, most = function (L) { L.forEach(function (s) { if (s.key === "credits") use(0, full(d.credits), "of " + full(s.value) + " this month", d.credits >= s.value); else use(1, size(d.space.used), "of " + size(s.value * 1048576), d.space.used >= s.value * 1048576); }); };
+      most(d.limits); d.limits.forEach(function (s) { lim.append(limit(s, { id: d.user.id, name: { credits: "AI credits", filesMb: "Storage" }[s.key] || s.name, saved: most })); });
       var r = row(); C.days(r, { title: "AI requests", days: dates(), series: toolSeries(d.aiDays), none: "No AI requests in this time" }); kindBars(box(r, "What takes the space"), d.kinds); table(box(view, "Notes"), noteCols(1), d.notes, { by: 3, go: openNote, none: "No notes yet" });
     }],
     notes: ["Notes", "notes", function (d) { var s = search("Search by title or user", "note"), b = el("section.box"); view.append(b); s.on(table(b, noteCols(), d.notes, { by: 4, text: function (n) { return n.title + " " + n.owner; }, count: s.count, clear: s.clear, go: openNote, none: "No notes yet" })); }],
@@ -64,18 +81,10 @@
     }],
     storage: ["Storage and server", "storage", function (d) {
       var s = d.server, up = s.up; nums([["Database", size(d.db + d.wal), size(d.wal) + " of it waiting to be merged"], ["Files", size(d.files.n), full(d.files.c) + (d.files.c === 1 ? " file" : " files")], ["Disk free", d.disk ? size(d.disk.free) : "Unknown", d.disk ? "of " + size(d.disk.total) : ""], ["Server memory", size(s.rss), size(s.heap) + " in use by the app"], ["Machine memory free", size(s.memFree), "of " + size(s.memTotal)], ["Load", s.load.toFixed(2), s.cpus + (s.cpus === 1 ? " processor" : " processors")], ["Running for", up > 172800 ? Math.floor(up / 86400) + " days" : up > 7200 ? Math.floor(up / 3600) + " h" : Math.max(1, Math.round(up / 60)) + " min", "Node " + s.node.slice(1)]]);
-      var r = row(); kindBars(box(r, "What takes the space"), d.kinds, d.pics.n); C.bars(box(r, "Who uses the most, out of 40 MB each"), d.users.map(function (u) { return { name: u.name || u.email, note: pct(u.size, d.limit), n: u.size }; }), size);
+      var r = row(); kindBars(box(r, "What takes the space"), d.kinds, d.pics.n); C.bars(box(r, "Who uses the most"), d.users.map(function (u) { return { name: u.name || u.email, note: pct(u.size, u.max) + " of " + size(u.max), n: u.size }; }), size);
     }],
     limits: ["Limits", "limits", function (d) {
-      var G = {}; d.settings.forEach(function (s) {
-        var g = G[s.group] || (G[s.group] = box(view, s.group)), i = el("input.ta-plain"), m = el("small"), say = function (t, bad) { m.textContent = t; m.className = bad ? "bad" : ""; }, is = s.value, begin = "Normally " + full(s.def), b = el("button.btn", "Save"), f = el("form.lim", el("label", s.name, m), el("span", i, el("em", s.unit)), b);
-        i.type = "number"; i.min = s.min; i.max = s.max; i.step = 1; i.required = true; i.value = is; i.setAttribute("aria-label", s.name + ", " + s.unit); m.setAttribute("role", "status"); say(begin); b.type = "submit"; b.disabled = true;
-        i.oninput = function () { b.disabled = i.value === "" || +i.value === is; say(begin); };
-        f.onsubmit = function (e) {
-          e.preventDefault(); if (b.disabled) return; b.disabled = true;
-          fetch("/api/admin/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: s.key, value: +i.value }) }).then(function (r) { if (r.status === 401) { gate(); throw 0; } return r.json().then(function (j) { if (!r.ok) throw new Error(r.status === 422 ? j.error : ""); is = +i.value; say("Saved. " + begin); }); }).catch(function (x) { if (x === 0) return; b.disabled = false; say((x instanceof Error && !(x instanceof TypeError) && x.message) || "Not saved. Try again.", 1); });
-        }; g.append(f);
-      });
+      var G = {}; d.settings.forEach(function (s) { (G[s.group] || (G[s.group] = box(view, s.group))).append(limit(s)); });
     }],
     log: ["Admin log", "log", function (d) { table(box(view, "What admins did"), [["When", function (l) { return when(l.t); }, function (l) { return l.t; }, 0, 1], ["Admin", function (l) { return l.email; }, null, 0, 1], ["Did", function (l) { return l.what; }], ["", function (l) { return l.about; }]], d.log); }]
   };
@@ -84,12 +93,12 @@
   var WAIT = {
     overview: function () { return [K.nums(["Users", "Active this week", "Notes", "AI requests", "Page and API requests", "Database"]), K.row(K.chart("AI requests"), K.chart("Requests")), K.row(K.table("Last active", [["User"], ["Seen", 1]], { face: 1, rows: 6 }), K.bars("What takes the space"))]; },
     users: function () { return [K.tools(), K.table("", [["User"], ["Notes", 1], ["Storage", 1], ["AI requests", 1], ["Tokens", 1], ["Joined", 1], ["Last active", 1]], { face: 1 })]; },
-    user: function () { return [K.head(), K.nums(["Joined", "Last active", "Notes", "Storage", "Signed-in devices", "Shared notes"]), K.row(K.chart("AI requests"), K.bars("What takes the space")), K.table("Notes", [["Note"], [""], ["Size", 1], ["Edited", 1]], { rows: 5 })]; },
+    user: function () { return [K.head(), K.nums(["AI credits", "Storage", "Notes", "Shared notes", "Signed-in devices", "Last active", "Joined"]), K.bars("Limits"), K.row(K.chart("AI requests"), K.bars("What takes the space")), K.table("Notes", [["Note"], [""], ["Size", 1], ["Edited", 1]], { rows: 5 })]; },
     notes: function () { return [K.tools(), K.table("", NOTES, { rows: 12 })]; },
     ai: function () { return [K.nums(["Requests", "Failed", "Saved by a backup", "Tokens", "Average answer", "Users who used it"]), K.row(K.chart("Requests"), K.chart("Tokens")), K.row(K.bars("Who answered"), K.bars("Most used")), K.table("Latest requests", LATEST)]; },
     requests: function () { return [K.nums(["All requests", "Pages opened", "Errors", "Sent"]), K.row(K.chart("Requests"), K.chart("Errors")), K.table("By address", [["Address"], ["Requests", 1], ["Errors", 1], ["Average time", 1], ["Sent", 1]])]; },
-    storage: function () { return [K.nums(["Database", "Disk free", "Server memory", "Machine memory free", "Load", "Running for"]), K.row(K.bars("What takes the space"), K.bars("Who uses the most, out of 40 MB each"))]; },
-    limits: function () { return [K.bars("AI"), K.bars("What AI costs"), K.bars("Files")]; },
+    storage: function () { return [K.nums(["Database", "Disk free", "Server memory", "Machine memory free", "Load", "Running for"]), K.row(K.bars("What takes the space"), K.bars("Who uses the most"))]; },
+    limits: function () { return [K.bars("AI"), K.bars("What AI costs"), K.bars("Storage")]; },
     log: function () { return [K.table("What admins did", [["When"], ["Admin"], ["Did"], [""]])]; }
   };
   function waiting(p) { var w = el("div.sk"); w.setAttribute("role", "status"); w.setAttribute("aria-label", "Loading"); WAIT[p]().forEach(function (n) { n.setAttribute("aria-hidden", "true"); w.append(n); }); view.replaceChildren(w); pane.scrollTop = 0; }

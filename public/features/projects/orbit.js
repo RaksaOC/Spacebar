@@ -34,8 +34,12 @@
   function draw(all, o) {
     opts = o; var L = all.concat(all.length ? [{ key: "rest", rest: 1, href: o.rest || "#all", t: 0 }] : [], o.add ? [{ key: "add", add: 1, n: "", t: 0 }] : []);
     var now = JSON.stringify([L.map(function (b) { return [b.key, b.n, b.c, b.sub, b.size, b.moons, b.rows, !!b.box, b.icon]; }), o.at]);
-    var sk = document.getElementById("skel"); if (sk && !o.wait) { sk.remove(); sky.classList.add("fresh"); setTimeout(function () { sky.classList.remove("fresh"); }, 600); } /* the grey planets, until it is known which there are */
-    if (now === sig) return; sig = now;
+    /* the pale planets, until it is known which there are: then they turn into those (morph) */
+    var sk = document.getElementById("skel"), pale = null; if (sk && !o.wait) {
+      if (calm.matches) { sk.remove(); sky.classList.add("fresh"); setTimeout(function () { sky.classList.remove("fresh"); }, 600); }
+      else { var r0 = sky.getBoundingClientRect(); pale = [].map.call(sk.querySelectorAll("i"), function (i) { var r = i.getBoundingClientRect(); return { el: i, x: r.left + r.width / 2 - r0.left, y: r.top + r.height / 2 - r0.top, z: r.width, c: i.style.getPropertyValue("--c") }; }); sk.id = ""; sk.className = "hm-sk bye"; }
+    }
+    if (now === sig) { if (pale) morph([], sk); return; } sig = now;
     var was = open && open.key, at = document.activeElement && document.activeElement.closest && document.activeElement.closest(".ob"), focus = at && at.dataset.key; close();
     /* another level: what was there already comes from where it stood, and what is new from what was opened */
     var moved = o.at !== level && !calm.matches && list.length, spots = {}; if (moved) list.forEach(function (b) { if (b.on && b.x != null) spots[b.key] = [b.x, b.y]; }); level = o.at; born = moved ? performance.now() : 0; goal = null; keyed = false; var start = spots[o.of] || [sky.clientWidth / 2, sky.clientHeight / 2];
@@ -55,8 +59,25 @@
       if (o.ready) o.ready(b, d);
       d.addEventListener("dragstart", function (e) { var g = el("div", "ob-ghost"); g.style.setProperty("--c", b.c); g.innerHTML = ball(b, "g" + i); document.body.appendChild(g); e.dataTransfer.setDragImage(g, 32, 32); setTimeout(function () { g.remove(); }, 0); });
     });
-    size(); L.forEach(function (b) { if (b.box || (was && b.key === was)) show(b); if (focus && b.key === focus && !b.box) b.a.focus({ preventScroll: true }); });
+    size(); if (pale) morph(pale, sk); L.forEach(function (b) { if (b.box || (was && b.key === was)) show(b); if (focus && b.key === focus && !b.box) b.a.focus({ preventScroll: true }); });
   }
+
+  /* the pale planets become the real ones: each real one starts as the pale one nearest to it, with its size and colour, and flies to its place while it turns
+     into itself. More of them than there were pale ones: they come out of the helmet. turning: 3 and 2 = the 3D is being drawn for the first time, out of
+     sight; 1 = begin; 0 = done. spin: the helmet's way round, 1 to 0 */
+  var turning = 0, spin = 0, began = 0;
+  function morph(pale, sk) {
+    if (flat || !pale.length) sk.remove(); else setTimeout(function () { sk.remove(); }, 450);
+    var L = list.filter(function (b) { return b.on; }), n = 0; if (body.firstElementChild && body.firstElementChild.matches(".sk-h")) helm.classList.add("mo");
+    var to = function (b) { if (flat) return [n++, 0]; var p = on(R[b.ring], b.at + turn); return [W / 2 + p[0], H / 2 + p[1]]; };
+    L.map(function (b) { return { b: b, to: to(b) }; }).sort(function (a, b) { return !!b.b.n - !!a.b.n; }).forEach(function (m, k) {
+      var b = m.b, p = null; if (b.n) { if (flat) p = pale.shift(); else { pale.sort(function (a, c) { return Math.hypot(a.x - m.to[0], a.y - m.to[1]) - Math.hypot(c.x - m.to[0], c.y - m.to[1]); }); p = pale.shift(); } }
+      b.turn = p ? 4.5 : 0; b.wait = Math.min(k, 9) * 55; b.start = p ? [p.x, p.y, p.z] : [W / 2, H / 2]; b.el.style.setProperty("--w", b.wait + "ms"); if (!p) { b.el.classList.add("in"); return; }
+      p.el.remove(); b.el.classList.add("mo"); var o = b.pale = el("span", "sk-o"); o.style.setProperty("--c", p.c); b.el.lastChild.style.setProperty("--c", p.c); b.a.appendChild(o);
+    });
+    turning = 3; born = -1; spin = 1; stale = true; place();
+  }
+  function done() { turning = 0; spin = 0; sky.classList.remove("go"); helm.classList.remove("mo"); var s = body.querySelector(".sk-h"); if (s && s.nextElementSibling) s.remove(); list.forEach(function (b) { b.turn = 0; b.wait = 0; b.el.classList.remove("mo", "in"); if (b.pale) { b.pale.remove(); b.pale = null; } }); }
 
   /* planets that stay clear of each other all the way round, for the n edited last at this size; or nothing */
   function fit(n, s, F, d) {
@@ -124,19 +145,21 @@
   }
   /* where each planet is now. Pointing somewhere shifts the near ones more than the far ones; folded up, they are all in the helmet */
   /* the way in of a new level: each a little after the one before */
-  function arrive(b, i, x, y) { var k = !born || !b.start ? 1 : Math.max(0, Math.min(1, (performance.now() - born - i * 16) / 620)); k = 1 - Math.pow(1 - k, 3); return k >= 1 ? [x, y, 1] : [b.start[0] + (x - b.start[0]) * k, b.start[1] + (y - b.start[1]) * k, k]; }
+  function arrive(b, i, x, y) { var k = !born || !b.start ? 1 : born < 0 ? 0 : Math.max(0, Math.min(1, (performance.now() - born - (b.wait == null ? i * 16 : b.wait)) / (b.pale ? 900 : 620))); k = 1 - Math.pow(1 - k, 3); return k >= 1 ? [x, y, 1] : [b.start[0] + (x - b.start[0]) * k, b.start[1] + (y - b.start[1]) * k, k]; }
   function place() {
     list.forEach(function (b, i) {
-      if (!b.on) return; if (flat) { b.el.style.transform = ""; return; } var xy = on(R[b.ring], b.at + turn), y = xy[1] / R[2].ry, s = 1 + DEEP * y, f = 1 - fold; var p = arrive(b, i, W / 2 + xy[0], H / 2 + xy[1]); b.x = p[0]; b.y = p[1]; xy = [p[0] - W / 2, p[1] - H / 2]; s *= .2 + .8 * p[2];
+      if (!b.on) return; if (flat) { b.el.style.transform = ""; return; } var xy = on(R[b.ring], b.at + turn), y = xy[1] / R[2].ry, s = 1 + DEEP * y, f = 1 - fold; var p = arrive(b, i, W / 2 + xy[0], H / 2 + xy[1]); b.x = p[0]; b.y = p[1]; xy = [p[0] - W / 2, p[1] - H / 2]; var s0 = b.start && b.start[2] ? b.start[2] / (b.z * s) : .2; s *= s0 + (1 - s0) * p[2];
       b.el.style.transform = "translate(" + (W / 2 + xy[0] * f - tx * 9 * y * f).toFixed(2) + "px," + (H / 2 + xy[1] * f - ty * 5 * y * f).toFixed(2) + "px) scale(" + (s * (1 - fold * .8)).toFixed(4) + ")";
     });
   }
   function tick(t) {
     requestAnimationFrame(tick); var d = Math.min(50, t - last); last = t; if (!sky.clientWidth) return; var still = calm.matches;
-    var coming = born && performance.now() - born < 1200; if (keyed && !sky.contains(document.activeElement)) keyed = false;
+    var coming = born && performance.now() - born < 1200 || turning;
+    if (turning) { if (turning > 1) { if (t - drawn >= 30) turning--; } else if (!began) { began = born = performance.now(); sky.classList.add("go"); } else { var ran = performance.now() - began; spin = Math.pow(1 - Math.min(1, ran / 1250), 3); list.forEach(function (b) { if (b.pale) b.turn = 4.5 * Math.pow(1 - Math.max(0, Math.min(1, (ran - b.wait) / 1300)), 3); }); if (ran > 1900) { began = 0; done(); } } }
+    if (keyed && !sky.contains(document.activeElement)) keyed = false;
     if (!flat && !still && !sky.classList.contains("open") && fold < 1 && (!open || coming || goal !== null)) { if (goal !== null) { turn += (goal - turn) * (1 - Math.exp(-d * .009)); if (Math.abs(goal - turn) < .0004) { turn = goal; goal = null; } } else if (!open && !keyed) turn += d * SPEED; place(); }
     if (still ? !stale : t - drawn < 30) return; var gap = Math.min(.1, (t - drawn) / 1000); drawn = t; stale = false; clock += still ? 0 : gap; face(gap); if (fold < .9) belt();
-    if (paint3 && page.scrollTop < page.clientHeight) { var L = (sky.classList.contains("open") ? found.map(function (e) { return e.skin; }).filter(Boolean) : list.filter(function (b) { return b.on && b.cv; }).concat(spot || [])).map(function (b) { return { cv: b.cv, z: b.z * (1 + DEEP), seed: b.seed, rgb: b.rgb, moons: b.moon3 || [] }; }); paint3(L, clock, lite()); }
+    if (paint3 && page.scrollTop < page.clientHeight) { var L = (sky.classList.contains("open") ? found.map(function (e) { return e.skin; }).filter(Boolean) : list.filter(function (b) { return b.on && b.cv; }).concat(spot || [])).map(function (b) { return { cv: b.cv, z: b.z * (1 + DEEP), seed: b.seed, rgb: b.rgb, moons: b.moon3 || [], turn: b.turn }; }); paint3(L, clock, lite()); }
   }
   function lite() { return window.HubLooks ? !HubLooks.dark() : document.documentElement.getAttribute("data-theme") === "light"; }
 
@@ -148,8 +171,8 @@
     ex += (to[0] - ex) * (still ? 1 : ease); ey += (to[1] - ey) * (still ? 1 : ease); tx += (hx - tx) * ease * .7; ty += (hy - ty) * ease * .7; roll += ((m === "lost" ? .16 : 0) - roll) * ease; nod += ((up ? -.2 : m === "talk" ? .08 : 0) - nod) * ease * .8;
     if (!held) { vy += (-yaw * 40 - vy * 5) * dt; yaw += vy * dt; vt += (-tilt * 40 - vt * 5) * dt; tilt += vt * dt; }
     var big = D * 2 * Math.min(2, devicePixelRatio || 1) * (1 - fold * (1 - DOCK / D)) * (ans.hidden ? 1 : .7), sway = still ? 0 : Math.sin(clock * .55) * .10;
-    var c = model(Math.ceil(big / 32) * 32, yaw + sway + tx * .5, HubHelmet.REST + tilt + ty * .06, HubHelmet.LEAN + roll + tx * .05, ty * .2 + nod, Math.floor(wrote * 21 + .001) / 21, lite(), awake <= 0 ? { x: 0, y: 0, open: 1, mood: -1, caret: !still && (wrote < 1 || clock % 1.1 < .6) } : { x: ex, y: ey, open: Math.min(awake, blink < 1 && !still ? Math.abs(blink * 2 - 1) : 1), mood: m === "glad" ? 1 : m === "lost" ? 2 : 0 });
-    if (c && c.parentNode !== body) body.replaceChildren(c);
+    var c = model(Math.ceil(big / 32) * 32, yaw + sway + tx * .5 - spin * TURN, HubHelmet.REST + tilt + ty * .06, HubHelmet.LEAN + roll + tx * .05, ty * .2 + nod, Math.floor(wrote * 21 + .001) / 21, lite(), awake <= 0 ? { x: 0, y: 0, open: 1, mood: -1, caret: !still && (wrote < 1 || clock % 1.1 < .6) } : { x: ex, y: ey, open: Math.min(awake, blink < 1 && !still ? Math.abs(blink * 2 - 1) : 1), mood: m === "glad" ? 1 : m === "lost" ? 2 : 0 });
+    if (c && c.parentNode !== body) { if (document.getElementById("skel")) return; if (turning) body.append(c); else body.replaceChildren(c); }
   }
   /* k: how far down the page is, as a part of the way on which the helmet flies from its place to right under the bar */
   function scrolled() {
