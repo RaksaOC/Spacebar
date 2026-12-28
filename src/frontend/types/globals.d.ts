@@ -1100,6 +1100,7 @@ declare global {
     askClip: (at: HTMLElement, url?: string) => void;
     clipPage: (url: string, folder?: string) => Promise<void>;
     readPage: (url: string) => Promise<{ title: string; text: number; body: string; html: string }>;
+    copyPage: (url: string) => Promise<{ url: string; html: string; busy: boolean } | null>;
     readFail: (e: any) => void;
     webDrag: (e: DragEvent) => boolean;
     webOf: (d: DataTransfer) => { html: string; text: string; link: string };

@@ -10,6 +10,8 @@ declare global {
     _home?: () => void;
     _newTab?: (u?: string) => void;
     _hist?: () => void;
+    _copied?: () => boolean;
+    _live?: () => void;
     _c?: any;
     _esc?: any;
     _go?: any;
