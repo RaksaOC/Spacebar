@@ -40,7 +40,7 @@ NotesApp.part(function (App) {
   }
   /* a page that stands on its own: equations as MathML and diagrams as pictures, which browsers show without our scripts */
   function exportHtml() {
-    var d = document.createElement("div"); d.innerHTML = serialize(); $$("[data-shut]", d).forEach(function (x) { x.removeAttribute("data-shut"); }); $$('a[href^="#note="]', d).forEach(function (x) { x.replaceWith.apply(x, ([] as ChildNode[]).slice.call(x.childNodes)); });
+    var d = document.createElement("div"); d.innerHTML = serialize(); $$("[data-shut]", d).forEach(function (x) { x.removeAttribute("data-shut"); }); $$('a[href^="#note="],a[href^="#file="],a[href^="#cite="],a[href^="#ref="]', d).forEach(function (x) { x.replaceWith.apply(x, ([] as ChildNode[]).slice.call(x.childNodes)); });
     $$(".math", d).forEach(function (m) { m.innerHTML = HubMath.mathml(m.getAttribute("data-tex"), m.hasAttribute("data-block")); });
     var live = $$('.emb[data-kind="diagram"] .dg', App.ed as ParentNode); $$('.emb[data-kind="diagram"]', d).forEach(function (x, i) { x.innerHTML = live[i] ? live[i].innerHTML : ""; x.removeAttribute("data-src"); });
     return d.innerHTML;

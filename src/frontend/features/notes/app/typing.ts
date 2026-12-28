@@ -106,6 +106,7 @@ NotesApp.part(function (App) {
       if (e.clientX - r.left < fs * 1.5 && e.clientY - r.top < fs * 1.7) { li.setAttribute("data-checked", li.getAttribute("data-checked") === "true" ? "false" : "true"); onEdit(); e.preventDefault(); return; }
     }
     var a = (e.target as HTMLElement).closest("a");
+    if (a && App.ed.contains(a) && sel()!.isCollapsed && App.citeClick(a)) { e.preventDefault(); return; } var pdf = a && App.fileLink(a); if (pdf) { e.preventDefault(); if (sel()!.isCollapsed) App.goFile(pdf); return; }
     var to = a && App.linkedNote(a); if (to) { e.preventDefault(); if (sel()!.isCollapsed) App.goLink(to, e.metaKey || e.ctrlKey); return; }
     if (a && App.ed.contains(a)) { if (e.metaKey || e.ctrlKey) { window.open((a as HTMLAnchorElement).href, "_blank", "noopener"); e.preventDefault(); } else if (sel()!.isCollapsed) linkPeek(a); }
   });

@@ -154,7 +154,7 @@ NotesApp.part(function (App) {
     if (!App.cur) { f.hidden = true; return; }
     f.hidden = false;
     if (!footBuilt) { buildFoot(); footBuilt = true; }
-    App.paintDue(); App.paintCards();
+    App.paintDue(); App.paintCards(); App.paintCites();
     var t = textOf(serialize()), w = words(t), s = window.getSelection(), sw = 0;
     if (s && s.rangeCount && !s.isCollapsed && App.ed.contains(s.anchorNode)) sw = words(s.toString());
     $("#ft-stats").innerHTML = "<span>" + plural(w, "word") + "</span><span>" + plural(t.replace(/\s/g, "").length, "character") + "</span><span>" + '</span><span class="ft-path">' + notePath(App.cur) + "</span>" +

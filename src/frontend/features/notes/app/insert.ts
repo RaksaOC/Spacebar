@@ -174,6 +174,7 @@ NotesApp.part(function (App) {
     ["fold", "Folding section", "chev", "Hides what is under its first line", function () { insertCallout("fold"); }, "toggle collapse details hide"],
     ["due", "Due date", "date", "A day on a to-do", function () { App.pickDue(); }, "deadline reminder task when"],
     ["cards", "Flashcards", "cards", "Front and back, to study", function () { App.insertCards(); }, "flash card quiz learn"],
+    ["cite", "Citation", "cite", "A source, and the reference list", function () { App.askCite(); }, "reference bibliography doi apa ieee source"],
     ["table", "Table", "table", "3 × 3 table", function () { insertTable(3, 3); }, "grid"],
     ["math", "Equation", "sigma", "Maths, with its own keyboard", insertMath, "math formula latex equation"],
     ["steps", "Steps", "steps", "Solve it, step by step", function () { App.insertSteps(); }, "solve derivative maths math equation formula rearrange photomath"],
