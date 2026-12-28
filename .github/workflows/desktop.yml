@@ -12,7 +12,7 @@ jobs:
   build:
     strategy:
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        os: [macos-15-intel, windows-latest, ubuntu-latest] # Intel: GitHub often has no free Apple silicon Mac. It builds both Mac versions
     runs-on: ${{ matrix.os }}
     defaults: { run: { working-directory: desktop } }
     steps:
