@@ -51,6 +51,7 @@ NotesApp.part(function (App) {
     var np = projOf(n.folder!), into: any = App.FOLDERS.filter(function (f) { return !f.p && f.id !== n.folder && projOf(f.id) === np; }).map(function (f) { return ["folder", pathText(f.id), function () { moveNode("note", id, f.id); }]; }); if (folderPath(n.folder!).length) into.unshift(["upload", "Top level", function () { moveNode("note", id, np || "home"); }]);
     var oth: any = otherProjects(np).map(function (p) { return ["folder", p[1], function () { moveNode("note", id, p[0]); }]; }); if (oth.length) into = into.concat(((into.length ? [null] : [])), [["folder", "Another project\u2026", next(["Move to project"].concat(oth))]]);
     return [n.title || "Untitled",
+      App.clipKeys("note", id),
       ["notes", "Open", function () { openNote(id); }],
       App.cur && App.cur.id !== id ? ["split", "Open in split view", function () { openSide("note", id); }] : 0,
       ["edit", "Rename", function () { renameHere("note", id); }, "F2"],
@@ -82,8 +83,11 @@ NotesApp.part(function (App) {
       ["notes", "New note", function () { App.nameNew("blank"); }],
       ["folderPlus", "New folder", function () { newFolder(U.cwd); }],
       ["upload", "Add files", function () { pickFiles(U.cwd); }],
+      App.canPaste() ? ["paste", "Paste", function () { App.pasteInto(App.root()); }, MOD + "V"] : null,
       null, ["collapse", "Collapse all folders", function () { U.open = {}; saveU(); renderSide(); }],
       ["split", U.split ? "Close split view" : "Open split view", function () { setSplit(!U.split); }]]);
+    /* a page in the row of slides, a task or a column of tasks */
+    var sl = t.closest<HTMLElement>(".dck-p"), own = sl ? HubDeck.menu(sl) : t.closest(".tk") ? App.tasksMenu(t) : null; if (own) return ctxAt(e, own);
     /* the AI panel */
     if (t.closest("#ai")) {
       var msg = t.closest(".msg-a, .msg"), wsel = String(window.getSelection() || "").trim();
@@ -124,10 +128,12 @@ NotesApp.part(function (App) {
     /* a file or canvas card in the note */
     if (embEl && inEd && !ro) {
       var fidE = embEl.getAttribute("data-file"), isB = embEl.getAttribute("data-kind") === "board", isD = embEl.getAttribute("data-kind") === "diagram", isY = embEl.getAttribute("data-kind") === "yt";
+      /* a canvas, file or diagram goes to another note as it is */
+      var grab = function (cut: boolean) { return function () { HubClip.write("", App.clean(embEl!.outerHTML, true)); if (cut) click("del")(); }; }, keys = { caps: [["cut", "Cut", grab(true)], ["copy", "Copy", grab(false)]] } as any;
       var click = function (a: string) { return function () { var b = embEl!.querySelector('[data-emb="' + a + '"]'); if (b) b.click(); }; };
-      if (isY) return ctxAt(e, ["YouTube", ["ext", "Open on YouTube", click("ytopen")], null, ["trash", "Remove from the note", click("del")]]);
-      return ctxAt(e, isD ? ["Diagram", ["edit", "Edit", function () { editDiagram(embEl!); }], ["copy", "Copy its text", function () { navigator.clipboard && navigator.clipboard.writeText(embEl!.getAttribute("data-src")!).then(function () { toast("Copied"); }); }], null, ["trash", "Remove from the note", click("del")]] : isB ? ["Canvas", ["expand", "Open to edit", click("full")], null, ["trash", "Remove from the note", click("del")]]
-        : [App.FILES[fidE!] ? App.FILES[fidE!].name : "File", ["expand", "Open", function () { openFile(fidE!); }], ["folderOpen", "Show in files", function () { revealFile(fidE); }], null, ["trash", "Remove from the note", click("del")]]);
+      if (isY) return ctxAt(e, ["YouTube", keys, ["ext", "Open on YouTube", click("ytopen")], null, ["trash", "Remove from the note", click("del")]]);
+      return ctxAt(e, isD ? ["Diagram", keys, ["edit", "Edit", function () { editDiagram(embEl!); }], ["copy", "Copy its text", function () { navigator.clipboard && navigator.clipboard.writeText(embEl!.getAttribute("data-src")!).then(function () { toast("Copied"); }); }], null, ["trash", "Remove from the note", click("del")]] : isB ? ["Canvas", keys, ["expand", "Open to edit", click("full")], null, ["trash", "Remove from the note", click("del")]]
+        : [App.FILES[fidE!] ? App.FILES[fidE!].name : "File", keys, ["expand", "Open", function () { openFile(fidE!); }], ["folderOpen", "Show in files", function () { revealFile(fidE); }], null, ["trash", "Remove from the note", click("del")]]);
     }
     /* the note's text */
     if (inEd && App.cur) {

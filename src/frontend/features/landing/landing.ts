@@ -63,6 +63,8 @@ export interface OrbitOptions {
   moved: (x: number, y: number, r: number) => void;
   grain: number;
   type: number;
+  /** Not yet: only the stars are there. */
+  wait?: () => boolean;
   place: (w: number, h: number) => { r: number; x: number; y: number };
   /** The face it has at a moment; without one it writes. */
   face?: (t: number) => { yaw: number; tip: number; mouth: number; eye: { x: number; y: number; open: number; mood: number; caret: number } } | null;
@@ -245,8 +247,6 @@ export interface Rock {
   function fit() { locks.forEach(function (h) { var w = h.clientWidth; all(".ln", h).forEach(function (l) { l.style.fontSize = "100px"; var k = l.offsetWidth; l.style.fontSize = (w / k * 100).toFixed(2) + "px"; }); }); }
   fit(); if (document.fonts) document.fonts.ready.then(fit); var fitW = 0; addEventListener("resize", function () { if (fitW !== innerWidth + innerHeight) { fitW = innerWidth + innerHeight; fit(); } });
   all(".card h3,.st h3").forEach(function (h) { var i = 0; h.setAttribute("aria-label", h.textContent); h.innerHTML = h.textContent.split(" ").map(function (w) { return '<span class="w" aria-hidden="true"><span style="--i:' + i++ + '">' + esc(w) + "</span></span>"; }).join(" "); });
-  /* the big words bend with the cap they are on */
-  all(".card h3,.bx2 h3,.lp-foot a").concat([$("#tidy-go"), $(".fin-key em"), $(".lp-go b")]).forEach(KeyBend as any);
   all(".duel,.mood").forEach(function (c) { var g = document.createElement("i"); g.className = "gv"; c.appendChild(g); });
 
   /* ------------------------------------------------------------------ light and dark */
@@ -274,6 +274,7 @@ export interface Rock {
     function draw() {
       c!.setTransform(D, 0, 0, D, 0, 0); c!.clearRect(0, 0, W, H); var lite = isLight(), ink = lite ? "10,14,24" : "242,246,255", i, p, s, q;
       c!.fillStyle = "rgb(" + ink + ")"; for (i = 0; i < stars.length; i++) { s = stars[i]; c!.globalAlpha = (lite ? 0.16 : 0.5) * (0.6 + 0.4 * Math.sin(T * 0.9 + s[3])); q = s[2] * (lite ? 0.9 : 1); c!.fillRect(s[0] * W + tx * 6 * s[2], s[1] * H + ty * 6 * s[2], q, q); }
+      if (o.wait && o.wait()) { c!.globalAlpha = 1; return; }
       var turn = roll + tx * 0.05, pass = function (front: boolean) {
         /* dust along the way of the words: the ring itself is part of the model */
         c!.fillStyle = lite ? "#1c6fd0" : "#bfe0ff"; for (var i = 0; i < dust.length; i++) { s = dust[i]; var a = s[1] + T * 0.16 / Math.pow(s[0], 1.5) * 2 + yaw; if (Math.sin(a) > 0 !== front) continue; p = at(a, push(s[0])); c!.globalAlpha = (front ? clear(p[0]) : 1) * s[3] * (front ? 0.95 : 0.5) * (s[0] > 2.7 ? 0.45 : 1); q = s[2] * (0.75 + 0.35 * p[2]) * o.grain; c!.fillRect(p[0], p[1] + s[4] * R, q, q); }
@@ -290,7 +291,7 @@ export interface Rock {
       pass(true);
     }
     function frame(now: number) {
-      raf = requestAnimationFrame(frame); var dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; T += dt; tx += (mx - tx) * 0.06; ty += (my - ty) * 0.06; var born = o.intro && !calm.matches ? clamp((T - 12) / 1.5, 0, 1) : 1; R = R0 * (born < 1 ? 1 - Math.pow(1 - born, 4) * Math.cos(born * 7) : 1);
+      raf = requestAnimationFrame(frame); var dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; if (o.wait && o.wait()) return draw(); T += dt; tx += (mx - tx) * 0.06; ty += (my - ty) * 0.06; var born = o.intro && !calm.matches ? clamp((T - 12) / 1.5, 0, 1) : 1; R = R0 * (born < 1 ? 1 - Math.pow(1 - born, 4) * Math.cos(born * 7) : 1);
       /* let go and it swings back to its own axis, and the spin you gave it dies out slowly */
       if (!held) { vt += ((REST + ty * 0.05 - tau) * 46 - vt * 5.4) * dt; tau += vt * dt; vr += ((LEAN - roll) * 46 - vr * 5.4) * dt; roll += vr * dt; yaw += vs * dt; vs *= Math.exp(-dt * 0.9); fs += ((goal - face) * 17 - fs * 5.6) * dt; face += fs * dt; } wr += dt * 0.62; pose();
       cx += (gx - cx) * 0.07; vh += (-hop * 190 - vh * 11) * dt; hop += vh * dt; if (wave >= 0) { wave += dt; if (wave > 2.4) wave = -1; } draw();
@@ -310,31 +311,35 @@ export interface Rock {
   function ring(el: HTMLElement) { return function (x: number, y: number, r: number) { var s = el.style; s.width = r * 4.3 + "px"; s.height = r * 2.5 + "px"; s.transform = "translate(" + (x - r * 2.15) + "px," + (y - r * 1.25) + "px) rotate(-15deg)"; }; }
   /* the laptop beside it (bundles/hero3d): a day in Spacebar is playing on it, and the helmet cannot believe what it sees. day.json says where in the
      picture things happen, moment by moment: [seconds, across, down, clicked], and when something is worth a gasp */
-  var desk: HTMLCanvasElement | null = null, mac: import("/hero3d/mac.ts").Laptop | null = null, day: Record<string, { look: number[][]; wow: number[] }> = {}, gaze = { x: 0.5, y: 0.5, vx: 0, vy: 0, m: 0.4, t: 0, at: 0, blink: 3 };
+  var desk: HTMLCanvasElement | null = null, mac: import("/hero3d/mac.ts").Laptop | null = null, day: Record<string, { look: number[][]; wow: number[] }> = {}, gaze = { x: 0.5, y: 0.5, vx: 0, vy: 0, m: 0.4, t: 0, at: 0, blink: 3, up: 0 }, soon = false;
   function stand(w: number, h: number) {
     if (!desk) return w <= 720 ? { r: Math.min(w * 0.185, h * 0.094), x: w * 0.5, y: 50 + h * 0.13 } : h < 760 ? { r: h * 0.17, x: w * 0.5, y: h * 0.3 } : { r: Math.min(h * 0.195, w * 0.2), x: w * 0.5, y: h > w ? h * 0.37 : h * 0.325 };
     return w <= 720 ? { r: Math.min(w * 0.175, h * 0.088), x: w * 0.28, y: 58 + h * 0.1 } : h > w ? { r: w * 0.2, x: w * 0.31, y: h * 0.27 } : { r: Math.min(h * 0.205, w * 0.15), x: w * 0.255, y: h < 760 ? h * 0.33 : h * 0.345 };
   }
   function dayFilm() { return "/assets/landing/day-" + (isLight() ? "light" : "dark") + ".mp4"; }
-  /* eyes first, then the head after them; a blink now and then, and a gasp when something is done */
+  /* while the lid is shut it can hardly wait: big eyes on the laptop, a smile it holds in, a little shiver, and a look at you now and then. As the lid goes up, its mouth falls open.
+     After that, eyes first, then the head after them; a blink now and then, and a gasp when something is done */
   function watch(t: number) {
-    var g = gaze, dt = clamp(t - g.t, 0, 0.1), s = mac ? mac.time() : -1, d = day[isLight() ? "light" : "dark"], x = 0.45, y = 0.35, gasp = 0, L = d && d.look; g.t = t;
-    if (L && s >= 0) { if (g.at >= L.length || L[g.at][0] > s) g.at = 0; while (g.at < L.length - 1 && L[g.at + 1][0] <= s) g.at++; x = L[g.at][1]; y = L[g.at][2]; d.wow.forEach(function (w) { if (s >= w) gasp = Math.max(gasp, 1 - (s - w) / 1.5); }); }
+    var g = gaze, dt = clamp(t - g.t, 0, 0.1), s = mac ? mac.time() : -1, lid = mac ? mac.open() : 0, d = day[isLight() ? "light" : "dark"], x = 0.45, y = 0.35, gasp = 0, L = d && d.look; g.t = t;
+    if (L && s >= 0) { if (g.at >= L.length || L[g.at][0] > s) g.at = 0; while (g.at < L.length - 1 && L[g.at + 1][0] <= s) g.at++; x = L[g.at][1]; y = L[g.at][2]; if (!g.up) g.up = t; gasp = 1 - (t - g.up) / 2.4; d.wow.forEach(function (w) { if (s >= w) gasp = Math.max(gasp, 1 - (s - w) / 1.5); }); }
+    var shut0 = lid <= 0, you = false; if (shut0) { x = 0.5; y = 0.95; you = !calm.matches && t % 5.2 > 4.1; if (you) { x = -0.5; y = 0.3; } } else if (s < 0) { y = 0.8 - lid * 0.5; gasp = lid; }
     if (document.activeElement === say) { x = 0.3; y = 1.5; }
     if (calm.matches) { g.x = x; g.y = y; g.m = 0.9; } else { var k = 1 - Math.exp(-dt * 11), px = g.x, py = g.y; g.x += (x - g.x) * k; g.y += (y - g.y) * k; var h = 1 - Math.exp(-dt * 4.5); g.vx += (g.x - g.vx) * h; g.vy += (g.y - g.vy) * h; var fast = dt ? Math.hypot(g.x - px, g.y - py) / dt : 0; g.m += (clamp(0.5 + fast * 0.35 + gasp * 0.6, 0, 1) - g.m) * (1 - Math.exp(-dt * 9)); g.blink -= dt; if (g.blink < -0.16) g.blink = 1.6 + Math.random() * 3.4; }
     var shut = g.blink < 0 && !gasp ? 1 - Math.sin(clamp(-g.blink / 0.16, 0, 1) * Math.PI) : 1;
-    return { yaw: (calm.matches ? 0.5 : 0.44 + (g.vx - 0.5) * 0.42), tip: clamp((calm.matches ? 0.02 : (g.vy - 0.42) * 0.5), -0.28, 0.17), mouth: g.m, eye: { x: clamp(0.005 + g.x * 0.1, -0.03, 0.1), y: clamp((0.42 - g.y) * 0.2, -0.085, 0.085), open: (0.96 + gasp * 0.12) * Math.max(0.08, shut), mood: 3, caret: 0 } };
+    var thrill = shut0 && !calm.matches ? Math.sin(t * 26) * 0.012 * clamp(Math.sin(t * 1.9) * 2.2, 0, 1) : 0;
+    return { yaw: (calm.matches ? 0.5 : 0.44 + (g.vx - 0.5) * 0.42) + thrill, tip: clamp((calm.matches ? 0.02 : (g.vy - 0.42) * 0.5), -0.28, 0.17), mouth: g.m, eye: { x: clamp(0.005 + g.x * 0.1, -0.03, 0.1), y: clamp((0.42 - g.y) * 0.2, -0.085, 0.085), open: (0.96 + gasp * 0.12) * Math.max(0.08, shut), mood: shut0 ? 4 : 3, caret: 0 } };
   }
   function setTheDesk() {
     var gl = null; try { gl = document.createElement("canvas").getContext("webgl2"); } catch (e) {} if (!gl) return; var c = document.createElement("canvas"); c.className = "hero-mac"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "Spacebar on a laptop: a note, a drawing, tasks and slides"); $("#sky").after(c); desk = c;
-    var gone = function () { c.remove(); desk = null; mac = null; sky.place(); halves(); };
+    /* the two of them come in together: the mascot waits for the laptop, but not for ever */
+    var both = function () { if (!soon) return; soon = false; c.classList.add("in"); sky.place(); }, gone = function () { c.remove(); desk = null; mac = null; soon = false; sky.place(); halves(); }; soon = true; setTimeout(both, 6000);
     import("/hero3d/mac.js").then(function (m) {
-      if (!desk) return; mac = m.start(c, { film: dayFilm(), still: calm.matches, stillAt: 20, turn: small.matches ? -0.2 : -0.3 }); seen(c, function (v: boolean) { if (mac) mac.show(v); }); paints.push(function () { if (mac) mac.film(dayFilm()); });
+      if (!desk) return; mac = m.start(c, { film: dayFilm(), still: calm.matches, stillAt: 20, turn: small.matches ? -0.2 : -0.3, there: function () { if (soon) both(); else sky.place(); } }); seen(c, function (v: boolean) { if (mac) mac.show(v); }); paints.push(function () { if (mac) mac.film(dayFilm()); });
       if (matchMedia("(hover:hover)").matches) addEventListener("pointermove", function (e) { if (mac) mac.lean(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
     }).catch(function (e) { console.error(e); gone(); });
     fetch("/assets/landing/day.json").then(function (r) { return r.json(); }).then(function (d) { day = d; }).catch(function () { /* it looks at the middle of the screen then */ });
   }
-  var sky = Orbit($("#sky"), { words: true, intro: true, moved: ring($("#grab")), grain: small.matches ? 0.85 : 1.15, type: small.matches ? 0.74 : 1, place: stand, face: function (t) { return desk ? watch(t) : null; } });
+  var sky = Orbit($("#sky"), { words: true, intro: true, moved: ring($("#grab")), grain: small.matches ? 0.85 : 1.15, type: small.matches ? 0.74 : 1, place: stand, wait: function () { return soon; }, face: function (t) { return desk ? watch(t) : null; } });
   setTheDesk();
   var launch = $("#launch"), say = $("#thought");
   /* SPACE and BAR are stretched to the same width, one each side of the key; what you type sits on the key, as wide as the key */
@@ -611,7 +616,7 @@ export interface Rock {
     function bounce(b: HTMLElement) { hear("pop"); if (!calm.matches) b.lastElementChild!.animate([{ transform: "none" }, { transform: "scale(1.05,.93) translateY(5px)" }, { transform: "none" }], { duration: 240, easing: "ease-out" }); }
     var S1 = function (t: number) { return t * t * (3 - 2 * t); };
     function put(p: number) {
-      P = p; bins.classList.toggle("up", p > 0.05); var says = p > 0.5 ? "Put back" : "Tidy"; if (go.textContent !== says) { go.textContent = says; KeyBend(go as any); } if (!sorted) { el.forEach(function (d, i) { d.style.transform = at(rest[i]); d.style.zIndex = String(i); }); return; }
+      P = p; bins.classList.toggle("up", p > 0.05); var says = p > 0.5 ? "Put back" : "Tidy"; if (go.textContent !== says) { go.textContent = says; } if (!sorted) { el.forEach(function (d, i) { d.style.transform = at(rest[i]); d.style.zIndex = String(i); }); return; }
       var into = sorted.map(function (): number[] { return []; }), n = list.length, bh = bins.offsetHeight, sw = el[0].offsetWidth, sh = el[0].offsetHeight;
       list.forEach(function (q, k) {
         var d = el[q[0]], a = rest[q[0]], t = part(p, 0.09 + 0.6 * k / n, 0.35 + 0.6 * k / n), b = bins.children[q[1]] as HTMLElement, m = { x: bins.offsetLeft + b.offsetLeft + b.offsetWidth / 2 - sw / 2, y: H - bh + 20 }; if (calm.matches) t = p > 0.4 ? 1 : 0;

@@ -8,16 +8,15 @@ export interface SAYState {
   ai: string;
   share: string;
   phone: string;
-  see: string;
 }
 
 (function () {
   "use strict";
-  var MAX: any = { notes: 5, files: 5, chars: 20000 }, used: (() => { notes: number; files: number; chars: number; }) = null!, open: HTMLDialogElement = null!, pill: HTMLButtonElement = null!;
-  var SAY: any = { notes: "You\u2019ve filled your " + MAX.notes + " guest notes", files: "Guests can keep " + MAX.files + " files", chars: "You\u2019ve filled the guest space", ai: "Sign in to keep using AI", share: "Sign in to share", phone: "Sign in to connect your phone", see: "You\u2019re a guest" };
+  var MAX: any = { notes: 5, files: 5, chars: 20000 }, used: (() => { notes: number; files: number; chars: number; }) = null!, open: HTMLDialogElement = null!;
+  var SAY: any = { notes: "You\u2019ve filled your " + MAX.notes + " guest notes", files: "Guests can keep " + MAX.files + " files", chars: "You\u2019ve filled the guest space", ai: "Sign in to keep using AI", share: "Sign in to share", phone: "Sign in to connect your phone" };
   /* the desktop app without an account */
   function mine() { return on() && !!StudyHubSync.local; }
-  var OWN: Record<string, string> = { ai: "Sign in to use AI", see: "On this computer" };
+  var OWN: Record<string, string> = { ai: "Sign in to use AI" };
   function on() { return !!window.StudyHubSync && !StudyHubSync.user(); }
   function go(fresh: boolean) { location.href = "/login?" + (fresh ? "new=1&" : "") + "next=" + encodeURIComponent(location.pathname + location.search); }
   function gate(kind: string) {
@@ -31,15 +30,21 @@ export interface SAYState {
   }
   /* is there room for n more? If not, say so */
   function room(kind: string, n?: number) { if (!on() || mine() || (used() as Record<string, number>)[kind] + (n || 1) <= MAX[kind]) return true; gate(kind); return false; }
-  function paint() {
-    var foot = document.querySelector(".side-foot"); if (!foot || !used) return; if (!on()) { if (pill) { pill.remove(); pill = null!; } return; }
-    if (!pill) { pill = document.createElement("button"); pill.type = "button"; pill.className = "gst-p"; pill.addEventListener("click", function () { gate("see"); }); foot.insertBefore(pill, foot.lastElementChild); }
-    var u = used(), t = mine() ? "On this computer" : u.notes + " of " + MAX.notes + " guest notes"; if (pill.textContent !== t) pill.textContent = t; pill.style.setProperty("--p", mine() ? "0%" : Math.min(100, Math.max(u.notes / MAX.notes, u.chars / MAX.chars) * 100) + "%");
+  /* how much a guest has, for Settings. On a page without the editor it is read from what is saved here */
+  function count(): Promise<{ notes: number; files: number; chars: number }> {
+    if (used) return Promise.resolve(used());
+    var u = { notes: 0, files: 0, chars: 0 }, text = function (h: string) { return (new DOMParser().parseFromString(h, "text/html").body.textContent || "").trim(); };
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i)!; if (!/^hub-note-/.test(k)) continue; try {
+      var n = JSON.parse(localStorage.getItem(k)!); if (!n || n.trashed) continue; var h = String(n.html || ""), c = n.kind === "canvas", t = c ? "" : text(h);
+      if (!(n.kind === "lesson" || String(n.title || "").trim() || t || (c ? Object.keys(n.boards || {}).some(function (b) { return ((n.boards[b] || {}).items || []).length; }) : /<(img|table|hr)\b|class="emb"/i.test(h)))) continue;
+      u.notes++; u.chars += t.length;
+    } catch (e) { /* a broken note isn\u2019t counted */ } }
+    return HubFiles.all().then(function (L) { u.files = L.filter(function (f: { trashed?: unknown }) { return !f.trashed; }).length; return u; }, function () { return u; });
   }
-  window.HubGuest = { on: on, gate: gate, room: room, paint: paint, MAX: MAX,
+  window.HubGuest = { on: on, gate: gate, room: room, count: count, mine: mine, MAX: MAX,
     /* f() -> { notes, files, chars }, and the places people write in: typing and pasting stop at the limit, deleting never does */
     start: function (f, inside) {
-      used = f; paint();
+      used = f;
       document.addEventListener("beforeinput", function (e) { if (/^insert/.test(e.inputType) && inside(e.target) && on() && !mine() && used().chars >= MAX.chars) { e.preventDefault(); gate("chars"); } }, true);
       document.addEventListener("paste", function (e) { if (!inside(e.target) || !on() || mine() || !e.clipboardData) return; if (used().chars + e.clipboardData.getData("text/plain").length > MAX.chars) { e.preventDefault(); e.stopPropagation(); gate("chars"); } }, true);
     } };

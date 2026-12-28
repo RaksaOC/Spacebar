@@ -25,7 +25,6 @@ export interface StoreUser {
   cwd?: string;
   proj?: string;
   last?: any;
-  pinOnly?: boolean;
   sideW?: number;
   aiW?: number;
   zoom?: number;
@@ -100,7 +99,7 @@ NotesApp.part(function (App) {
   /* this page inside a panel of the split view shows one note, and leaves how the app is set up to the page around it */
   App.PANE = window.top !== window.self ? new URLSearchParams(location.search).get("pane") || "" : ""; var PANE_NEW = App.PANE_NEW = App.PANE && /[?&]fresh=1/.test(location.search); if (App.PANE) { app.classList.add("pane"); U.side = U.split = U.ai = false; U.panes = []; U.sel = null; }
   function saveU() { if (App.PANE || App.touring) return; var o: any = uiObj(); if (!App.layoutMine) { var old: any = jget(UIK, {}); LAYOUT.forEach(function (k) { o[k] = old[k]; }); } jset(UIK, o); }
-  function uiObj() { return ({ folder: U.folder, sort: U.sort, sel: U.sel, side: U.side, wide: U.wide, hLine: U.hLine || undefined, pairs: U.pairs === false ? false : undefined, selcopy: U.selcopy || undefined, font: U.font, size: U.size, ai: U.ai, open: U.open, cwd: U.cwd, proj: U.proj, last: U.last, pinOnly: U.pinOnly, sideW: U.sideW, aiW: U.aiW,
+  function uiObj() { return ({ folder: U.folder, sort: U.sort, sel: U.sel, side: U.side, wide: U.wide, hLine: U.hLine || undefined, pairs: U.pairs === false ? false : undefined, selcopy: U.selcopy || undefined, font: U.font, size: U.size, ai: U.ai, open: U.open, cwd: U.cwd, proj: U.proj, last: U.last, sideW: U.sideW, aiW: U.aiW,
     zoom: U.zoom, recent: U.recent, recentOpen: U.recentOpen, aiView: U.aiView, aiFloat: U.aiFloat, ls: U.ls, lh: U.lh, spell: U.spell, gram: U.gram,
     split: U.split, sideTab: U.sideTab, pinH: U.pinH, splitW: U.splitW, panes: Array.isArray(U.panes) ? U.panes.map(function (p: any) { return { k: p.k, t: p.t, id: p.id, url: p.url, tabs: p.t === "web" && Array.isArray(p.tabs) && p.tabs.length > 1 ? p.tabs.map(function (x: PaneTab) { return { url: x.url, z: x.z }; }) : undefined, at: p.t === "web" && p.tabs && p.tabs.length > 1 ? p.at : undefined, c: p.c || undefined, p: p.p || undefined, z: p.z || undefined, h: p.h || undefined, text: p.t === "text" ? String(p.text || "").slice(0, 200000) : undefined, name: p.name || undefined, y: p.y || undefined }; }) : undefined }); }
   U.outline = false; if (U.folder !== "trash") U.folder = "all";

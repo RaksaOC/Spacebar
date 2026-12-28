@@ -35,8 +35,8 @@ import type { User } from "@/models/account.ts";
   function ago(t: any) { var m = Math.round((Date.now() - t) / 60000); return m < 2 ? "now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
   function list(j: { agents: { name: any; scope: string; used: string | number | Date; id: any }[]; address: string }) {
     M.textContent = "";
-    if (!j.agents) (add as (...a: any[]) => any)(M, (((button)))("Sign in", signIn, "keycap m pri big"));
-    else if (j.agents.length) {
+    if (!j.agents) { (add as (...a: any[]) => any)(M, el("p", "", "Sign in to connect agents"), (((button)))("Sign in", signIn, "keycap m pri big")); return; } /* the address is of no use without an account */
+    if (j.agents.length) {
       (add as (...a: any[]) => any)(M, (((el)))("h2", "", "Connected"));
       j.agents.forEach(function (a) { var r = el("div", "ag"); (add as (...a: any[]) => any)(M, (((add)) as any)(r, el("i", "", a.name[0].toUpperCase()), (add as any)(el("span"), el("b", "", a.name), el("small", "", (/write/.test(a.scope) ? "Can edit" : "Can read") + " \u00b7 used " + ago(a.used))), button("Remove", function (b) { if (!b.dataset.sure) { b.dataset.sure = String(1); b.textContent = "Remove?"; setTimeout(function () { delete b.dataset.sure; b.textContent = "Remove"; }, 3500); return; } b.disabled = true; send("/api/agents", "DELETE", { id: a.id }).then(load, function (e) { b.disabled = false; b.textContent = e.message; }); }, "keycap"))); });
     }
@@ -52,6 +52,6 @@ import type { User } from "@/models/account.ts";
   if (!M) window.HubConnect = { into: into }; else if (!asking) location.replace("/projects#agents"); else start();
   function start() {
     M.replaceChildren(HubStates.skeleton("list", 3));
-    get("/api/oauth/ask" + Q).then(ask, function (e) { if (e.status && e.status < 500) stop("This can\u2019t be connected", e.message); else M.replaceChildren(HubStates.problem(e, start)); });
+    get("/api/oauth/ask" + Q).then(ask, function (e) { if (e.status && e.status < 500) stop("This can\u2019t be connected", e.message); else M.replaceChildren(HubStates.problem(e, start, { art: "" })); });
   }
 })();

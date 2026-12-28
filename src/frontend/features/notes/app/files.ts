@@ -356,7 +356,7 @@ NotesApp.part(function (App) {
         ta.addEventListener("input", function () { changed(function () { return ta.value; }); if (ready) ready(null!, ta.value); });
         ta.addEventListener("keydown", function (e) { if (e.key === "Tab") { e.preventDefault(); document.execCommand("insertText", false, "    "); } });
       });
-    }).catch(function () { if (!dead) (host as HTMLElement).replaceChildren(HubStates.empty({ icon: navigator.onLine === false ? "offline" : "empty", title: navigator.onLine === false ? "You\u2019re offline" : "This file isn\u2019t here yet", text: fileAway(), go: ["Try again", open] })); });
+    }).catch(function () { if (!dead) (host as HTMLElement).replaceChildren(HubStates.empty({ icon: navigator.onLine === false ? "offline" : "empty", art: navigator.onLine === false ? "offline" : "away", title: navigator.onLine === false ? "You\u2019re offline" : "This file isn\u2019t here yet", text: fileAway(), go: ["Try again", open] })); });
     }; open();
     return function () { flush(); dead = true; if (ob) ob.disconnect(); if (edr) edr.dispose(); if (model) model.dispose(); };
   }

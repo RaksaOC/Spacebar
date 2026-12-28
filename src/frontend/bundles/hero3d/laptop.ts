@@ -261,6 +261,9 @@ export function laptop(m: Record<string, THREE.Material>, screenMat: THREE.Mater
   const cam = new THREE.Mesh(new THREE.CircleGeometry(0.075, 20), m.lens);
   cam.position.set(0, CHIN + SH - 0.1, 0.06);
   lid.add(cam);
+  // the space sign on the back, the right way up for whoever is in front of it while it is shut
+  const ink = new THREE.MeshBasicMaterial({ color: 0x4da3ff, side: THREE.DoubleSide, toneMapped: false });
+  [[0, 1.05, 6, 0.62], [-2.69, 0, 0.62, 2.72], [2.69, 0, 0.62, 2.72]].forEach(([x, y, w, h]) => { const bar = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(w, h, 0.18), 6), ink); bar.position.set(x, D / 2 - 0.45 + y, -0.5); lid.add(bar); });
   g.add(lid);
 
   g.userData.lid = lid;

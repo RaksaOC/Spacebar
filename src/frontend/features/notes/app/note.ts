@@ -69,6 +69,7 @@ export interface TkInstState {
   name: (t: Task) => void;
   focus: () => void;
   open: () => string;
+  menu: (at: HTMLElement) => any[] | null;
   draw: () => void;
   destroy: () => void;
 }
@@ -113,8 +114,6 @@ NotesApp.part(function (App) {
       html: "<div class=\"callout\" data-kind=\"tip\"><p>Cover the right column and answer out loud. Mark the ones you missed and come back to them first.</p></div><table><thead><tr><th>Question</th><th>Answer</th><th>Got it?</th></tr></thead><tbody><tr><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td></tr></tbody></table><p><br></p>" },
     { id: "revision", g: "Study methods", n: "Exam revision", d: "Formulas and weak spots", icon: "quiz", title: "Exam revision",
       html: '<h2>What\'s on the exam</h2><ul><li><br></li></ul><h2>Formulas and facts</h2><ul><li><br></li></ul><h2>Weak spots</h2><div class="callout" data-kind="warn"><p>What I keep getting wrong</p></div><h2>Checklist</h2><ul class="checklist"><li data-checked="false">Read the chapter notes</li><li data-checked="false">Do the chapter quiz</li><li data-checked="false">Do a practice exam</li></ul>' },
-    { id: "polya", g: "Study methods", n: "Problem solving", d: "Understand, plan, solve, check", icon: "wand", title: "Problem",
-      html: "<h2>1. Understand the problem</h2><p><strong>Given</strong>: </p><p><strong>Find</strong>: </p><p><strong>Rules or limits</strong>: </p><h2>2. Make a plan</h2><p>Similar problem I've solved? Draw it? Work backwards? Try a smaller case?</p><ul><li><br></li></ul><h2>3. Carry it out</h2><pre><code><br></code></pre><h2>4. Look back</h2><ul class=\"checklist\"><li data-checked=\"false\">Does the answer make sense?</li><li data-checked=\"false\">Checked it another way</li><li data-checked=\"false\">Could I solve it faster next time?</li></ul>" },
     { id: "week", g: "Plan", n: "Weekly plan", d: "Goals and days of the week", icon: "date", title: "This week",
       html: "<h2>Top 3 goals</h2><ol><li><br></li><li><br></li><li><br></li></ol><table><thead><tr><th>Day</th><th>Classes and deadlines</th><th>Study</th></tr></thead><tbody><tr><td><strong>Mon</strong></td><td><br></td><td><br></td></tr><tr><td><strong>Tue</strong></td><td><br></td><td><br></td></tr><tr><td><strong>Wed</strong></td><td><br></td><td><br></td></tr><tr><td><strong>Thu</strong></td><td><br></td><td><br></td></tr><tr><td><strong>Fri</strong></td><td><br></td><td><br></td></tr><tr><td><strong>Sat</strong></td><td><br></td><td><br></td></tr><tr><td><strong>Sun</strong></td><td><br></td><td><br></td></tr></tbody></table><h2>End of week</h2><p>What went well, what to change next week</p>" },
     { id: "matrix", g: "Plan", n: "Priority matrix", d: "Urgent vs important", icon: "cards", title: "Priorities",
@@ -153,7 +152,7 @@ NotesApp.part(function (App) {
     if (t.id === "deck") { var lk = jget("hub-present", {} as { tpl?: string; dark?: string }) || {}; n.kind = "deck"; if (!jset(DPFX + n.id, opt.deck || HubDeck.fresh(lk.tpl, lk.dark))) { toast("Spacebar is out of room. Use fewer or smaller pictures."); return null; } }
     if (opt.quiet) { App.N[n.id] = n; persist(n); renderSide(); return n; }
     if (fid) U.open[fid] = true;
-    U.folder = "all"; U.pinOnly = false; qEl.value = "";
+    U.folder = "all"; qEl.value = "";
     App.N[n.id] = n; persist(n); if (opt.side) { App.addPane(n.id, opt.side, true); renderSide(); return n; }
     openNote(n.id, true);
     if (small()) app.classList.remove("side-open");
@@ -161,7 +160,7 @@ NotesApp.part(function (App) {
   }
   var copyId = "";
   /* the note of a lesson that is already in the store */
-  function makeNote(id: string, x: { title: string; html: string }, o: { folder: string ; side?: boolean; edit?: boolean }) { var now = Date.now(); App.N[id] = { id: id, kind: "lesson", title: x.title, html: x.html, subject: "", folder: spot((o.folder != null ? o.folder : U.cwd)), tags: [], pinned: false, created: now, updated: now, trashed: 0 }; persist(App.N[id]); U.folder = "all"; U.pinOnly = false; qEl.value = ""; if (o.side) { App.addPane(id, o.side, o.edit); renderSide(); return App.N[id]; } openNote(id, true, { edit: o.edit }); if (small()) app.classList.remove("side-open"); return App.N[id]; }
+  function makeNote(id: string, x: { title: string; html: string }, o: { folder: string ; side?: boolean; edit?: boolean }) { var now = Date.now(); App.N[id] = { id: id, kind: "lesson", title: x.title, html: x.html, subject: "", folder: spot((o.folder != null ? o.folder : U.cwd)), tags: [], pinned: false, created: now, updated: now, trashed: 0 }; persist(App.N[id]); U.folder = "all"; qEl.value = ""; if (o.side) { App.addPane(id, o.side, o.edit); renderSide(); return App.N[id]; } openNote(id, true, { edit: o.edit }); if (small()) app.classList.remove("side-open"); return App.N[id]; }
   /* is this note (also) in a panel of the split view? An empty one there is about to be written in */
   function beside(id: string) { return !!App.PANE || App.panes().some(function (p) { return p.t === "note" && p.id === id; }); }
   function leaveCurrent() {
@@ -232,7 +231,7 @@ NotesApp.part(function (App) {
   App.deckOf = deckOf; App.deckHere = function () { if (cvInst) deckOf(cvInst.doc(), App.cur.title); };
   /* tasks: the board is in TaskStore, the page for it comes when one is opened (features/tasks) */
   function isTasks(n?: Note) { n = n || App.cur; return !!n && n.kind === "tasks" && !n.trashed; }
-  App.isTasks = isTasks; App.keepTasks = keepTasks; App.tasksGo = function (id: string | null) { if (tkInst) tkInst.show(id!); }; App.tasksOn = function () { return tkInst && tkInst.open(); }; App.tasksName = function (t: string) { if (tkInst) tkInst.name(t as any); };
+  App.isTasks = isTasks; App.keepTasks = keepTasks; App.tasksGo = function (id: string | null) { if (tkInst) tkInst.show(id!); }; App.tasksOn = function () { return tkInst && tkInst.open(); }; App.tasksMenu = function (at: HTMLElement) { return tkInst && tkInst.menu(at); }; App.canvasNow = function () { return cvInst; }; App.tasksName = function (t: string) { if (tkInst) tkInst.name(t as any); };
   var tkInst: TkInstState = null!, tkAsk = 0, tkGot: Promise<unknown> = null!;
   function tasksPage() { return tkGot = tkGot || new Promise<void>(function (ok, no) { var l = document.createElement("link"), s = document.createElement("script"), n = 2, one = function () { if (!--n) ok(); }, bad = function (e: any) { tkGot = null!; l.remove(); s.remove(); no(e); }; l.rel = "stylesheet"; l.href = "/features/tasks/tasks.css"; l.onload = one; s.src = "/features/tasks/tasks.js"; s.onload = one; l.onerror = s.onerror = bad; document.head.append(l, s); }); }
   function openTasks(fresh?: string | boolean | undefined, task?: string | undefined) {
@@ -241,7 +240,7 @@ NotesApp.part(function (App) {
       if (my !== tkAsk) return r[0].close(); wait.remove(); var id = n.id;
       tkInst = TaskPage.mount(box, { board: r[0], title: n.title, task: task, onTitle: function (v) { titleEl.value = v; titleEl.dispatchEvent(new Event("input")); }, onHtml: function (h: string) { keepTasks(id, h); }, invite: function () { var sp = App.spaceOf(App.cur); if (sp) App.shareProject(root()); else App.shareNote(); }, signIn: function () { StudyHubSync.signIn(); }, link: function (t) { return location.origin + "/notes?note=" + id + "&task=" + t; } });
       if (fresh && !small()) tkInst.focus();
-    }).catch(function () { if (my === tkAsk) box.replaceChildren(HubStates.empty({ title: "These tasks aren\u2019t here yet", text: "Check your connection.", go: ["Try again", function () { if (App.cur === n) { closeDeck(); openTasks(); } }] })); });
+    }).catch(function () { if (my === tkAsk) box.replaceChildren(HubStates.empty({ art: "away", title: "These tasks aren\u2019t here yet", text: "Check your connection.", go: ["Try again", function () { if (App.cur === n) { closeDeck(); openTasks(); } }] })); });
   }
   /* the note keeps the names of the tasks, for the list and for search */
   function keepTasks(id: string, h: string) { var n = App.N[id]; if (!n || n.html === h) return; n.html = h; n.updated = Date.now(); persist(n); if (App.cur && App.cur.id === id) { App.cur = n; (App.ed as HTMLElement).innerHTML = clean(h, true) || "<p><br></p>"; } sideSoon(); }
@@ -250,7 +249,7 @@ NotesApp.part(function (App) {
   function keepLesson(id: string, x: Note) { var n = App.N[id]; if (!n || (n.title === x.title && n.html === x.html)) return; n.title = x.title; n.html = x.html; n.updated = Date.now(); persist(n); if (App.cur && App.cur.id === id) { titleEl.value = n.title; (App.ed as HTMLElement).innerHTML = clean(n.html, true) || "<p><br></p>"; App.paintCrumb(); } sideSoon(); }
   function openDeck(fresh?: string | boolean | undefined, at?: any) {
     var n: CanvasItem = App.cur as CanvasItem, d: OptDeck | null = jget(DPFX + n.id, null), box = $("#deck"); closeAsides(); app.classList.add("deck-mode"); box.hidden = false; $$("#deck>:not(.ls-room)").forEach(function (x) { x.remove(); });
-    if (!d) { if (n.html) { box.appendChild(HubStates.empty({ title: "These slides aren\u2019t here yet", text: "They come from your account by themselves.", go: ["Try again", function () { StudyHubSync.pull().then(function () { if ((App.cur) === n) openDeck(); }); }] })); return; } d = HubDeck.fresh(); jset(DPFX + n.id, d); }
+    if (!d) { if (n.html) { box.appendChild(HubStates.empty({ art: "away", title: "These slides aren\u2019t here yet", text: "They come from your account by themselves.", go: ["Try again", function () { StudyHubSync.pull().then(function () { if ((App.cur) === n) openDeck(); }); }] })); return; } d = HubDeck.fresh(); jset(DPFX + n.id, d); }
     App.pagesOf(n, at || 0, { host: box, name: n.title, fresh: fresh, rename: function (v: any) { titleEl.value = v; titleEl.dispatchEvent(new Event("input")); } });
   }
   function closeAsides() { App.closeFind(); App.hideBubble(); }
@@ -272,7 +271,7 @@ NotesApp.part(function (App) {
   App.noteGone = noteGone;
   function noteGone() {
     history.replaceState(null, "", location.pathname); showBlank();
-    $("#blank").replaceChildren(HubStates.empty({ title: "This note isn\u2019t here", text: "It was deleted, or it is in another account.", go: ["All notes", function () { var f = filtered()[0]; if (f) openNote(f.id); else showBlank(); }] }));
+    $("#blank").replaceChildren(HubStates.empty({ art: "gone", title: "This note isn\u2019t here", text: "It was deleted, or it is in another account.", go: ["All notes", function () { var f = filtered()[0]; if (f) openNote(f.id); else showBlank(); }] }));
   }
   function showBlank() {
     if (App.cur) leaveCurrent();

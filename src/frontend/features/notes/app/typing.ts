@@ -1,5 +1,7 @@
 /* While you write: the bar over a selection, keys, pasting, dropping and Markdown shortcuts */
 import type { Task } from "@/models/task.ts";
+import type { CanvasItem } from "@/models/canvas.ts";
+import type { ClipHead, ClipRow } from "@/models/clip.ts";
 import type { MenuItem } from "@/view-models/menu.ts";
 NotesApp.part(function (App) {
   "use strict";
@@ -269,10 +271,32 @@ NotesApp.part(function (App) {
     if (/^https?:\/\/\S+$/.test(w)) return a(w) + "\u200b";
     return t.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])/).map(function (x, i) { return i % 2 ? a(x) : esc(x); }).join("") + "\u200b";
   }
+  /* a canvas in what is pasted: this note gets a drawing of its own, not the one of the note it was copied from. After a cut in the same note it simply comes back */
+  App.ownBoards = ownBoards;
+  function ownBoards(h: string) {
+    return h.replace(/(data-kind="board" data-board=")([\w-]+)"/g, function (m, a, id) {
+      var B = App.cur.boards = App.cur.boards || {}, doc = B[id] || null; if (doc && !App.ed.querySelector('.emb[data-board="' + id + '"]')) return m;
+      if (!doc) Object.keys(App.N).some(function (k) { doc = (App.N[k].boards || {})[id] || null; return !!doc; }); var to = App.uid(); B[to] = doc && JSON.parse(JSON.stringify(doc)); App.boardsDirty = true; return a + to + '"';
+    });
+  }
+  /* copied somewhere else in Spacebar: parts of a canvas or a slide become a canvas here, files from the list are put in, and pages become links to them */
+  function pasteOwn(h: ClipHead) {
+    var r = rangeIn(), id = App.cur.id; if (h.kind === "tasks" || (r && closestIn("pre", r.startContainer))) return false;
+    HubClip.get().then(function (c) {
+      if (!c || !App.cur || App.cur.id !== id || App.cur.trashed) return; (App.ed as HTMLElement).focus(); if (r) { sel()!.removeAllRanges(); sel()!.addRange(r); }
+      if (c.kind === "list") {
+        var L = c.data as ClipRow[], F = L.filter(function (x) { return x.k === "file" && App.FILES[x.id]; }), N = L.filter(function (x) { return x.k === "note" && App.N[x.id]; });
+        if (N.length) document.execCommand("insertHTML", false, N.map(function (x) { return App.linkHtml(x.id, App.N[x.id].title.trim() || "Untitled"); }).join(", ") + "\u200b"); if (F.length) insertBlockHTML(F.map(function (x) { return '<div class="emb" data-kind="file" data-file="' + x.id + '"></div>'; }).join("")); return onEdit();
+      }
+      var d = c.kind === "slides" ? c.data.page.doc : c.data, b = App.uid(); App.cur.boards = App.cur.boards || {}; App.cur.boards[b] = { v: 1, grid: "none", bg: d.bg, bgi: d.bgi, items: d.items.filter(function (x: CanvasItem) { return !x.pn && !x.hidden; }) }; App.boardsDirty = true;
+      insertBlockHTML('<div class="emb" data-kind="board" data-board="' + b + '" data-h="' + App.BOARD_H + '"></div>'); onEdit();
+    }); return true;
+  }
   /* paste and drop */
   paper.addEventListener("paste", function (e: ClipboardEvent) {
     if (!App.ed.contains(e.target as Node) && e.target !== App.ed) return;
     var cd = e.clipboardData; if (!cd) return; if (guardFold()) { e.preventDefault(); return; }
+    var ours = HubClip.of(e); if (ours && pasteOwn(ours)) { e.preventDefault(); return; }
     var ps = NoteClean.pics(cd).concat(([] as File[]).filter.call(cd.files || [], function (f) { return !/^image\//.test(f.type); }));
     if (ps.length) { e.preventDefault(); attachFiles(ps); return; }
     var r = rangeIn(), inPre = r && closestIn("pre", r.startContainer);
@@ -294,6 +318,7 @@ NotesApp.part(function (App) {
         var hd = document.createElement("div"); hd.innerHTML = c; $$("table", hd).forEach(function (t) { if ((t as HTMLTableElement).tHead || t.querySelector("th") || t.querySelector("[rowspan],[colspan]")) return; if (NoteTable.headed(([] as HTMLElement[]).map.call((t as HTMLTableElement).rows, function (x) { return ([] as HTMLElement[]).map.call((x as HTMLTableRowElement).cells, function (y) { return y.textContent.trim(); }); }))) { var f = (t as HTMLTableElement).rows[0], h = (t as HTMLTableElement).createTHead(); ([] as HTMLElement[]).slice.call(f.cells).forEach(function (y) { var n = document.createElement("th"); n.innerHTML = y.innerHTML; y.replaceWith(n); }); h.appendChild(f); } }); c = hd.innerHTML;
         if (hd.children.length === 1 && hd.firstElementChild!.tagName === "TABLE") return App.change(function () { insertBlockHTML(c); });
       }
+      c = ownBoards(c); if (/^\s*(<div class="emb"[^>]*><\/div>\s*)+$/.test(c)) return insertBlockHTML(c);
       if (c.trim()) { document.execCommand("insertHTML", false, c); onEdit(); return; }
       if (/<img[\s>]/i.test(html)) return toast(NoteClean.noPic);
     }

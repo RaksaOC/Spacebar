@@ -329,13 +329,6 @@ kbd{font-family:var(--f-mono);font-size:11.5px;background:var(--surface-2);borde
 .tree-head .ib{width:26px;height:26px}.tree-head .ib svg{width:15px;height:15px}
 .tree-head .th-back{border:0;background:none;color:var(--ink);font:inherit;font-size:12px;font-weight:700;letter-spacing:0;text-transform:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 6px 3px 2px;border-radius:6px}
 .tree-head .th-back:hover{background:var(--surface-2,rgba(128,128,128,.14))}
-.pin-row{padding:2px 10px 6px}
-.pin-tg{width:100%;display:flex;align-items:center;gap:8px;border:1px solid var(--nb);background:transparent;color:var(--ink);border-radius:9px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
-.pin-tg svg{width:14px;height:14px}.pin-tg .ct{color:var(--muted);font-size:12px}
-.pin-tg .sw-tg{margin-left:auto;width:30px;height:18px;border-radius:99px;background:var(--nb);position:relative;transition:background .15s;flex:none}
-.pin-tg .sw-tg::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--bg);box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
-.pin-tg[aria-pressed="true"]{border-color:color-mix(in srgb,var(--acc) 55%,var(--nb))}
-.pin-tg[aria-pressed="true"] .sw-tg{background:var(--acc)}.pin-tg[aria-pressed="true"] .sw-tg::after{transform:translateX(12px)}
 .tree{padding:2px 6px 40px;min-height:100%}
 .tree.drop-root{outline:1px dashed color-mix(in srgb,var(--acc) 60%,transparent);outline-offset:-4px;border-radius:10px}
 /* one column for arrows, one for icons, one for names: a note or file lines up with the folders beside it */
@@ -372,7 +365,9 @@ kbd{font-family:var(--f-mono);font-size:11.5px;background:var(--surface-2);borde
 .tr-note:has(.acts [aria-expanded=true]) .acts{display:flex}@media (hover:none){.tr-note .acts{display:flex}.tr-note .pin{right:34px}.tr-note:hover .pin{display:block}}.tr-note:has(.acts button+button) .t{padding-right:52px}.tr-note .acts button{width:24px;height:24px;border:0;background:transparent;color:var(--muted);border-radius:6px;display:grid;place-items:center;cursor:pointer}
 .tr-note .acts button:hover,.tr-note .acts [aria-expanded=true]{color:var(--ink);background:var(--surface-2,rgba(128,128,128,.18))}.tr-note .acts svg{width:14px;height:14px}
 .tr-note .pin{position:absolute;right:8px;top:8px;width:12px;height:12px;color:var(--acc)}
-.tr-note:hover .pin{display:none}
+.tr-note:hover .pin{display:none}@media (hover:hover){.tr-note:focus-within .pin,.tr-fold:focus-within .pin{display:none}}
+.tr-fold .pin{width:12px;height:12px;flex:none;color:var(--acc)}@media (hover:hover){.tr-fold:hover .pin{display:none}}
+.tr-line{height:1px;margin:5px 8px 5px calc(var(--d) * 10px + 8px);background:var(--nb)}
 .tr-file{height:30px;font-size:13.5px;margin-left:calc(var(--d) * 10px + var(--in,0px))}
 .tr-file .fi{width:16px;height:16px;flex:none}
 .tr-file .sz{font-size:11px;color:var(--muted)}
@@ -380,9 +375,11 @@ kbd{font-family:var(--f-mono);font-size:11.5px;background:var(--surface-2);borde
 .tr-ed{display:flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 calc(var(--d) * 10px + 6px + var(--in,0px))}
 .tr-ed svg{width:16px;height:16px;flex:none}
 .tr-ed input{flex:1;min-width:0;height:24px;border:1px solid var(--acc);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 7px;font:inherit;font-size:13px;outline:none}
-.tr-empty{padding:18px 10px;text-align:center;color:var(--muted);font-size:13px;line-height:1.5}
-.tr-far{padding:14px 10px 6px;color:var(--muted);font:800 11px/1 var(--f-body,system-ui);letter-spacing:.07em;text-transform:uppercase}
-.tr-empty.first{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:26px}.tr-empty.first>:is(svg,b,.primary){grid-column:1/-1}.tr-empty.first .btn{justify-content:center;gap:7px;min-width:0;min-height:36px;padding:0 6px;white-space:nowrap}.tr-empty.first .btn svg{width:15px;height:15px;flex:none}.app .side .tr-empty.first>svg{display:block;width:min(100%,196px);height:auto;aspect-ratio:375/312;margin:0 auto 6px}.tr-empty b{display:block;margin-bottom:6px;color:var(--ink);font-size:14.5px}@media (max-height:600px){.app .side .tr-empty.first>svg{display:none}}
+/* nothing in the list: in the middle, and no wider than this however wide the sidebar is */
+.tree:has(> .tr-empty){display:grid;align-content:center;justify-content:center;grid-template-columns:minmax(0,248px)}
+.tr-empty{padding:18px 10px;text-align:center;color:var(--muted);font-size:13px;line-height:1.5}.tr-empty hub-art{width:min(100%,210px);margin:0 auto 10px}
+.tr-empty b{display:block;color:var(--ink);font-size:14.5px;overflow-wrap:anywhere}.tr-empty p{margin:2px 0 0;text-wrap:balance}
+.tr-empty[data-art=first]>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tr-empty[data-art=first]>div>:is(b,.primary){grid-column:1/-1}.tr-empty .btn{justify-content:center;gap:7px;min-width:0;min-height:36px;padding:0 6px;white-space:nowrap}.tr-empty .btn svg{width:15px;height:15px;flex:none}@media (max-height:600px){.tr-empty hub-art{display:none}}
 .tr-empty button:not(.btn){border:0;background:none;color:var(--acc);font:inherit;font-weight:700;cursor:pointer;padding:0}
 .sf-row{display:flex;align-items:center;gap:6px}
 .sf-row .hub-ctl{flex:1}
@@ -803,7 +800,7 @@ html,body{overscroll-behavior-x:none}
 .ed [data-fs]{line-height:1.35}
 @media print{.split,.fz,.hm,.hm-p,.ni-b,.ni-c,.nt-l{display:none!important}}
 /* the dots at the top of the list: two keys, and menus beside it */
-.m-keys{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 4px 8px}.m-keys .mi{justify-content:center;gap:8px;min-height:40px;padding:0 10px;border-radius:var(--kr,9px);font-weight:700;--case:var(--ks);--gap:var(--kd)}.m-keys .mi:hover{--cap:color-mix(in srgb,var(--ink) 9%,var(--kc))}.m-keys .m-tidy{color:#f1cd75;--cap:#25332e;--case:#3b5148;--gap:#0b110e}.m-keys .m-tidy:hover{--cap:#3a4e46}.m-keys img{width:20px;height:20px}
+.m-keys{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 4px 8px}.m-keys .mi{justify-content:center;gap:8px;min-height:40px;padding:0 10px;border-radius:var(--kr,9px);font-weight:700;--case:var(--ks);--gap:var(--kd)}.m-keys .mi:hover{--cap:color-mix(in srgb,var(--ink) 9%,var(--kc))}.m-keys .m-tidy{color:#f1cd75;--cap:#25332e;--case:#3b5148;--gap:#0b110e}.m-keys .m-tidy:hover{--cap:#3a4e46}.m-keys img{width:20px;height:20px}.m-keys:has(.mi:nth-child(3):last-child){grid-template-columns:repeat(3,1fr);gap:6px}.m-keys:has(.mi:nth-child(3):last-child) .mi{flex-direction:column;gap:3px;min-height:50px;padding:5px 4px;font-size:12px}
 .mi .m-to{margin-left:auto;width:14px;height:14px;opacity:.6}.mi .k~.m-to{margin-left:4px}.mi[aria-expanded=true]{background:var(--surface-2)}.pop-by{z-index:71}.pop-by .menu{min-width:176px}.m-in{padding-left:14px}.m-in .menu{max-height:none;overflow:visible}@media (max-width:639px){.mi[aria-expanded=true] .m-to{rotate:90deg}}
 .m-from{display:inline-flex;gap:5px;margin-left:auto;padding-left:14px}.mi .m-from svg{width:18px;height:18px;opacity:1}
 .menu.has-tools{min-width:288px;max-height:min(78vh,620px)}.hub-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 4px 2px}.hub-tools button{display:grid;justify-items:center;align-content:center;gap:7px;min-height:66px;padding:7px 2px;border:0;border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink);font:600 11px/1.15 var(--f-body,system-ui);cursor:pointer;text-align:center}.hub-tools button:hover,.hub-tools button:focus-visible{background:color-mix(in srgb,var(--acc) 20%,transparent)}.hub-tools svg{width:20px;height:20px;color:var(--acc)}
@@ -838,6 +835,7 @@ html,body{overscroll-behavior-x:none}
 <script src="/shared/core/sync.js"></script>
 <script src="/shared/ui/themes.js"></script>
 <script src="/shared/ui/sound.js" defer></script>
+<script src="/shared/core/clipboard.js" defer></script>
 <script src="/features/canvas/canvas.js" defer></script>
 <script src="/features/notes/note-fonts.js" defer></script>
 <script src="/features/notes/note-live.js" defer></script>
@@ -958,11 +956,10 @@ html,body{overscroll-behavior-x:none}
   <div class="scrim" id="scrim"></div>
   <aside class="side" id="side" aria-label="Your notes and files">
     <div class="side-top">
-      <div class="brand"><h1><a class="lp-br" href="projects" aria-label="Spacebar, all projects"><img class="sb-ico" alt="" width="50" height="34" src="logo.svg"><b aria-hidden="true"><span>Space</span><i></i>Bar</b></a></h1></div>
+      <div class="brand"><h1><a class="lp-br" href="projects" aria-label="Spacebar, all projects"><img class="sb-ico" alt="" width="50" height="34" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%22-26 20 292 198%22%3E%3Cg transform=%22rotate(-8 120 129)%22 fill=%22none%22%3E%3Cellipse cx=%22120%22 cy=%22129%22 rx=%22129%22 ry=%2236%22 stroke=%22%2310203c%22 stroke-width=%2228%22/%3E%3Cellipse cx=%22120%22 cy=%22129%22 rx=%22129%22 ry=%2236%22 stroke=%22%23ffc14a%22 stroke-width=%2210%22/%3E%3C/g%3E%3Cg fill=%22%231f74da%22 stroke=%22%2310203c%22 stroke-width=%229%22 stroke-linejoin=%22round%22%3E%3Crect x=%2226%22 y=%2292%22 width=%2230%22 height=%2252%22 rx=%2212%22/%3E%3Crect x=%22184%22 y=%2292%22 width=%2230%22 height=%2252%22 rx=%2212%22/%3E%3C/g%3E%3Ccircle cx=%22120%22 cy=%22112%22 r=%2282%22 fill=%22%23fff%22/%3E%3Cpath d=%22M162.600 41.900A82 82 0 1 1 61 169A82 82 0 0 0 162.600 41.900Z%22 fill=%22%23c3e2ff%22/%3E%3Ccircle cx=%22120%22 cy=%22112%22 r=%2282%22 fill=%22none%22 stroke=%22%2310203c%22 stroke-width=%229%22 stroke-linejoin=%22round%22/%3E%3Crect x=%2262%22 y=%2266%22 width=%22116%22 height=%2288%22 rx=%2236%22 fill=%22%234aa3ff%22 stroke=%22%2310203c%22 stroke-width=%229%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M86 94H122M86 112H154M86 130H138%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 stroke=%22%23ffffff%22 stroke-width=%229%22/%3E%3Crect x=%2258%22 y=%22174%22 width=%22124%22 height=%2234%22 rx=%2213%22 fill=%22%23ffc14a%22 stroke=%22%2310203c%22 stroke-width=%229%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M100 187v10h40v-10%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 stroke=%22%2310203c%22 stroke-width=%227%22/%3E%3Cg transform=%22rotate(-8 120 129)%22 fill=%22none%22%3E%3Cpath d=%22M-7.400 134.600A129 36 0 0 0 247.400 134.600%22 stroke=%22%2310203c%22 stroke-width=%2228%22/%3E%3Cpath d=%22M-9 129.600A129 36 0 0 0 249 129.600%22 stroke=%22%23ffc14a%22 stroke-width=%2210%22/%3E%3C/g%3E%3C/svg%3E"><b aria-hidden="true"><span>Space</span><i></i>Bar</b></a></h1></div>
       <label class="srch"><span class="sr">Search your notes and files</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="q" type="search" placeholder="Search" autocomplete="off" title="Search" data-hint="Searches note titles and text, and file names. Enter opens the first"></label>
     </div>
     <div class="tree-head" id="tree-head"></div>
-    <div class="pin-row" id="pin-row" hidden></div>
     <div class="side-scroll" id="side-scroll">
       <div class="tree" id="tree" role="tree" aria-label="Notes, folders and files"><div class="hs-sk tree"><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 72%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 48%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 61%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 38%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 55%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 67%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 44%; height: 11px;"></span></div><div class="hs-row"><span class="hs-bar" style="width: 16px; height: 16px;"></span><span class="hs-bar" style="width: 72%; height: 11px;"></span></div><span class="hs-say" role="status">Loading</span></div></div>
     </div>

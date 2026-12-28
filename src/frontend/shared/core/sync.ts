@@ -49,7 +49,7 @@ import type { User } from "@/models/account.ts";
     if (user && NOTE.test(k) && was && meta[k] && !(jget(DIRTY, {}) as Record<string, unknown>)[k]) base[k] = { v: was, t: (meta as Record<string, any>)[k] };
     if ((meta as Record<string, any>)[k] >= t) t = (meta as Record<string, any>)[k] + 1;
     (meta as Record<string, unknown>)[k] = t; jset(META, meta);
-    if (user) { var d = jget(DIRTY, {}); d[k] = 1; jset(DIRTY, d); later(); }
+    if (user) { var d = jget(DIRTY, {}); d[k] = 1; jset(DIRTY, d); later(); said(); }
   }
   P.setItem = function (k, v) {
     if (this !== LS) return raw.set.call(this, k, v);
@@ -136,12 +136,16 @@ import type { User } from "@/models/account.ts";
           raw.set.call(LS, WHEN, String(Date.now())); paint();
         });
       });
-    }, Promise.resolve()).catch(function () {}).then(function () { busy = false; if (again) { again = false; later(); } });
+    }, Promise.resolve()).catch(function () {}).then(function () { busy = false; if (again) { again = false; later(); } said(); });
   }
   /* Whether everything from the account has been here once: "wait" (on its way), "failed", or "" (it has, or nobody is signed in).
      A page with nothing to show asks this before it says that there is nothing; the event "hub-first" tells it when that changes. */
   var first = rd(SINCE) ? "" : "wait";
   function firstIs(v: string) { if (first === v || (v !== "" && user && rd(SINCE))) return; first = v; dispatchEvent(new Event("hub-first")); }
+  /* for Settings: where syncing is, and "Sync now" */
+  function said() { dispatchEvent(new Event("hub-sync")); }
+  api.state = function () { return { when: +(rd(WHEN) || 0), waiting: Object.keys(jget(DIRTY, {})).length, busy: busy }; };
+  api.now = function () { var t = Date.now(); return pull().then(function () { said(); return +(rd(WHEN) || 0) >= t && !Object.keys(jget(DIRTY, {})).length; }); };
   api.again = function () { firstIs("wait"); return askWho(); };
   /* get what changed elsewhere; the first time (since 0) every key, then send everything newer here */
   function pull() {
@@ -179,7 +183,7 @@ import type { User } from "@/models/account.ts";
   function signedOut() { if (user) try { raw.set.call(LS, "sync:was", user.email); } catch (e) {} user = null; [USER, SINCE, DIRTY, WHEN, MISS].forEach(function (k) { raw.rem.call(LS, k); }); paint(); }
   /* <html data-signed-in>, for pages that show something else to guests */
   var onWs = document.documentElement.getAttribute("data-app") === "notes";
-  function mark() { document.documentElement.toggleAttribute("data-signed-in", !!user); if (window.HubGuest) HubGuest.paint(); }
+  function mark() { document.documentElement.toggleAttribute("data-signed-in", !!user); }
   mark();
 
   addEventListener("pagehide", function () { push(true); });
@@ -207,7 +211,7 @@ import type { User } from "@/models/account.ts";
 
   function signIn() { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search); }
   /* lessons are kept in a database of their own (lesson-store.ts) */
-  function forget() { try { indexedDB.deleteDatabase("hub-lessons"); indexedDB.deleteDatabase("hub-tasks"); indexedDB.deleteDatabase("hub-sheets"); if (window.SheetStore) SheetStore.forget(); else Object.keys(LS).forEach(function (k) { if (k.indexOf("sheet:last:") === 0) raw.rem.call(LS, k); }); } catch (e) {} }
+  function forget() { try { indexedDB.deleteDatabase("hub-lessons"); indexedDB.deleteDatabase("hub-tasks"); indexedDB.deleteDatabase("hub-sheets"); indexedDB.deleteDatabase("hub-clip"); raw.rem.call(LS, "sync:clip"); if (window.SheetStore) SheetStore.forget(); else Object.keys(LS).forEach(function (k) { if (k.indexOf("sheet:last:") === 0) raw.rem.call(LS, k); }); } catch (e) {} }
   /* files too (file-store.ts): what the account has goes from here */
   function files(all: boolean | undefined) { return new Promise(function (ok) { var go = function () { HubFiles.leave(all === true).then(ok, ok); }; if (window.HubFiles) return go(); var s = document.createElement("script"); s.src = "/shared/core/file-store.js"; s.onload = go; s.onerror = ok; document.head.appendChild(s); }); }
   function signOut(del?: string) {

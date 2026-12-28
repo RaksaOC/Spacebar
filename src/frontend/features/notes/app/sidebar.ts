@@ -19,7 +19,6 @@ NotesApp.part(function (App) {
   function inFolder(n: Note, f: any) {
     if (f === "trash") return !!n.trashed;
     if (n.trashed) return false;
-    if ((f) === "pinned") return !!n.pinned;
     return true;
   }
   /* folders sync with everything else; a note or file sits in at most one, folders can sit inside folders */
@@ -39,7 +38,7 @@ NotesApp.part(function (App) {
   function here(x: any) { return projOf(x.folder) === root(); }
   function spot(id: string) { return id === "home" ? "" : liveFolder(id) || root(); } /* where something goes: the folder asked for, or the top of the open project */
   function projName(id: string) { var f = folderById(id), h: any = jget(HOMEK, null); return f ? f.n : (h && h.n) || "My notes"; }
-  function toProject(id: string) { id = id || ""; if (id === root()) { U.proj = id; return; } U.proj = id; U.cwd = id; U.pinOnly = false; qEl.value = ""; }
+  function toProject(id: string) { id = id || ""; if (id === root()) { U.proj = id; return; } U.proj = id; U.cwd = id; qEl.value = ""; }
   function isInside(fid: string, maybeParent: string | null | undefined) { var f = folderById(fid), guard = 0; while (f && guard++ < 50) { if (f.id === maybeParent) return true; f = folderById(f.parent); } return false; }
   var F_COLORS = ["#4c6ef5", "#12b886", "#fab005", "#f76707", "#e64980", "#7950f2", "#15aabf", "#82c91e"];
   var fEdit: { id: string | null | undefined; parent: string | null | undefined; tpl?: string; icon?: string; ph?: string; opt?: any; shut?: boolean } = null!; /* { id: "new", "newfile", "newnote" or a folder id, parent } while a name is being typed */
@@ -67,13 +66,13 @@ NotesApp.part(function (App) {
   function filtered(away?: boolean) {
     var q = qEl.value.trim().toLowerCase(), qs = q ? q.split(/\s+/) : [];
     return Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (n) {
-      if (!inFolder(n, U.folder === "trash" ? "trash" : U.pinOnly ? "pinned" : "all") || (U.folder !== "trash" && here(n) === !!away)) return false;
+      if (!inFolder(n, U.folder === "trash" ? "trash" : "all") || (U.folder !== "trash" && here(n) === !!away)) return false;
       if (qs.length) { var hay = (n.title + " " + noteText(n)).toLowerCase(); for (var i = 0; i < qs.length; i++) if (hay.indexOf(qs[i]) < 0) return false; }
       return true;
     }).sort(noteSort);
   }
   function kids(pid: string) {
-    var fo = App.FOLDERS.filter(function (f) { return f.parent === pid && !f.p; }).sort(function (a, b) { return a.n.localeCompare(b.n); });
+    var fo = App.FOLDERS.filter(function (f) { return f.parent === pid && !f.p; }).sort(function (a, b) { return (b.pin || 0) - (a.pin || 0) || a.n.localeCompare(b.n); });
     var no = Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (n) { return !n.trashed && liveFolder(n.folder) === pid; }).sort(noteSort);
     var fi = Object.keys(App.FILES).map(function (k) { return App.FILES[k]; }).filter(function (f) { return !f.att && !f.trashed && liveFolder(f.folder) === pid; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     return { fo: fo, no: no, fi: fi };
@@ -121,20 +120,22 @@ NotesApp.part(function (App) {
     return '<div class="tr-ed' + (nf || id === "new" ? "" : " ren") + '" style="--d:' + d + '">' + (nf ? ic("fcode") : ic("folder")) + '<input data-fname="' + id + '" data-parent="' + esc(parent) + '" value="' + esc(val || "") + '" placeholder="' + (nf ? "File name, like main.py" : "Folder name") + '" maxlength="' + (nf ? 120 : 60) + '" aria-label="' + (nf ? "File name" : "Folder name") + '" spellcheck="false"></div>';
   }
   function level(pid: string | null | undefined, d: number) {
-    var k = kids(pid!), h = "";
-    if (fEdit && (fEdit.id === "new" || fEdit.id === "newfile") && fEdit.parent === pid) h += editRow(fEdit.id, pid!, d);
-    k.fo.forEach(function (f) {
+    var k = kids(pid!), h = "", note = function (n: Note) { h += noteRow(n as unknown as AiBox, d, ""); }, fold = function (f: Folder) {
       if (fEdit && fEdit.id === f.id) { h += editRow(f.id, f.parent, d, f.n); return; }
       var open = !!U.open[f.id], c = countIn(f.id);
       h += '<div class="tr-row tr-fold" role="treeitem" tabindex="-1" aria-expanded="' + open + '" data-k="folder" data-id="' + f.id + '" style="--d:' + d + '" draggable="true">' +
-        ic("chev", ' class="chev"') + ic(open ? "folderOpen" : "folder", ' class="fi" style="color:' + f.c + '"') + '<span class="nm">' + esc(f.n) + '</span><span class="ct">' + (c || "") + "</span>" +
+        ic("chev", ' class="chev"') + ic(open ? "folderOpen" : "folder", ' class="fi" style="color:' + f.c + '"') + '<span class="nm">' + esc(f.n) + '</span>' + (f.pin ? ic("pin", ' class="pin"') : "") + '<span class="ct">' + (c || "") + "</span>" +
         '<span class="tr-tools"><button type="button" data-act="fnote" aria-haspopup="menu" aria-label="New in ' + esc(f.n) + '" data-tip="New here">' + ic("plus") + '</button><button type="button" data-act="folder" aria-label="More for ' + esc(f.n) + '" data-tip="More">' + ic("more") + "</button></span></div>";
       if (open) h += '<div class="tr-kids" role="group" style="--d:' + d + '">' + level(f.id, d + 1) + "</div>";
-    });
+    };
+    /* what is pinned comes first, folders and then notes, with a line under it */
+    k.fo.filter(function (f) { return f.pin; }).forEach(fold); k.no.filter(function (n) { return n.pinned; }).forEach(note); var top = h; h = "";
+    if (fEdit && (fEdit.id === "new" || fEdit.id === "newfile") && fEdit.parent === pid) h += editRow(fEdit.id, pid!, d);
+    k.fo.filter(function (f) { return !f.pin; }).forEach(fold);
     if (fEdit && fEdit.id === "newnote" && fEdit.parent === pid) h += editRow("newnote", pid!, d);
-    k.no.forEach(function (n) { h += noteRow(n as AiBox, d, ""); });
+    k.no.filter(function (n) { return !n.pinned; }).forEach(note);
     k.fi.forEach(function (f) { h += fileRow(f as Note, d); });
-    return h;
+    return top && h ? top + '<div class="tr-line" role="separator" style="--d:' + d + '"></div>' + h : top + h;
   }
   /* recently opened notes and files, like VS Code's open editors */
   function addRecent(k: string) { var r = (U.recent || []).filter(function (x: string) { return x !== k; }); r.unshift(k); U.recent = r.slice(0, 12); }
@@ -171,40 +172,39 @@ NotesApp.part(function (App) {
       '<button type="button" class="ib" data-th="more" aria-haspopup="menu" aria-label="More" data-tip="More" data-hint="Search, tidy, sort, share, import and trash">' + ic("dotsv") + "</button>";
   }
   function trashCount() { return Object.keys(App.N).filter(function (k) { return App.N[k].trashed; }).length + Object.keys(App.FILES).filter(function (k) { return App.FILES[k].trashed && !App.FILES[k].att; }).length; }
-  function renderPinRow() {
-    var pr = $("#pin-row"), c = Object.keys(App.N).filter(function (k) { return App.N[k].pinned && !App.N[k].trashed && here(App.N[k]); }).length;
-    if (!c || U.folder === "trash") { pr.hidden = true; if (U.pinOnly && !c) U.pinOnly = false; return; }
-    pr.hidden = false;
-    pr.innerHTML = '<button type="button" class="pin-tg" aria-pressed="' + !!U.pinOnly + '" data-tip="Only pinned notes" data-hint="Switch on to show just the notes you pinned">' + ic("pin") + 'Pinned <span class="ct">' + c + '</span><span class="sw-tg"></span></button>';
+  /* nothing in the list: a picture and words. The picture stays when only the words change, so it doesn't start over with each letter you search */
+  function none(art: string, words: string) {
+    var e = treeEl.firstElementChild as HTMLElement | null; if (!e || e.dataset.art !== art) { treeEl.innerHTML = '<div class="tr-empty" data-art="' + art + '">' + HubStates.art(art) + "<div></div></div>"; e = treeEl.firstElementChild as HTMLElement; }
+    var d = e.lastElementChild!; if (d.innerHTML !== words) d.innerHTML = words;
   }
   function renderTree() {
     if (fEdit && treeEl.contains(document.activeElement) && document.activeElement!.tagName === "INPUT") return; /* don't wipe a name being typed */
-    renderTreeHead(); renderPinRow();
+    renderTreeHead();
     var q = qEl.value.trim(), h = "";
-    treeEl.classList.toggle("lv", U.folder !== "trash" && !q && !U.pinOnly); /* folders with arrows, not a flat list of results */
+    treeEl.classList.toggle("lv", U.folder !== "trash" && !q); /* folders with arrows, not a flat list of results */
     if (U.folder === "trash") {
       var tn = filtered(), tf = Object.keys(App.FILES).map(function (k) { return App.FILES[k]; }).filter(function (f) { return f.trashed && !f.att; });
       h = tn.map(function (n: any) { return noteRow(n, 0, q); }).join("") + tf.map(function (f: any) { return fileRow(f, 0); }).join("");
-      treeEl.innerHTML = h || '<div class="tr-empty">The trash is empty.<br>Deleted things stay here for 30 days.</div>';
+      if (h) treeEl.innerHTML = h; else none("trash", "<b>The trash is empty</b><p>Deleted things stay here for 30 days.</p>");
       return;
     }
-    if (q || U.pinOnly) {
+    if (q) {
       var ns = filtered(), lq = q.toLowerCase();
       var named = q ? Object.keys(App.FILES).map(function (k) { return App.FILES[k]; }).filter(function (f) { return !f.att && !f.trashed && f.name.toLowerCase().indexOf(lq) >= 0; }) : [], fs = named.filter(here);
       var fos = q ? App.FOLDERS.filter(function (f) { return !f.p && projOf(f.id) === root() && f.n.toLowerCase().indexOf(lq) >= 0; }) : [];
       h = fos.map(function (f) { return '<div class="tr-row tr-fold" role="treeitem" tabindex="-1" data-k="folder" data-id="' + f.id + '" data-jump="1" style="--d:0">' + ic("folder", ' class="fi" style="color:' + f.c + '"') + '<span class="nm">' + esc(pathText(f.id)) + "</span></div>"; }).join("") +
         ns.map(function (n: any) { return noteRow(n, 0, q, true); }).join("") + fs.map(function (f: any) { return fileRow(f, 0, true); }).join("");
-      var far = q && !U.pinOnly ? filtered(true).map(function (n) { return noteRow(n as AiBox, 0, q, true); }).concat(named.filter(function (f: any) { return !here(f); }).map(function (f: any) { return fileRow(f as Note, 0, true); })) : []; if (far.length) h += '<div class="tr-far">Other projects</div>' + far.join("");
-      treeEl.innerHTML = h || '<div class="tr-empty">' + (q ? "Nothing matches “" + esc(q) + "”." : "No pinned notes.") + "</div>";
+      var far = filtered(true).map(function (n) { return noteRow(n as AiBox, 0, q, true); }).concat(named.filter(function (f: any) { return !here(f); }).map(function (f: any) { return fileRow(f as Note, 0, true); })); if (far.length) h += '<div class="tr-far">Other projects</div>' + far.join("");
+      if (h) treeEl.innerHTML = h; else none("search", "<b>Nothing matches “" + esc(q) + "”</b>");
       return;
     }
     h = level(root(), 0);
     var first = !h && !App.PANE && StudyHubSync.first();
     if (first === "wait") return HubStates.wait(treeEl, "tree");
     if (first) return treeEl.replaceChildren(HubStates.problem(null, StudyHubSync.again, { small: true }));
-    treeEl.innerHTML = h || '<div class="tr-empty first"><svg viewBox="49 106 375 312" aria-hidden="true"><use href="/features/notes/art/first-note.svg#art"/></svg><b>Nothing here yet</b><button type="button" class="btn primary" data-th="newnote">Write a note</button><button type="button" class="btn" data-th="folder">' + ic("folderPlus") + 'New folder</button><button type="button" class="btn" data-th="upload">' + ic("upload") + "Add files</button></div>";
+    if (h) treeEl.innerHTML = h; else none("first", '<b>Nothing here yet</b><button type="button" class="btn primary" data-th="newnote">Write a note</button><button type="button" class="btn" data-th="folder">' + ic("folderPlus") + 'New folder</button><button type="button" class="btn" data-th="upload">' + ic("upload") + "Add files</button>");
   }
-  function renderSide() { if (App.PANE) return; if (window.HubTabs) HubTabs.at(root() || "home"); HubGuest.paint(); renderTree(); renderRecent(); App.paneNames(); if (App.space) App.space(); }
+  function renderSide() { if (App.PANE) return; if (window.HubTabs) HubTabs.at(root() || "home"); renderTree(); renderRecent(); App.paneNames(); if (App.space) App.space(); }
   function finishFolderEdit(inp: HTMLInputElement, keep: boolean) {
     var id = inp.getAttribute("data-fname"), parent = spot(inp.getAttribute("data-parent")!), name = inp.value.replace(/\s+/g, " ").trim().slice(0, id === "newfile" ? 120 : id === "newnote" ? 200 : 60), was = fEdit;
     fEdit = null!;
@@ -219,7 +219,7 @@ NotesApp.part(function (App) {
   function newFolder(parent?: string | null | undefined, kind?: string) {
     parent = spot((parent == null ? U.cwd : parent));
     if (parent) U.open[parent] = true;
-    U.folder = "all"; qEl.value = ""; U.pinOnly = false;
+    U.folder = "all"; qEl.value = "";
     fEdit = { id: kind || "new", parent: parent }; renderSide();
     var i = $("[data-fname]", treeEl); if (i) { i.focus(); i.scrollIntoView({ block: "nearest" }); }
   }
@@ -228,7 +228,7 @@ NotesApp.part(function (App) {
   function nameNew(tplId: string | null | undefined, opt?: any) {
     var t = App.TPL.filter(function (x) { return x.id === tplId; })[0] || App.TPL[0]; if (App.PANE || t.id === "lesson") return App.newNote(t.id, App.PANE ? Object.assign({ name: "" }, opt) : opt); if (!HubGuest.room("notes")) return;
     var to = spot(opt && opt.folder != null ? opt.folder : U.cwd), shut = false; App.closePops(); if (small()) app.classList.add("side-open"); else if (!U.side) { App.toggleSide(); shut = true; } app.classList.remove("focus");
-    folderPath(to).forEach(function (f) { U.open[f.id] = true; }); U.folder = "all"; qEl.value = ""; U.pinOnly = false; if (document.activeElement && treeEl.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    folderPath(to).forEach(function (f) { U.open[f.id] = true; }); U.folder = "all"; qEl.value = ""; if (document.activeElement && treeEl.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     fEdit = { id: "newnote", parent: to, tpl: t.id, icon: /^(canvas|deck|tasks|sheet)$/.test(t.id) ? noteIcon(t.id === "canvas" ? true : t.id) : noteIcon(false), ph: t.id === "blank" ? "Note name" : t.n + " name", opt: opt, shut: shut }; renderSide();
     var i = $("[data-fname]", treeEl); if (i) { i.focus(); i.scrollIntoView({ block: "nearest" }); }
   }
@@ -305,12 +305,14 @@ NotesApp.part(function (App) {
   function folderMenu(anchor: Anchor | EventTarget | null, id: string | null | undefined) {
     var f = folderById(id); if (!f) return;
     App.menuAt(anchor, [f.n,
+      App.clipKeys("folder", id!),
       ["plus", "New note here", function () { nameNew("blank", { folder: id }); }],
       ["folderPlus", "New folder inside", function () { newFolder(id); }],
       ["fcode", "New file here", function () { newFolder(id, "newfile"); }],
       ["upload", "Add files here", function () { App.pickFiles(id); }],
       null,
       ["edit", "Rename", function () { renameFolder(id!); }, "F2"],
+      ["pin", f.pin ? "Unpin" : "Pin to top", function () { if (f!.pin) delete f!.pin; else f!.pin = 1; saveFolders(); renderSide(); }],
       { colors: F_COLORS.map(function (c, i) { return [c, ["Blue", "Green", "Yellow", "Orange", "Pink", "Purple", "Teal", "Lime"][i]]; }), now: f.c, pick: function (c: string) { f!.c = c; saveFolders(); renderSide(); } },
       f.parent === projOf(id!) ? 0 : ["upload", "Move to the top level", function () { moveNode("folder", id!, projOf(id!) || "home"); }],
       App.otherProjects(projOf(id!)).length ? ["folder", "Move to a project\u2026", function () { App.menuAt(anchor, ["Move to project"].concat(App.otherProjects(projOf(id!)).map(function (p: any) { return ["folder", p[1], function () { moveNode("folder", id!, p[0]); }]; } as any)), { right: true, focus: true }); }] : 0,
@@ -321,6 +323,7 @@ NotesApp.part(function (App) {
   function fileMenu(anchor: HTMLElement, id: string) {
     var f = App.FILES[id]; if (!f) return;
     App.menuAt(anchor, [f.name,
+      f.trashed ? 0 : App.clipKeys("file", id),
       ["notes", "Open", function () { App.openFile(id); }],
       f.trashed ? 0 : ["wand", "Tools", function () { App.fileTools(id); }],
       ["split", "Open in split view", function () { App.openSide("file", id); }],
@@ -392,7 +395,6 @@ NotesApp.part(function (App) {
     if (a === "empty") emptyTrash();
   }
   $("#tree-head").addEventListener("click", function (e) { var b = (e.target! as HTMLElement).closest("[data-th]"); if (!b) return; if (b.getAttribute("data-th") === "new") return App.newMenu(b); if (b.getAttribute("data-th") === "more") return headMenu(b); headAct(b.getAttribute("data-th")!); });
-  $("#pin-row").addEventListener("click", function (e) { if ((e.target! as HTMLElement).closest(".pin-tg")) { U.pinOnly = !U.pinOnly; saveU(); renderSide(); } });
   /* dragging: notes, files and folders onto folders (or the empty space for the top level); files from the computer too */
   App.dragNode = null;
   treeEl.addEventListener("dragstart", function (e: DragEvent) {
@@ -430,7 +432,7 @@ NotesApp.part(function (App) {
     if (d && d.all && d.all.length > 1) App.moveNodes(d.all, t.to!); else if (d) moveNode(d.k, d.id, t.to);
   });
   qEl.addEventListener("input", debounce(renderSide, 120));
-  qEl.addEventListener("keydown", function (e: { key: string }) { if (e.key === "Enter") { var f = filtered()[0] || (qEl.value.trim() && !U.pinOnly && U.folder !== "trash" && filtered(true)[0]); if (f) App.openNote(f.id); } if (e.key === "Escape") { qEl.value = ""; renderSide(); } });
+  qEl.addEventListener("keydown", function (e: { key: string }) { if (e.key === "Enter") { var f = filtered()[0] || (qEl.value.trim() && U.folder !== "trash" && filtered(true)[0]); if (f) App.openNote(f.id); } if (e.key === "Escape") { qEl.value = ""; renderSide(); } });
   /* the dots at the top of the list */
   var SORT = [["edited", "Last edited"], ["created", "Created"], ["title", "Title"]];
   function headMenu(b: HTMLElement) {
@@ -440,6 +442,7 @@ NotesApp.part(function (App) {
       ["sort", "Sort", SORT.map(function (s) { return [U.sort === s[0] ? "tick" : "none", s[1], function () { U.sort = s[0]; saveU(); renderSide(); }]; })],
       ["share", "Share project", function () { App.shareProject(root()); }],
       null,
+      App.canPaste() ? ["paste", "Paste", function () { App.pasteInto(root()); }, App.MOD + "V"] : 0,
       ["plus", "Add", [
         ["upload", "Add files", function () { App.pickFiles(U.cwd); }],
         ["globe", "Save a web page", function () { App.askClip(at()); }],
@@ -447,7 +450,7 @@ NotesApp.part(function (App) {
       ]],
       null,
       ["trash", "Trash", function () { U.folder = "trash"; qEl.value = ""; saveU(); renderSide(); }, t ? String(t) : ""]
-    ], { right: true, focus: !(window.event && (window.event as KeyboardEvent).detail) });
+    ].filter(function (x) { return x !== 0; }) as any, { right: true, focus: !(window.event && (window.event as KeyboardEvent).detail) });
   }
   /* Search in that menu: the open project's folders, notes and files, and an answer from them (find.ts) */
   function findHere() {
