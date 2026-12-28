@@ -287,7 +287,7 @@ NotesApp.part(function (App) {
     if (inPre || (!html && !text)) { document.execCommand("insertText", false, text || ""); onEdit(); return; }
     if (html && !/^\s*<meta[^>]*>\s*$/i.test(html)) {
       var own = /class="(callout|checklist)"/.test(html) && /data-(kind|checked)/.test(html);
-      var c = clean(html.replace(/<!--[\s\S]*?-->/g, ""), own);
+      var c = App.ownMarks(clean(html.replace(/<!--[\s\S]*?-->/g, ""), own));
       c = c.replace(/(<div class="callout" data-kind="fold") data-shut="1"/g, "$1");
       if (/<table/.test(c)) { /* first row of plain cells that reads like headings */
         var hd = document.createElement("div"); hd.innerHTML = c; $$("table", hd).forEach(function (t) { if ((t as HTMLTableElement).tHead || t.querySelector("th") || t.querySelector("[rowspan],[colspan]")) return; if (NoteTable.headed(([] as HTMLElement[]).map.call((t as HTMLTableElement).rows, function (x) { return ([] as HTMLElement[]).map.call((x as HTMLTableRowElement).cells, function (y) { return y.textContent.trim(); }); }))) { var f = (t as HTMLTableElement).rows[0], h = (t as HTMLTableElement).createTHead(); ([] as HTMLElement[]).slice.call(f.cells).forEach(function (y) { var n = document.createElement("th"); n.innerHTML = y.innerHTML; y.replaceWith(n); }); h.appendChild(f); } }); c = hd.innerHTML;
@@ -298,7 +298,7 @@ NotesApp.part(function (App) {
     }
     if (/\\\(|\\\[|\$\$|\$[^$\n]*[\\^_=][^$\n]*\$/.test(text)) { document.execCommand("insertHTML", false, clean(HubMath.fromAi(mdToHtml(text, true)))); onEdit(); return; }
     var lines = text.split(/\r?\n/), mdish = lines.filter(function (l: string) { return /^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|```|\|.*\|)/.test(l) || /\*\*[^*]+\*\*/.test(l); }).length;
-    if (mdish >= 2 || (mdish >= 1 && lines.length >= 3)) { document.execCommand("insertHTML", false, clean(mdToHtml(text, true))); onEdit(); return; }
+    if (mdish >= 2 || (mdish >= 1 && lines.length >= 3)) { document.execCommand("insertHTML", false, App.ownMarks(clean(mdToHtml(text, true)))); onEdit(); return; }
     if (/^https?:\/\/\S+$/.test(text.trim()) && r && !r.collapsed) { exec("createLink", text.trim()); return; }
     if (r && lines.length === 1 && /https?:\/\/\S/.test(text) && !closestIn("a,code", r.startContainer)) { document.execCommand("insertHTML", false, linked(text)); onEdit(); return; }
     document.execCommand("insertText", false, text); onEdit();
@@ -310,8 +310,10 @@ NotesApp.part(function (App) {
     var ps = NoteClean.pics(e.clipboardData); if (!ps.length) return; e.preventDefault(); attachFiles(ps, App.noteSpot());
   });
   /* dropping files into a note: no big overlay, just a caret where the file will land */
+  /* pictures and links dragged in from a web page count too; words and links dragged about inside the note are the browser's own business */
+  var inside = false; paper.addEventListener("dragstart", function () { inside = true; }, true); document.addEventListener("dragend", function () { inside = false; }, true);
   var fileDrag = false, dropCaret: HTMLDivElement = null!;
-  function isFileDrag(e: DragEvent) { var ty = ([] as string[]).slice.call(e.dataTransfer && e.dataTransfer.types || []); return ty.indexOf("Files") >= 0 || !!(App.dragNode && App.dragNode.k === "file"); }
+  function isFileDrag(e: DragEvent) { var ty = ([] as string[]).slice.call(e.dataTransfer && e.dataTransfer.types || []); return ty.indexOf("Files") >= 0 || (!inside && WebPics.has(e.dataTransfer)) || !!(App.dragNode && App.dragNode.k === "file"); }
   function dropAt(e: DragEvent) { var at = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null; return at && App.ed.contains(at.startContainer) ? at : null; }
   function hideDropCaret() { fileDrag = false; if (dropCaret) dropCaret.hidden = true; }
   scroller.addEventListener("dragover", function (e) {
@@ -328,11 +330,32 @@ NotesApp.part(function (App) {
   document.addEventListener("dragend", hideDropCaret, true);
   document.addEventListener("drop", function () { setTimeout(hideDropCaret, 0); }, true);
   scroller.addEventListener("drop", function (e) {
-    if (!fileDrag || App.dragImg) return; e.preventDefault(); hideDropCaret();
+    if (App.dragImg) return; var dt = e.dataTransfer!;
+    if (!fileDrag) { /* words from another page: cleaned the way a paste is */
+      var h = !inside && App.cur && !App.cur.trashed && dt.getData("text/html"), to = h && dropAt(e), c = to && App.ownMarks(clean(h as string)); if (!c || !c.trim() || closestIn("pre", to!.startContainer)) return;
+      e.preventDefault(); sel()!.removeAllRanges(); sel()!.addRange(to as Range); insertHTML(c); return;
+    }
+    e.preventDefault(); hideDropCaret();
     var fs = ([] as File[]).slice.call(e.dataTransfer!.files || []), at = dropAt(e);
     if (!fs.length && App.dragNode && App.dragNode.k === "file") { if (at) { sel()!.removeAllRanges(); sel()!.addRange(at); } embedFile(App.dragNode.id!); return; }
-    if (fs.length) attachFiles(fs, at);
+    if (fs.length) return attachFiles(fs, at); if (!inside && WebPics.has(dt)) dropWeb(dt, at);
   });
+
+  function dropWeb(dt: DataTransfer, at: Range | null) {
+    var u = WebPics.urls(dt)[0], link = dt.getData("text/uri-list").split(/\r?\n/).filter(function (x) { return x && x[0] !== "#"; })[0];
+    if (u) return webPic(u, at); if (!/^https?:/i.test(link || "")) return;
+    var d = new DOMParser().parseFromString(dt.getData("text/html"), "text/html"); if (!at) placeCaret(App.ed as HTMLElement, false); else { (App.ed as HTMLElement).focus(); sel()!.removeAllRanges(); sel()!.addRange(at); }
+    insertHTML('<a href="' + esc(link) + '">' + esc(d.body.textContent.trim().slice(0, 300) || link) + "</a>\u200b");
+  }
+  /* a picture from a web page, kept in the note like any other. If its site won't hand it over, the note shows it from there */
+  App.webPic = webPic;
+  function webPic(u: string, at?: Range | null) {
+    if (!App.cur || App.cur.trashed) return; var id = App.cur.id, bz = App.busy("Adding the picture"), here = function () { return App.cur && App.cur.id === id; };
+    WebPics.get(u).then(function (f) { bz.done(); if (here()) App.addImages([f], at); }, function () {
+      var im = new Image(); im.onload = function () { bz.done(); if (!here()) return; if (at) { (App.ed as HTMLElement).focus(); sel()!.removeAllRanges(); sel()!.addRange(at); } else if (!rangeIn()) placeCaret(App.ed as HTMLElement, false); insertHTML('<img src="' + esc(u) + '" alt="" data-w="l">'); };
+      im.onerror = function () { bz.done("That picture can\u2019t be taken from its site. Copy it there and paste it here."); }; im.src = /^https:/i.test(u) ? u : "data:,";
+    });
+  }
 
   /* ================================================================ selection watching */
   App.lastSpot = null; /* where the cursor was last: AI answers go there */

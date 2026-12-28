@@ -11,7 +11,7 @@ NotesApp.part(function (App) {
       openCanvas = App.openCanvas, openDeck = App.openDeck, openNote = App.openNote, outlineSoon = App.outlineSoon, paintCrumb = App.paintCrumb,
       paintEmpty = App.paintEmpty, paintFootSoon = App.paintFootSoon, paintMeta = App.paintMeta, paintStatus = App.paintStatus, paneGone = App.paneGone,
       paper = App.paper, pickNext = App.pickNext, renderSide = App.renderSide, save = App.save, saveBlob = App.saveBlob, scroller = App.scroller,
-      sizeTitle = App.sizeTitle, tidyNote = App.tidyNote, titleEl = App.titleEl, toast = App.toast, unhydrate = App.unhydrate, validNote = App.validNote;
+      tidyNote = App.tidyNote, titleEl = App.titleEl, toast = App.toast, unhydrate = App.unhydrate, validNote = App.validNote;
   /* for the other files */
   App.agentFiles = agentFiles; App.arrived = arrived; App.deckArrived = deckArrived; App.liveRoom = liveRoom; App.sharedPics = sharedPics;
 
@@ -20,10 +20,10 @@ NotesApp.part(function (App) {
   /* a note was saved somewhere else (null: deleted). What is typed here has been put together with it already */
   function arrived(id: any, str: string | null) {
     var on = App.cur && App.cur.id === id, n: Note = null!; if (str === null) { if (!App.N[id]) return; delete App.N[id]; if (on) { App.cur = null; if (App.PANE) paneGone(); else pickNext(); toast(App.PANE ? "This note was deleted" : "This note was deleted on another device"); } renderSide(); return; }
-    try { n = JSON.parse(str); } catch (x) {} if (!validNote(n)) return; tidyNote(n); var old = App.N[id]; App.N[id] = n; renderSide(); if (App.PANE && !App.cur && id === App.PANE) return openNote(id); if (!on) return;
+    try { n = JSON.parse(str); } catch (x) {} if (!validNote(n)) return; tidyNote(n); if (App.cur && App.cur.id === id) App.ownTop(n); var old = App.N[id]; App.N[id] = n; renderSide(); if (App.PANE && !App.cur && id === App.PANE) return openNote(id); if (!on) return;
     if (!!n.trashed !== !!old.trashed) { App.cur = n; App.dirty = false; return openNote(id); }
     var was = App.cur.html, bs = App.cur.boards || {}, sc = scroller.scrollTop; App.cur = n; App.dirty = false;
-    if (titleEl.value.replace(/\s+/g, " ").trim() !== n.title) { var a = titleEl.selectionStart, act = document.activeElement === titleEl; titleEl.value = n.title; App.tasksName(n.title); App.sheetName(n.title); sizeTitle(); if (act) titleEl.setSelectionRange(a, a); }
+    if (titleEl.value.replace(/\s+/g, " ").trim() !== n.title) { var a = titleEl.selectionStart, act = document.activeElement === titleEl; titleEl.value = n.title; App.tasksName(n.title); App.sheetName(n.title); if (act) titleEl.setSelectionRange(a, a); }
     if (was !== n.html && (isDeck(n) || isCanvas(n) || isLesson(n) || App.isTasks(n) || App.isSheet(n))) (App.ed as HTMLElement).innerHTML = clean(n.html, true) || "<p><br></p>"; else if (was !== n.html) {
       var made = NoteMerge.patch(App.ed as HTMLElement, n.html, { key: savedForm, draw: function (L: any) { L.forEach(function (x: any) { ((x as HTMLElement).classList.contains("math") ? [x] : $$(".math", x)).forEach(function (m) { HubMath.draw(m); HubMath.pad(m); }); ((x as HTMLElement).classList.contains("emb") ? [x] : $$(".emb", x)).forEach(hydrate); }); } });
       if (made.length && made.length < 40 && !matchMedia("(prefers-reduced-motion:reduce)").matches) made.forEach(function (x: HTMLElement) { if ((x as HTMLElement).animate) (x as HTMLElement).animate([{ backgroundColor: "color-mix(in srgb,var(--acc) 16%,transparent)" }, { backgroundColor: "transparent" }], { duration: 1400, easing: "ease-out" }); });

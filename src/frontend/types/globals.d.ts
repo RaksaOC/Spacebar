@@ -162,6 +162,7 @@ export interface AppApiTBL {
   refresh: () => void;
   clear: () => void;
   picked: () => boolean;
+  cells: () => HTMLElement[];
   rowsOf: (text: string) => unknown[][] | null;
   at: (c: HTMLElement) => void;
   leave: () => void;
@@ -363,6 +364,7 @@ export interface StartOptions {
   onEnd: () => void;
   deck?: SlideDeck;
   better?: Node | null;
+  own?: boolean;
   enhance?: (sig: AbortSignal) => Promise<Node>;
   edit?: (slides: number | undefined, look?: any, tidy?: any) => void;
 }
@@ -622,6 +624,7 @@ export interface NoteTableApiAttach {
   refresh: () => void;
   clear: () => void;
   picked: () => boolean;
+  cells: () => HTMLElement[];
   rowsOf: (text: any) => any[][] | null;
   at: (c: HTMLElement) => void;
   leave: () => void;
@@ -1146,6 +1149,8 @@ declare global {
     askDiagram: (ask: boolean, now: string, signal: AbortSignal) => Promise<string>;
     askYt: () => void;
     clearFormat: () => void;
+    ownMarks: (html: string) => string;
+    webPic: (u: string, at?: Range | null) => void;
     closestIn: (sel_: string, n: Node) => HTMLElement | null;
     colorSel: (prop: string, val: string) => void;
     colsNow: () => number;
@@ -1361,7 +1366,6 @@ declare global {
     paintEmpty: () => void;
     paintFoot: () => void;
     paintMeta: () => void;
-    sizeTitle: () => void;
     fontOf: (v: string) => { v: string; l: string; g: string; css: string; stack: string; hint: string; };
     loadFont: any;
     paintFootSoon: () => void;
@@ -1444,6 +1448,15 @@ declare global {
     small: () => boolean;
     spellItems: () => (string | (() => any) | boolean)[][];
     tidyNote: (n: Note | null) => Note | null;
+    ownTop: <T extends { title: string; html: string; free?: number; kind?: string }>(n: T) => T;
+    nameNew: (tplId: string | null | undefined, opt?: any) => void;
+    renameFolder: (id: string) => void;
+    deleteFolder: (id: string) => void;
+    isInside: (fid: string, maybeParent: string | null | undefined) => boolean;
+    moveNodes: (list: { k: string; id: string }[], to: string) => void;
+    pickedWith: (k: string, id: string) => { k: string; id: string }[];
+    undoable: (say: string, fn: () => void) => void;
+    copyNote: (id: string, folder: string, name: string) => Promise<Note | null>;
     validNote: (n: Note | null) => boolean | null;
     words: (t: string) => number;
     N: any;
@@ -2194,6 +2207,14 @@ declare global {
     hints: (v?: boolean) => boolean;
   }
   var NoteWeb: NoteWebApi;
+  interface WebPic { u: string; t: string; a: string }
+  interface WebPicsApi {
+    has: (dt: DataTransfer | null) => boolean;
+    urls: (dt: DataTransfer) => string[];
+    get: (u: string) => Promise<File>;
+    list: (page: string) => Promise<WebPic[]>;
+  }
+  var WebPics: WebPicsApi;
   interface NotesAppApi {
     part: (make: (App: AppApi) => void) => void;
     run: () => void;

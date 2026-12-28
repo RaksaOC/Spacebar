@@ -11,11 +11,10 @@ NotesApp.part(function (App) {
       titleEl = App.titleEl, toast = App.toast, words = App.words;
   /* for the other files */
   App.applyEdPrefs = applyEdPrefs; App.buildType = buildType; App.paintCrumb = paintCrumb; App.paintEmpty = paintEmpty; App.paintFoot = paintFoot;
-  App.paintMeta = paintMeta; App.sizeTitle = sizeTitle;
+  App.paintMeta = paintMeta;
 
-  function sizeTitle() { titleEl.style.height = "auto"; titleEl.style.height = titleEl.scrollHeight + "px"; }
-  var titleW = 0; new ResizeObserver(function () { var w = titleEl.clientWidth; if (w && w !== titleW) { titleW = w; sizeTitle(); } }).observe(titleEl);
-  titleEl.addEventListener("input", function () { sizeTitle(); onEdit(); var t = $(".crumb-t"); if (t) t.textContent = titleEl.value.trim() || "Untitled"; });
+  /* the name of a note is changed in the list, not on the page: this box, out of sight, carries it for the pages that show it in a bar of their own (canvas, slides, tasks) */
+  titleEl.addEventListener("input", function () { onEdit(); var t = $(".crumb-t"); if (t) t.textContent = titleEl.value.trim() || "Untitled"; });
   titleEl.addEventListener("keydown", function (e: KeyboardEvent) {
     if (e.key === "Enter" || (e.key === "ArrowDown" && titleEl.selectionStart === titleEl.value.length)) { e.preventDefault(); App.placeCaret(App.ed as HTMLElement, false); }
   });
@@ -192,7 +191,7 @@ NotesApp.part(function (App) {
   document.addEventListener("keydown", function (e) {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key !== "a" && e.key !== "A")) return;
     var t = e.target as HTMLElement;
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || (t.closest && t.closest(".cv,.emb.full,.fv,.split")))) return;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || (t.closest && t.closest(".cv,.emb.full,.fv,.split,#tree")))) return;
     e.preventDefault();
     var ed2 = $("#ed"); if (!ed2 || !ed2.isConnected || !App.cur) return;
     ed2.focus({ preventScroll: true });

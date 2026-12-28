@@ -2227,8 +2227,9 @@ export interface KEYTOOLState {
     root.addEventListener("keydown", onKey);
     root.addEventListener("keyup", onKeyUp);
     root.addEventListener("paste", onPaste);
-    root.addEventListener("dragover", function (e) { if (!ro && ([] as string[]).indexOf.call(e.dataTransfer!.types, "Files") >= 0) e.preventDefault(); });
-    root.addEventListener("drop", function (e) { if (ro) return; var f = e.dataTransfer!.files; if (f && f.length) { e.preventDefault(); var s = local(e); var dp: CanvasItem = toWorld(s.x, s.y) as CanvasItem, fr1 = topAt(dp); addImages(f, dp, fr1 && fr1.type === "image" && !fr1.lock && (!fr1.src || fr1.cover) ? fr1.id : ""); } });
+    root.addEventListener("dragover", function (e) { if (!ro && (([] as string[]).indexOf.call(e.dataTransfer!.types, "Files") >= 0 || (window.WebPics && WebPics.has(e.dataTransfer)))) e.preventDefault(); });
+    root.addEventListener("drop", function (e) { if (ro) return; var f = e.dataTransfer!.files, wu = !f.length && window.WebPics ? WebPics.urls(e.dataTransfer!)[0] : "";
+      if (wu) { e.preventDefault(); var ws = local(e), wp = toWorld(ws.x, ws.y) as CanvasItem; WebPics.get(wu).then(function (x) { addImages([x], wp); }, function () { if (opt.toast) opt.toast("That picture can\u2019t be taken from its site."); }); return; } if (f && f.length) { e.preventDefault(); var s = local(e); var dp: CanvasItem = toWorld(s.x, s.y) as CanvasItem, fr1 = topAt(dp); addImages(f, dp, fr1 && fr1.type === "image" && !fr1.lock && (!fr1.src || fr1.cover) ? fr1.id : ""); } });
 
     var ro2 = new ResizeObserver(function () { resize(); if (pv) fit(); }); ro2.observe(root);
     var themeObs = new MutationObserver(function () { acc0 = getComputedStyle(document.documentElement).getPropertyValue("--acc").trim() || acc0; draw(); });

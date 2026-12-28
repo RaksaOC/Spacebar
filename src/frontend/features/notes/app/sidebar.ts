@@ -13,7 +13,7 @@ NotesApp.part(function (App) {
   App.addRecent = addRecent; App.fileMenu = fileMenu; App.filtered = filtered; App.folderById = folderById; App.folderPath = folderPath; App.here = here;
   App.inFolder = inFolder; App.loadFolders = loadFolders; App.moveNode = moveNode; App.moveToFolder = moveToFolder;
   App.iconOf = iconOf; App.saveFolders = saveFolders; App.nextColor = function () { return F_COLORS[App.FOLDERS.length % F_COLORS.length]; }; App.placeOf = function (n) { return awayPath(n.folder); }; App.nameBox = nameBox; App.newFolder = newFolder; App.noteSort = noteSort; App.pathText = pathText; App.projName = projName; App.projOf = projOf;
-  App.renameHere = renameHere; App.renderRecent = renderRecent; App.renderSide = renderSide; App.root = root; App.spot = spot; App.toProject = toProject;
+  App.renameHere = renameHere; App.renderRecent = renderRecent; App.renderSide = renderSide; App.renameFolder = renameFolder; App.deleteFolder = deleteFolder; App.isInside = isInside; App.root = root; App.spot = spot; App.toProject = toProject;
 
   var treeEl = App.treeEl = $("#tree"), qEl = App.qEl = $("#q");
   function inFolder(n: Note, f: any) {
@@ -42,7 +42,7 @@ NotesApp.part(function (App) {
   function toProject(id: string) { id = id || ""; if (id === root()) { U.proj = id; return; } U.proj = id; U.cwd = id; U.pinOnly = false; qEl.value = ""; }
   function isInside(fid: string, maybeParent: string | null | undefined) { var f = folderById(fid), guard = 0; while (f && guard++ < 50) { if (f.id === maybeParent) return true; f = folderById(f.parent); } return false; }
   var F_COLORS = ["#4c6ef5", "#12b886", "#fab005", "#f76707", "#e64980", "#7950f2", "#15aabf", "#82c91e"];
-  var fEdit: { id: string | null | undefined; parent: string | null | undefined } = null!; /* { id: "new" or a folder id, parent } while a name is being typed */
+  var fEdit: { id: string | null | undefined; parent: string | null | undefined; tpl?: string; icon?: string; ph?: string; opt?: any; shut?: boolean } = null!; /* { id: "new", "newfile", "newnote" or a folder id, parent } while a name is being typed */
   if (!U.open || typeof U.open !== "object") U.open = {};
   function liveFolder(id: string) { return id && folderById(id) ? id : ""; }
   function moveNode(k: string, id: string, to: string | null) {
@@ -117,7 +117,7 @@ NotesApp.part(function (App) {
       '<span class="tr-tools">' + (f.trashed ? '<button type="button" data-act="frestore" aria-label="Restore">' + ic("restore") + '</button><button type="button" data-act="fpurge" aria-label="Delete forever">' + ic("x") + "</button>" : '<button type="button" data-act="fmenu" aria-label="More">' + ic("more") + "</button>") + "</span></div>";
   }
   function editRow(id: string, parent: string, d: number, val?: string) {
-    var nf = id === "newfile";
+    var nf = id === "newfile"; if (id === "newnote") return '<div class="tr-ed" style="--d:' + d + '">' + fEdit.icon + '<input data-fname="newnote" data-parent="' + esc(parent) + '" value="" placeholder="' + esc(fEdit.ph) + '" maxlength="200" aria-label="Name" spellcheck="false" autocomplete="off"></div>';
     return '<div class="tr-ed' + (nf || id === "new" ? "" : " ren") + '" style="--d:' + d + '">' + (nf ? ic("fcode") : ic("folder")) + '<input data-fname="' + id + '" data-parent="' + esc(parent) + '" value="' + esc(val || "") + '" placeholder="' + (nf ? "File name, like main.py" : "Folder name") + '" maxlength="' + (nf ? 120 : 60) + '" aria-label="' + (nf ? "File name" : "Folder name") + '" spellcheck="false"></div>';
   }
   function level(pid: string | null | undefined, d: number) {
@@ -131,6 +131,7 @@ NotesApp.part(function (App) {
         '<span class="tr-tools"><button type="button" data-act="fnote" aria-haspopup="menu" aria-label="New in ' + esc(f.n) + '" data-tip="New here">' + ic("plus") + '</button><button type="button" data-act="folder" aria-label="More for ' + esc(f.n) + '" data-tip="More">' + ic("more") + "</button></span></div>";
       if (open) h += '<div class="tr-kids" role="group" style="--d:' + d + '">' + level(f.id, d + 1) + "</div>";
     });
+    if (fEdit && fEdit.id === "newnote" && fEdit.parent === pid) h += editRow("newnote", pid!, d);
     k.no.forEach(function (n) { h += noteRow(n as AiBox, d, ""); });
     k.fi.forEach(function (f) { h += fileRow(f as Note, d); });
     return h;
@@ -205,8 +206,9 @@ NotesApp.part(function (App) {
   }
   function renderSide() { if (App.PANE) return; if (window.HubTabs) HubTabs.at(root() || "home"); HubGuest.paint(); renderTree(); renderRecent(); App.paneNames(); if (App.space) App.space(); }
   function finishFolderEdit(inp: HTMLInputElement, keep: boolean) {
-    var id = inp.getAttribute("data-fname"), parent = spot(inp.getAttribute("data-parent")!), name = inp.value.replace(/\s+/g, " ").trim().slice(0, id === "newfile" ? 120 : 60);
+    var id = inp.getAttribute("data-fname"), parent = spot(inp.getAttribute("data-parent")!), name = inp.value.replace(/\s+/g, " ").trim().slice(0, id === "newfile" ? 120 : id === "newnote" ? 200 : 60), was = fEdit;
     fEdit = null!;
+    if (id === "newnote") { if (was.shut && (!keep || !name) && !small()) App.toggleSide(); renderSide(); if (keep && name) App.newNote(was.tpl, Object.assign({}, was.opt, { name: name, folder: parent || "home" })); return; }
     if (id === "newfile") { renderSide(); if (keep && name) App.createFile(name, parent); return; }
     if (keep && name) {
       if (id === "new") { var f = { id: uid(), n: name, c: F_COLORS[App.FOLDERS.length % F_COLORS.length], parent: parent }; App.FOLDERS.push(f); saveFolders(); U.cwd = f.id; if (parent) U.open[parent] = true; saveU(); }
@@ -219,6 +221,15 @@ NotesApp.part(function (App) {
     if (parent) U.open[parent] = true;
     U.folder = "all"; qEl.value = ""; U.pinOnly = false;
     fEdit = { id: kind || "new", parent: parent }; renderSide();
+    var i = $("[data-fname]", treeEl); if (i) { i.focus(); i.scrollIntoView({ block: "nearest" }); }
+  }
+  /* a new note, canvas, tasks…: its name first, typed in the list where it will be. Nothing typed, no note. The page itself starts empty, or as the template */
+  App.nameNew = nameNew;
+  function nameNew(tplId: string | null | undefined, opt?: any) {
+    var t = App.TPL.filter(function (x) { return x.id === tplId; })[0] || App.TPL[0]; if (App.PANE || t.id === "lesson") return App.newNote(t.id, App.PANE ? Object.assign({ name: "" }, opt) : opt); if (!HubGuest.room("notes")) return;
+    var to = spot(opt && opt.folder != null ? opt.folder : U.cwd), shut = false; App.closePops(); if (small()) app.classList.add("side-open"); else if (!U.side) { App.toggleSide(); shut = true; } app.classList.remove("focus");
+    folderPath(to).forEach(function (f) { U.open[f.id] = true; }); U.folder = "all"; qEl.value = ""; U.pinOnly = false; if (document.activeElement && treeEl.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    fEdit = { id: "newnote", parent: to, tpl: t.id, icon: /^(canvas|deck|tasks|sheet)$/.test(t.id) ? noteIcon(t.id === "canvas" ? true : t.id) : noteIcon(false), ph: t.id === "blank" ? "Note name" : t.n + " name", opt: opt, shut: shut }; renderSide();
     var i = $("[data-fname]", treeEl); if (i) { i.focus(); i.scrollIntoView({ block: "nearest" }); }
   }
   /* a file or a note takes its new name right in the list, or in the bar of an open file: Enter keeps it, Esc doesn't */
@@ -294,7 +305,7 @@ NotesApp.part(function (App) {
   function folderMenu(anchor: Anchor | EventTarget | null, id: string | null | undefined) {
     var f = folderById(id); if (!f) return;
     App.menuAt(anchor, [f.n,
-      ["plus", "New note here", function () { App.newNote("blank", { folder: id }); }],
+      ["plus", "New note here", function () { nameNew("blank", { folder: id }); }],
       ["folderPlus", "New folder inside", function () { newFolder(id); }],
       ["fcode", "New file here", function () { newFolder(id, "newfile"); }],
       ["upload", "Add files here", function () { App.pickFiles(id); }],
@@ -321,6 +332,7 @@ NotesApp.part(function (App) {
       ["trash", "Move to trash", function () { App.trashFile(id); }]
     ].filter(function (x) { return x !== 0; }), { right: true });
   }
+  /* the name being typed; the keys for the rows themselves are in tree-select.ts */
   treeEl.addEventListener("keydown", function (e: KeyboardEvent) {
     var inp = (e.target as HTMLElement).closest("[data-fname]");
     if (inp) {
@@ -328,15 +340,6 @@ NotesApp.part(function (App) {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finishFolderEdit(inp as HTMLInputElement, false); }
       return;
     }
-    var row = (e.target as HTMLElement).closest(".tr-row"); if (!row) return;
-    var rows = $$(".tr-row", treeEl), i = rows.indexOf(row), k = row.getAttribute("data-k"), id = row.getAttribute("data-id");
-    if (e.key === "ArrowDown" && rows[i + 1]) { rows[i + 1].focus(); e.preventDefault(); }
-    else if (e.key === "ArrowUp" && rows[i - 1]) { rows[i - 1].focus(); e.preventDefault(); }
-    else if (k === "folder" && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { U.open[id!] = e.key === "ArrowRight"; saveU(); renderSide(); var r2 = $('.tr-row[data-id="' + id + '"]', treeEl); if (r2) r2.focus(); e.preventDefault(); }
-    else if (e.key === "Enter") { row.click(); e.preventDefault(); }
-    else if (e.key === "F2") { if (k === "folder") renameFolder(id!); else renameHere(k!, id!); e.preventDefault(); }
-    else if (e.key === "Delete" && k === "note") App.trashNote(id!);
-    else if (e.key === "Delete" && k === "file") App.trashFile(id!);
   });
   treeEl.addEventListener("focusout", function (e: Event) { var inp = (e.target as HTMLElement).closest("[data-fname]"); if (inp && fEdit) setTimeout(function () { if (fEdit && inp!.isConnected) finishFolderEdit(inp as HTMLInputElement, true); }, 0); });
   treeEl.addEventListener("dblclick", function (e: Event) { var o = (e.target as HTMLElement).closest(".tr-note,.tr-file"); if (o && !(e.target as HTMLElement).closest(".acts,.tr-tools,input")) { var ox = o.getAttribute("data-k") === "note" ? App.N[o.getAttribute("data-id")!] : App.FILES[o.getAttribute("data-id")!]; if (ox && !ox.trashed) return renameHere(o.getAttribute("data-k")!, o.getAttribute("data-id")!); } var r = (e.target as HTMLElement).closest('.tr-fold[data-id]'); if (r && !(e.target as HTMLElement).closest(".tr-tools") && !r.hasAttribute("data-jump")) renameFolder(r.getAttribute("data-id")!); });
@@ -382,7 +385,7 @@ NotesApp.part(function (App) {
   function headAct(a: string | null) {
     if (a === "folder") newFolder();
     if (a === "share") App.shareProject(root());
-    if (a === "newnote") App.newNote("blank");
+    if (a === "newnote") nameNew("blank");
     if (a === "upload") App.pickFiles(U.cwd);
     if (a === "collapse") { U.open = {}; saveU(); renderSide(); }
     if (a === "back") { U.folder = "all"; saveU(); renderSide(); }
@@ -395,7 +398,7 @@ NotesApp.part(function (App) {
   treeEl.addEventListener("dragstart", function (e: DragEvent) {
     var r = (e.target! as HTMLElement).closest(".tr-row[draggable]"); if (!r) return;
     App.dragNode = { k: r.getAttribute("data-k"), id: r.getAttribute("data-id") };
-    e.dataTransfer!.setData("text/x-node", JSON.stringify(App.dragNode));
+    e.dataTransfer!.setData("text/x-node", JSON.stringify(Object.assign({ all: App.pickedWith(App.dragNode.k!, App.dragNode.id!) }, App.dragNode)));
     if (App.dragNode.k === "note") e.dataTransfer!.setData("text/x-note", App.dragNode.id!);
     e.dataTransfer!.effectAllowed = "copyMove";
     r.classList.add("dragging"); app.classList.add("dragging-note");
@@ -422,8 +425,8 @@ NotesApp.part(function (App) {
     var t = dropTarget(e);
     $$(".drop-in", treeEl).forEach(function (x) { x.classList.remove("drop-in"); }); treeEl.classList.remove("drop-root"); app.classList.remove("dragging-note", "dropping-files");
     if (dk.files && e.dataTransfer!.files.length) return App.addFiles(e.dataTransfer!.files, t.to!);
-    var d = null; try { d = JSON.parse(e.dataTransfer!.getData("text/x-node")); } catch (x) {}
-    if (d) moveNode(d.k, d.id, t.to);
+    var d: any = null; try { d = JSON.parse(e.dataTransfer!.getData("text/x-node")); } catch (x) {}
+    if (d && d.all && d.all.length > 1) App.moveNodes(d.all, t.to!); else if (d) moveNode(d.k, d.id, t.to);
   });
   qEl.addEventListener("input", debounce(renderSide, 120));
   qEl.addEventListener("keydown", function (e: { key: string }) { if (e.key === "Enter") { var f = filtered()[0] || (qEl.value.trim() && !U.pinOnly && U.folder !== "trash" && filtered(true)[0]); if (f) App.openNote(f.id); } if (e.key === "Escape") { qEl.value = ""; renderSide(); } });
@@ -454,7 +457,7 @@ NotesApp.part(function (App) {
         var ns = all(App.N).sort(function (a, b) { return b.updated - a.updated; }), W = v.toLowerCase().split(" "), has = function (t: string) { t = t.toLowerCase(); return W.every(function (w) { return t.indexOf(w) >= 0; }); }; if (!v) return ns.filter(function (n) { return !isBlank(n as any); }).slice(0, 6).map(note as ((value: FileMeta | Note, index: number, array: (FileMeta | Note)[]) => any));
         var top = ns.filter(function (n: any) { return has(n.title); }), rest = ns.filter(function (n: any) { return top.indexOf(n) < 0 && has(n.title + " " + noteText(n)); });
         return App.FOLDERS.filter(function (f) { return !f.p && projOf(f.id) === root() && has(f.n); }).slice(0, 4).map(function (f) { return { icon: ic("folder"), name: f.n, side: "Folder", go: function () { app.classList.remove("no-side"); if (small()) app.classList.add("side-open"); U.folder = "all"; qEl.value = ""; folderPath(f.id).forEach(function (x) { U.open[x.id] = true; }); U.cwd = f.id; saveU(); renderSide(); var e = $('.tr-row[data-k="folder"][data-id="' + f.id + '"]', treeEl); if (e) { e.scrollIntoView({ block: "nearest" }); e.focus(); } } }; })
-          .concat(top.concat(rest).slice(0, 8).map(note as any), all(App.FILES).filter(function (f: any) { return has(f.name); }).slice(0, 5).map(function (f: any) { return { icon: App.fileIcon(App.fileKind(f.name, f.type), "fi"), name: f.name, side: side(f) || "File", go: function () { App.openFile(f.id); if (small()) app.classList.remove("side-open"); } }; }), [{ icon: ic("plus"), name: "New note \u201c" + v + "\u201d", go: function () { App.newNote("blank", { title: v }); } }] as any);
+          .concat(top.concat(rest).slice(0, 8).map(note as any), all(App.FILES).filter(function (f: any) { return has(f.name); }).slice(0, 5).map(function (f: any) { return { icon: App.fileIcon(App.fileKind(f.name, f.type), "fi"), name: f.name, side: side(f) || "File", go: function () { App.openFile(f.id); if (small()) app.classList.remove("side-open"); } }; }), [{ icon: ic("plus"), name: "New note \u201c" + v + "\u201d", go: function () { App.newNote("blank", { name: v }); } }] as any);
       } });
   }
   function emptyTrash() {

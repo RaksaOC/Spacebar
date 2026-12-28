@@ -79,7 +79,7 @@ NotesApp.part(function (App) {
     var rc = t.closest("[data-rc]");
     if (rc) { var k = rc.getAttribute("data-rc"), rid = k!.slice(5); return ctxAt(e, k!.indexOf("note:") === 0 ? noteMenuItems(rid).concat([["x", "Remove from Recent", function () { U.recent = U.recent.filter(function (x: unknown) { return x !== k; }); saveU(); renderRecent(); }]]) : [["file", "Open", function () { openFile(rid); }], ["split", "Open in split view", function () { openSide("file", rid); }], ["folderOpen", "Show in files", function () { revealFile(rid); }], ["x", "Remove from Recent", function () { U.recent = U.recent.filter(function (x: unknown) { return x !== k; }); saveU(); renderRecent(); }]]); }
     if (t.closest("aside, .side")) return ctxAt(e, [
-      ["notes", "New note", function () { newNote("blank"); }],
+      ["notes", "New note", function () { App.nameNew("blank"); }],
       ["folderPlus", "New folder", function () { newFolder(U.cwd); }],
       ["upload", "Add files", function () { pickFiles(U.cwd); }],
       null, ["collapse", "Collapse all folders", function () { U.open = {}; saveU(); renderSide(); }],
@@ -161,7 +161,7 @@ NotesApp.part(function (App) {
     }
     /* anywhere else: page-wide actions */
     ctxAt(e, [
-      ["notes", "New note", function () { newNote("blank"); }],
+      ["notes", "New note", function () { App.nameNew("blank"); }],
       App.cur && !ro ? ["search", "Find and replace", function () { openFind(true); }, MOD + "F"] : null,
       ["split", U.split ? "Close split view" : "Open split view", function () { setSplit(!U.split); }],
       ["focus", app.classList.contains("focus") ? "Leave focus mode" : "Focus mode", toggleFocus],
@@ -169,6 +169,6 @@ NotesApp.part(function (App) {
   }, true); /* capture: embedded blocks stop right-clicks from bubbling */
   function toggleFocus() { app.classList.toggle("focus"); toast(app.classList.contains("focus") ? "Focus mode. Press Esc to leave." : "Focus mode off"); }
   /* what a new note can be: a canvas, a blank one or a template */
-  function newMenu(at: HTMLElement, folder?: string | null | undefined) { App.readTemplates(); menuAt(at, TPL.reduce(function (acc: MenuItem[], t, i) { if (!i || TPL[i - 1].g !== t.g) acc.push(t.g === "Start" ? "New" : t.g); acc.push([t.icon, t.n, function () { newNote(t.id, folder ? { folder: folder } : undefined); }, t.id === "blank" && !folder ? (MAC ? "⌥N" : "Alt+N") : ""]); return acc; }, []).concat(((TPL.some(function (t) { return t.own; }) ? [["trash", "Remove a template", function () { App.dropTemplates(at); }]] : [])))); }
+  function newMenu(at: HTMLElement, folder?: string | null | undefined) { App.readTemplates(); menuAt(at, TPL.reduce(function (acc: MenuItem[], t, i) { if (!i || TPL[i - 1].g !== t.g) acc.push(t.g === "Start" ? "New" : t.g); acc.push([t.icon, t.n, function () { App.nameNew(t.id, folder ? { folder: folder } : undefined); }, t.id === "blank" && !folder ? (MAC ? "⌥N" : "Alt+N") : ""]); return acc; }, []).concat(((TPL.some(function (t) { return t.own; }) ? [["trash", "Remove a template", function () { App.dropTemplates(at); }]] : [])))); }
   function showKeys() { StudyHubSync.settings("keys", isLesson() ? "les" : "note"); }
 });

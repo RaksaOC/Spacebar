@@ -56,7 +56,7 @@ export function askFirst(r: Reach): Response {
   return json({ error: "private", kind: r.s.kind, me: r.me ? r.me.email : null, asked: a ? (a.no ? "no" : "yes") : null }, 403);
 }
 
-export const asText = (n: Note, rev: number) => ({ kind: n.kind, title: n.title, html: n.html, updated: n.updated, rev });
+export const asText = (n: Note, rev: number) => ({ kind: n.kind, title: n.title, html: n.html, free: n.free, updated: n.updated, rev });
 export const used = (html: string): string[] => [...new Set([...html.matchAll(/data-file="([a-z0-9]{4,40})"/gi)].map((m) => m[1]))];
 /** The pictures of a note that are on the server already: ones an agent put there, and its owner's own files. */
 export function notePics(user: string, html: string): string[] {

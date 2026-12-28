@@ -20,6 +20,8 @@ export interface NewNoteOpt {
   deck?: OptDeck;
   html?: string;
   title?: string;
+  /** The name typed for it in the list: the page doesn't show it. */
+  name?: string;
   folder?: string | null;
   quiet?: boolean;
   board?: any;
@@ -145,6 +147,7 @@ NotesApp.part(function (App) {
     if (t.id === "lesson") { LessonStudio.start({ folder: fid, title: opt.title, side: opt.side }); return null; }
     var html = (opt.html != null ? opt.html : t.html).replace(/data-board="NEW"/g, function () { return 'data-board="' + uid() + '"'; });
     var n = { id: uid(), title: opt.title != null ? opt.title : (t.title || ""), html: html, subject: sj, folder: fid, tags: [], pinned: false, created: now, updated: now, trashed: 0 } as Note;
+    if (opt.name != null) { n.title = opt.name; if (t.id === "blank" || t.own || (t.g !== "Start")) { if (t.title && opt.html == null && !/^\s*<h1\b/i.test(html)) n.html = "<h1>" + App.esc(t.title) + "</h1>" + html; n.free = 1; } }
     if (t.id === "canvas") n.kind = "canvas"; if (t.id === "tasks" || t.id === "sheet") n.kind = t.id;
     if (opt.board && n.kind === "canvas") { var bd = uid(); n.boards = {}; n.boards[bd] = opt.board; n.html = '<div class="emb" data-kind="board" data-board="' + bd + '"></div>'; }
     if (t.id === "deck") { var lk = jget("hub-present", {} as { tpl?: string; dark?: string }) || {}; n.kind = "deck"; if (!jset(DPFX + n.id, opt.deck || HubDeck.fresh(lk.tpl, lk.dark))) { toast("Your browser is out of room. Use fewer or smaller pictures."); return null; } }
@@ -184,7 +187,7 @@ NotesApp.part(function (App) {
     teardownEmbeds(); closeViewer(); App.boardsDirty = false;
     U.cwd = spot(n.folder); folderPath(n.folder).forEach(function (f) { U.open[f.id] = true; }); addRecent("note:" + id);
     App.closeFind(); App.closePops();
-    titleEl.value = n.title; App.sizeTitle();
+    titleEl.value = n.title; App.ownTop(n);
     var fr = App.ed.cloneNode(false); (App.ed as HTMLElement).replaceWith(fr); App.ed = fr as HTMLElement; if (SPELL) SPELL.at(App.ed); /* a fresh editor: the undo history starts with this note */
     (App.ed as HTMLElement).innerHTML = clean(n.html, true) || "<p><br></p>";
     HubMath.close(); HubMath.drawAll(App.ed as HTMLElement, !n.trashed); if (!isCanvas(n)) hydrateEmbeds(); watchEmbeds(); code.clear(); if (App.IMG) { App.IMG.refresh(); App.TBL!.refresh(); }
@@ -195,7 +198,7 @@ NotesApp.part(function (App) {
     App.paintMeta(); App.paintCrumb(); App.paintEmpty(); App.paintFoot(); App.renderOutline(); renderSide(); paintStatus();
     App.titleKept(n); App.paintBacks(); App.paintDue(); App.paintCards();
     scroller.scrollTop = 0;
-    if (isDeck()) openDeck(fresh); else if (isCanvas()) openCanvas(); else if (isLesson()) openLesson(opt); else if (isTasks()) openTasks(fresh, opt && opt.task); else if (App.isSheet()) App.openSheet(fresh as boolean, opt); else if (fresh) { if (n.title) App.placeCaret(App.ed as HTMLElement, true); else titleEl.focus(); }
+    if (isDeck()) openDeck(fresh); else if (isCanvas()) openCanvas(); else if (isLesson()) openLesson(opt); else if (isTasks()) openTasks(fresh, opt && opt.task); else if (App.isSheet()) App.openSheet(fresh as boolean, opt); else if (fresh) App.placeCaret(App.ed as HTMLElement, true);
     App.liveRoom(); if (App.AI.note !== id) { if (App.AI.ctrl) App.AI.ctrl.abort(); App.AI.ctrl = null!; App.AI.busy = false; App.AI.msgs = []; App.AI.histId = null; App.AI.note = id; App.renderChat(); }
     if (U.ai) App.paintScope(); if (window.HubPhone && HubPhone.on() && !HubPresent.on()) HubPhone.state();
   }
@@ -287,7 +290,7 @@ NotesApp.part(function (App) {
       '</p><div class="tpl-grid">' + TPL.map(function (t) { return '<button type="button" class="tpl" data-tpl="' + t.id + '">' + ic(t.icon) + "<b>" + esc(t.n) + "</b><small>" + esc(t.d) + "</small></button>"; }).join("") + "</div></div>";
     renderSide(); App.paintCrumb();
   }
-  $("#blank").addEventListener("click", function (e) { var t = (e.target as HTMLElement).closest("[data-tpl]"); if (t) newNote(t.getAttribute("data-tpl")); });
+  $("#blank").addEventListener("click", function (e) { var t = (e.target as HTMLElement).closest("[data-tpl]"); if (t) App.nameNew(t.getAttribute("data-tpl")); });
 
   function serialize() { return bare(App.ed.cloneNode(true) as HTMLElement); }
   /* a copy of the note (or part of it) as it is saved: none of the editor's own bits */
