@@ -1725,7 +1725,10 @@ declare global {
     on: () => boolean;
     gate: (kind: string) => void;
     room: (kind: string, n?: number) => boolean;
-    paint: () => void;
+    /** How much a guest has, on any page. */
+    count: () => Promise<{ notes: number; files: number; chars: number }>;
+    /** The desktop app without an account: no limits. */
+    mine: () => boolean;
     MAX: { notes: number; files: number; chars: number };
     start: (f: () => { notes: number; files: number; chars: number; }, inside: (x: EventTarget | null) => boolean | null) => void;
   }
@@ -2684,6 +2687,10 @@ declare global {
     whole: (s: string) => string | null;
     missed: (k: string) => boolean;
     again: () => Promise<void>;
+    /** Where syncing is: when it last worked, how many changes still have to go up, and whether it is busy. The event "hub-sync" says when that changes. */
+    state: () => { when: number; waiting: number; busy: boolean };
+    /** Sync now. Answers whether it worked. */
+    now: () => Promise<boolean>;
     whatsNew: () => void;
     news: (v: boolean) => void;
     settings: (k?: string, o?: string) => void;
