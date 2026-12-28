@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { STATE_COOKIE, cookie, googleConfigured, redirectUri, safeNext } from "@/server/auth/auth";
-import { tooSoon } from "@/server/core/guard";
+import { STATE_COOKIE, cookie, googleConfigured, redirectUri, safeNext } from "@/backend/auth/auth";
+import { tooSoon } from "@/backend/core/guard";
 
 /* Sign in with Google: off to Google's account chooser, with a one-time state (kept in a short cookie) to check on the way back. */
 export const dynamic = "force-dynamic";

@@ -1,7 +1,7 @@
-import { currentUser } from "@/server/auth/auth";
-import { getDb } from "@/server/core/db";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { resource } from "@/server/auth/oauth";
+import { currentUser } from "@/backend/auth/auth";
+import { getDb } from "@/backend/core/db";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { resource } from "@/backend/auth/oauth";
 
 /* The agents that can get into my Spacebar.   GET the list, and the address to give a new one     DELETE { id } its keys stop working at once */
 export const dynamic = "force-dynamic";

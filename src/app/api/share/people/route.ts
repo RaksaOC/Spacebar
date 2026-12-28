@@ -1,22 +1,23 @@
 import { randomBytes } from "node:crypto";
-import { cleanEmail } from "@/server/auth/accounts";
-import { appUrl, currentUser, type User } from "@/server/auth/auth";
-import { send } from "@/server/auth/mail";
-import { publish } from "@/server/core/bus";
-import { getDb } from "@/server/core/db";
-import { json, limit, originAllowed, take } from "@/server/core/guard";
-import { folders } from "@/server/notes/notes";
-import { changed, did, titleOf } from "@/server/notes/project";
-import { NOTE, reach, readNote, roleOf, type Row, shareOf } from "@/server/notes/share";
+import { cleanEmail } from "@/backend/auth/accounts";
+import { appUrl, currentUser } from "@/backend/auth/auth";
+import { send } from "@/backend/auth/mail";
+import { publish } from "@/backend/core/bus";
+import { getDb } from "@/backend/core/db";
+import { json, limit, originAllowed, take } from "@/backend/core/guard";
+import { folders } from "@/backend/notes/notes";
+import { changed, did, titleOf } from "@/backend/notes/project";
+import { NOTE, reach, readNote, roleOf, type Row, shareOf } from "@/backend/notes/share";
+import type { User } from "@/models/account";
 
-/* Who a note or a project is shared with (public/features/share/share-dialog.js), and asking to be let in (share-ask.js).
+/* Who a note or a project is shared with (src/frontend/features/share/share-dialog.ts), and asking to be let in (share-ask.ts).
    GET  ?item=<note or project>&kind=   how something of mine is shared: { id, open, edit, agents, people, asks, rules }; id is null while nobody else has it
    GET  ?ask=<id>       one request that is waiting for my answer        GET ?mine   what others shared with me by email
    POST { item, kind, do, … }   all but the last are for the owner, and answer with the same as the first GET
         link { open, edit }     anyone with the link gets in, or only the people who were invited
         invite { emails, edit } they get an email with the link           role { email, edit | null }   null takes them off
         see { of, can | null }  what everyone can do with a folder or a note of the project: 0 nothing, 1 read, 2 their own role; null: as the folder it is in
-        agents { agents }       may the agents of these people use it too (src/server/agents/kit.ts)
+        agents { agents }       may the agents of these people use it too (src/backend/agents/kit.ts)
         answer { ask, edit | null }   let someone in who asked, or not
    POST { do: "ask", id }       ask the owner of a link to be let in: they get an email and a word in Spacebar */
 export const dynamic = "force-dynamic";

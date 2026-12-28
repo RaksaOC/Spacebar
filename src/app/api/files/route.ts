@@ -1,10 +1,10 @@
-import { currentUser } from "@/server/auth/auth";
-import { publish } from "@/server/core/bus";
-import { getDb } from "@/server/core/db";
-import { FILE_TYPE, isPic, MAX_FILE, saveFile, useTicket } from "@/server/files/files";
-import { keepAgentFile, maxOne } from "@/server/files/user-files";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { savePic } from "@/server/lessons/lesson";
+import { currentUser } from "@/backend/auth/auth";
+import { publish } from "@/backend/core/bus";
+import { getDb } from "@/backend/core/db";
+import { FILE_TYPE, isPic, MAX_FILE, saveFile, useTicket } from "@/backend/files/files";
+import { keepAgentFile, maxOne } from "@/backend/files/user-files";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { savePic } from "@/backend/lessons/lesson";
 
 /* Pictures an agent put in a workspace. They wait here so each of the person's devices can fetch its own copy; all other files
    are in app/api/my-files, those that agents send too.

@@ -1,8 +1,8 @@
 import http from "node:http";
 import https from "node:https";
 import { isIP } from "node:net";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { isPrivate, safeLookup } from "@/server/core/net";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { isPrivate, safeLookup } from "@/backend/core/net";
 
 /* The browser panel in split view asks here whether a site lets other pages show it: POST {url} -> { ok } or { ok:false, why:"blocked"|"missing" }.
    Only the headers of the answer are read, and nothing of the page is passed on. Addresses inside a private network are refused, also after a

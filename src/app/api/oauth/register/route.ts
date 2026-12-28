@@ -1,5 +1,5 @@
-import { rateLimited } from "@/server/core/guard";
-import { clientName, cors, open, redirectOk, register } from "@/server/auth/oauth";
+import { rateLimited } from "@/backend/core/guard";
+import { clientName, cors, open, redirectOk, register } from "@/backend/auth/oauth";
 
 /* An agent says who it is and where to send answers (RFC 7591). It can do nothing with this until a person says yes. */
 export const dynamic = "force-dynamic";

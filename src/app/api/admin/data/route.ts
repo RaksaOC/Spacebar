@@ -1,6 +1,6 @@
-import { currentAdmin } from "@/server/admin/admin";
-import { adminView } from "@/server/admin/admin-data";
-import { json, limit } from "@/server/core/guard";
+import { currentAdmin } from "@/backend/admin/admin";
+import { adminView } from "@/backend/admin/admin-data";
+import { json, limit } from "@/backend/core/guard";
 
 /* GET ?view=overview|users|user|notes|ai|requests|storage|limits|log &days=7|30|90 &tz=<minutes ahead of UTC>: the numbers for one page of the admin panel. */
 export const dynamic = "force-dynamic";

@@ -1,6 +1,6 @@
-import { accountFor } from "@/server/auth/accounts";
-import { STATE_COOKIE, appUrl, cookie, createSession, readCookie, redirectUri, safeNext, sessionCookies, upsertUser } from "@/server/auth/auth";
-import { rateLimited } from "@/server/core/guard";
+import { accountFor } from "@/backend/auth/accounts";
+import { STATE_COOKIE, appUrl, cookie, createSession, readCookie, redirectUri, safeNext, sessionCookies, upsertUser } from "@/backend/auth/auth";
+import { rateLimited } from "@/backend/core/guard";
 
 /* Back from Google: check the state, trade the code for an ID token (straight from Google over TLS), keep the
    account, start a session and go back to the page the sign-in started from. */

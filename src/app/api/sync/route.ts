@@ -1,18 +1,18 @@
-import { currentUser } from "@/server/auth/auth";
-import { saved as tell } from "@/server/core/bus";
-import { getDb } from "@/server/core/db";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { dropLesson } from "@/server/lessons/lesson";
-import { dropBook } from "@/server/sheets/sheets";
-import { dropBoard } from "@/server/tasks/tasks";
-import { ownerSaved } from "@/server/notes/project";
+import { currentUser } from "@/backend/auth/auth";
+import { saved as tell } from "@/backend/core/bus";
+import { getDb } from "@/backend/core/db";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { dropLesson } from "@/backend/lessons/lesson";
+import { dropBook } from "@/backend/sheets/sheets";
+import { dropBoard } from "@/backend/tasks/tasks";
+import { ownerSaved } from "@/backend/notes/project";
 
 /* The signed-in user's saved data: everything the pages keep in localStorage (progress, notes, highlights, quiz
-   answers, exam runs, quiz results, settings...), one row per key. public/shared/core/sync.js keeps it in step.
+   answers, exam runs, quiz results, settings...), one row per key. src/frontend/shared/core/sync.ts keeps it in step.
    GET  ?since=<ms>  every key the server got after then (its own clock): { items: { key: { v, t } }, now }   (v null = deleted)
    POST { items: { key: { v, t, b } }, c }   each kept only if newer than what's stored; answers with the server's
         copy of any key it refused (it had something newer). b, for notes: the stamp of the version this one was made from. If the
-        server has another by now, someone else wrote in between: it is refused too, and the page puts the two together (sync.js).
+        server has another by now, someone else wrote in between: it is refused too, and the page puts the two together (sync.ts).
         c is the page's own id, so it isn't told about its own change (app/api/live). */
 export const dynamic = "force-dynamic";
 

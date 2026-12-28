@@ -1,5 +1,5 @@
-import { rateLimited } from "@/server/core/guard";
-import { cors, open, revoke } from "@/server/auth/oauth";
+import { rateLimited } from "@/backend/core/guard";
+import { cors, open, revoke } from "@/backend/auth/oauth";
 
 /* An agent hands its keys back (RFC 7009). The answer is the same whether they were good or not. */
 export const dynamic = "force-dynamic";

@@ -1,7 +1,7 @@
-import { json, guestLimit, refuse } from "@/server/core/guard";
-import { aiReady, textToSpeech, type Line } from "@/server/ai/llm";
-import { aiUse } from "@/server/ai/usage";
-import { type Json, cut } from "@/server/lessons/lesson-answers";
+import { json, guestLimit, refuse } from "@/backend/core/guard";
+import { aiReady, textToSpeech, type Line } from "@/backend/ai/llm";
+import { aiUse } from "@/backend/ai/usage";
+import { type Json, cut } from "@/backend/lessons/lesson-answers";
 
 /* Words read out: a podcast (two hosts), the voice of a video, the astronaut of Teach it back. POST { voice: "hosts" | "teller" | "astronaut", lines: [{ w, t }] }
    -> one sound (wav) with all the lines in their order. The page asks for a few lines at a time. Nothing is kept here. */

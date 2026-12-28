@@ -1,8 +1,8 @@
-import { json, guestLimit, refuse } from "@/server/core/guard";
-import { aiReady, streamAI } from "@/server/ai/llm";
-import { QUICK } from "@/server/ai/models";
-import { aiUse } from "@/server/ai/usage";
-import { ACTIONS, BOX, CODE, DIAGRAM, FORMAT_RULES, LANGS, MAX_ASK, MAX_HTML, SHEET, SMART, boxRules } from "@/server/ai/note-prompts";
+import { json, guestLimit, refuse } from "@/backend/core/guard";
+import { aiReady, streamAI } from "@/backend/ai/llm";
+import { QUICK } from "@/backend/ai/models";
+import { aiUse } from "@/backend/ai/usage";
+import { ACTIONS, BOX, CODE, DIAGRAM, FORMAT_RULES, LANGS, MAX_ASK, MAX_HTML, SHEET, SMART, boxRules } from "@/backend/ai/note-prompts";
 
 /* Notes app AI: fix, rewrite, format or explain a note (or the selected part of it).
    The page sends the note as simple HTML plus one of the fixed actions below; the server writes the

@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-import { createSession, currentUser, sessionCookies } from "@/server/auth/auth";
-import { json, limit, originAllowed } from "@/server/core/guard";
+import { createSession, currentUser, sessionCookies } from "@/backend/auth/auth";
+import { json, limit, originAllowed } from "@/backend/core/guard";
 
-/* Signing in to the desktop app (desktop/main.js). It opens /login?desktop=<challenge> in the person's own browser; once they're signed in
+/* Signing in to the desktop app (desktop/src/main). It opens /login?desktop=<challenge> in the person's own browser; once they're signed in
    there and press the button, that page gets a code and hands it to the app through a spacebar:// link. POST { do, … }:
    ticket  { challenge }        signed in in the browser -> { code }, good once and for two minutes
    take    { code, verifier }   the app: signed in there. The challenge is the SHA-256 of the verifier, which never leaves the app, so

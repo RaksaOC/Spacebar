@@ -1,6 +1,6 @@
-import { carriedCookies, currentUser, googleConfigured } from "@/server/auth/auth";
-import { limit } from "@/server/core/guard";
-import { mailReady } from "@/server/auth/mail";
+import { carriedCookies, currentUser, googleConfigured } from "@/backend/auth/auth";
+import { limit } from "@/backend/core/guard";
+import { mailReady } from "@/backend/auth/mail";
 
 /* Who is signed in (for the account button), and which ways of signing in this server has. */
 export const dynamic = "force-dynamic";

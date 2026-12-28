@@ -1,6 +1,6 @@
-/* Tells tts.js whether the server can answer "Ask first" (never the key itself). */
-import { limit } from "@/server/core/guard";
-import { aiReady } from "@/server/ai/llm";
+/* Tells tts.ts whether the server can answer "Ask first" (never the key itself). */
+import { limit } from "@/backend/core/guard";
+import { aiReady } from "@/backend/ai/llm";
 
 export const dynamic = "force-dynamic";
 

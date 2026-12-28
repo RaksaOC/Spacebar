@@ -1,7 +1,7 @@
-import { cleanEmail, cleanName, finishReset, finishSignUp, hasPassword, resetFor, signIn, startReset, startSignUp, weak } from "@/server/auth/accounts";
-import { appUrl, createSession, safeNext, sessionCookies } from "@/server/auth/auth";
-import { json, limit, originAllowed, take } from "@/server/core/guard";
-import { mailReady, send } from "@/server/auth/mail";
+import { cleanEmail, cleanName, finishReset, finishSignUp, hasPassword, resetFor, signIn, startReset, startSignUp, weak } from "@/backend/auth/accounts";
+import { appUrl, createSession, safeNext, sessionCookies } from "@/backend/auth/auth";
+import { json, limit, originAllowed, take } from "@/backend/core/guard";
+import { mailReady, send } from "@/backend/auth/mail";
 
 /* Signing in without Google (the page is login.html). POST { do, … }:
    in      { email, password }              signed in

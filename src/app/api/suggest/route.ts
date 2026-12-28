@@ -1,4 +1,4 @@
-import { json, limit, originAllowed } from "@/server/core/guard";
+import { json, limit, originAllowed } from "@/backend/core/guard";
 
 /* What people often search for, while typing in Spacebar's browser panel: POST { q } -> { s: [{ q }] or [{ u, t }] }.
    Google gets the typed words from this server, so not who typed them. The words are never logged or stored: only the last answers wait in

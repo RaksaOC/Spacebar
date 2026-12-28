@@ -1,6 +1,6 @@
-import { currentUser } from "@/server/auth/auth";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { fetchPage } from "@/server/core/net";
+import { currentUser } from "@/backend/auth/auth";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { fetchPage } from "@/backend/core/net";
 
 export const dynamic = "force-dynamic";
 

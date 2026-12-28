@@ -1,9 +1,9 @@
-import { adminNote, currentAdmin } from "@/server/admin/admin";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { getDb } from "@/server/core/db";
-import { allSettings, changeFor, changeSetting, isSetting, limitsOf, setting, settingFor, SETTINGS } from "@/server/core/settings";
+import { adminNote, currentAdmin } from "@/backend/admin/admin";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { getDb } from "@/backend/core/db";
+import { allSettings, changeFor, changeSetting, isSetting, limitsOf, setting, settingFor, SETTINGS } from "@/backend/core/settings";
 
-/* PUT { key, value }: an admin changes one of the limits (src/server/core/settings.ts); value null puts it back.
+/* PUT { key, value }: an admin changes one of the limits (src/backend/core/settings.ts); value null puts it back.
    With user (an id) it is changed for that person only, and null makes it the same as everyone's again. Written in the admin log. */
 export const dynamic = "force-dynamic";
 export async function PUT(req: Request): Promise<Response> {
