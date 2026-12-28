@@ -382,7 +382,8 @@ kbd{font-family:var(--f-mono);font-size:11.5px;background:var(--surface-2);borde
 .tr-ed input{flex:1;min-width:0;height:24px;border:1px solid var(--acc);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 7px;font:inherit;font-size:13px;outline:none}
 .tr-empty{padding:18px 10px;text-align:center;color:var(--muted);font-size:13px;line-height:1.5}
 .tr-far{padding:14px 10px 6px;color:var(--muted);font:800 11px/1 var(--f-body,system-ui);letter-spacing:.07em;text-transform:uppercase}
-.tr-empty button{border:0;background:none;color:var(--acc);font:inherit;font-weight:700;cursor:pointer;padding:0}
+.tr-empty.first{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:26px}.tr-empty.first>:is(svg,b,.primary){grid-column:1/-1}.tr-empty.first .btn{justify-content:center;gap:7px;min-width:0;min-height:36px;padding:0 6px;white-space:nowrap}.tr-empty.first .btn svg{width:15px;height:15px;flex:none}.app .side .tr-empty.first>svg{display:block;width:min(100%,196px);height:auto;aspect-ratio:375/312;margin:0 auto 6px}.tr-empty b{display:block;margin-bottom:6px;color:var(--ink);font-size:14.5px}@media (max-height:600px){.app .side .tr-empty.first>svg{display:none}}
+.tr-empty button:not(.btn){border:0;background:none;color:var(--acc);font:inherit;font-weight:700;cursor:pointer;padding:0}
 .sf-row{display:flex;align-items:center;gap:6px}
 .sf-row .hub-ctl{flex:1}
 .side-foot .acct-menu{max-height:calc(100dvh - 78px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}
@@ -948,6 +949,7 @@ html,body{overscroll-behavior-x:none}
 <script src="/features/notes/find.js" defer></script>
 <script src="/features/news/news.js" defer></script>
 <script src="/shared/core/offline.js" defer></script>
+<script src="/shared/core/update.js" defer></script>
 <script src="/shared/ui/tips.js" defer></script>
 <link rel="stylesheet" href="/shared/styles/tabs.css">
 </head><body>

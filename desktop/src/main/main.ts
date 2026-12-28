@@ -30,6 +30,6 @@ else {
     if (process.platform === "win32") app.setAppUserModelId("com.chanraksa.spacebar");
     permissions(); menus(); await begin(() => { for (const w of BrowserWindow.getAllWindows()) w.webContents.reload(); });
     open(); if (early) link(early); if (TEST) return;
-    globalShortcut.register(QUICK, newNote); setTimeout(() => updates(false), 15_000);
+    globalShortcut.register(QUICK, newNote); setTimeout(() => updates(false), 15_000); setInterval(() => updates(false), 4 * 3_600_000);
   });
 }

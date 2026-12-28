@@ -202,7 +202,7 @@ NotesApp.part(function (App) {
     var first = !h && !App.PANE && StudyHubSync.first();
     if (first === "wait") return HubStates.wait(treeEl, "tree");
     if (first) return treeEl.replaceChildren(HubStates.problem(null, StudyHubSync.again, { small: true }));
-    treeEl.innerHTML = h || '<div class="tr-empty">Nothing here yet.<br><button type="button" data-th="newnote">Write a note</button>, make a <button type="button" data-th="folder">folder</button> or drop files here.</div>';
+    treeEl.innerHTML = h || '<div class="tr-empty first"><svg viewBox="49 106 375 312" aria-hidden="true"><use href="/features/notes/art/first-note.svg#art"/></svg><b>Nothing here yet</b><button type="button" class="btn primary" data-th="newnote">Write a note</button><button type="button" class="btn" data-th="folder">' + ic("folderPlus") + 'New folder</button><button type="button" class="btn" data-th="upload">' + ic("upload") + "Add files</button></div>";
   }
   function renderSide() { if (App.PANE) return; if (window.HubTabs) HubTabs.at(root() || "home"); HubGuest.paint(); renderTree(); renderRecent(); App.paneNames(); if (App.space) App.space(); }
   function finishFolderEdit(inp: HTMLInputElement, keep: boolean) {

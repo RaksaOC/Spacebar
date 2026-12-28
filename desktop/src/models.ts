@@ -1,3 +1,5 @@
+/** What can be done about a newer app: start again into it, or open the download (Mac). "" for none. */
+export type Update = "" | "restart" | "download";
 /** What the site gets from the app (`window.spacebarDesktop`), and nothing else. */
 export interface SpacebarDesktop {
   platform: NodeJS.Platform;
@@ -7,6 +9,8 @@ export interface SpacebarDesktop {
   timer(text: string): void;
   /** The page without a connection: try again. */
   home(): void;
+  /** A newer app (main/updates.ts): what there is now, being told, and doing it. */
+  update: { now(): Promise<Update>; on(heard: (what: Update) => void): void; go(): void };
 }
 /** A sign-in under way in the browser: only this app can use the code that comes back. */
 export interface SignInAsked { verifier: string; until: number }
