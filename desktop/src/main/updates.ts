@@ -25,7 +25,7 @@ export async function updates(loud: boolean): Promise<void> {
   const r = await updater().checkForUpdates().catch(() => null), fresh = r && r.isUpdateAvailable;
   if (!fresh) { if (loud) dialog.showMessageBox({ message: r ? "Spacebar is up to date" : "Couldn’t check for updates", detail: r ? `Version ${app.getVersion()}` : "Try again later.", buttons: ["OK"] }); return; }
   version = r.updateInfo.version; if (!loud && version === opened) return;
-  if (!MAC) try { await r.downloadPromise; } catch { return; }
+  if (!MAC) try { await r.downloadPromise; } catch { if (loud) dialog.showMessageBox({ message: "Couldn’t download the update", detail: "Try again later.", buttons: ["OK"] }); return; }
   tell(MAC ? "download" : "restart"); if (!loud) return;
   const a = await dialog.showMessageBox({ message: "A new version of Spacebar is ready", ...(MAC && { detail: "Download it and put it in Applications." }), buttons: [MAC ? "Download" : "Restart now", "Later"], defaultId: 0, cancelId: 1 }); if (a.response === 0) update();
 }

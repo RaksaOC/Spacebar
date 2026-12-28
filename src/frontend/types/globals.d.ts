@@ -1474,6 +1474,8 @@ declare global {
     loadAll: () => void;
     noteText: (n: AiBox) => string;
     persist: (n: LessonChapter | Note | CanvasItem | AiBox) => boolean;
+    unsaved: () => boolean;
+    full: () => void;
     saveLayout: () => void;
     saveU: () => void;
     small: () => boolean;

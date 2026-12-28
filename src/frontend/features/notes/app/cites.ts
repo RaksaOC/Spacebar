@@ -169,7 +169,7 @@ NotesApp.part(function (App) {
       var A = at("a").value.split("\n").map(function (t) { return str(t, 240); }).filter(Boolean).map(function (t) { return [t.split(",")[0].trim(), t.split(",").slice(1).join(",").trim()]; }); if (s.c && A.length === s.a.length) { x.a = A; x.c = s.c; } else crew(x, A);
       (["j", "p", "y", "v", "s", "g", "l"] as const).forEach(function (k) { var t = g(k); if (t) x[k] = t; }); if (s.m && x.y === s.y) { x.m = s.m; if (s.d) x.d = s.d; } if (!spot && drop && s.l) x.l = s.l;
       if (doi) x.o = doi; else if (u) { x.u = /^https?:\/\//i.test(u) ? u : "https://" + u; x.x = s.u === x.u && s.x ? s.x : today(); } if (!x.i) x.i = doi.toLowerCase() || x.u || App.uid();
-      localStorage.setItem("hub-cite", style); var other = style !== styleIn(ed); d.close(); ok(x, style); if (other && !drop) App.change(function () { citeFix(ed, style); paintCites(); });
+      try { localStorage.setItem("hub-cite", style); } catch (e) { /* out of room: asked again next time */ } var other = style !== styleIn(ed); d.close(); ok(x, style); if (other && !drop) App.change(function () { citeFix(ed, style); paintCites(); });
     });
     d.addEventListener("click", function (e) { var b = (e.target as HTMLElement).closest("[data-k]") as HTMLElement; if (e.target === d || (b && b.dataset.k === "x")) d.close(); if (b && b.dataset.k === "drop") { d.close(); drop!(); } }); d.addEventListener("close", function () { d.remove(); }); d.showModal(); (at(s.n ? (s.a.length ? "l" : "a") : "a") || at("a")).focus();
   }

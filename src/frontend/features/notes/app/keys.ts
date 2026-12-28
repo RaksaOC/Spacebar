@@ -23,7 +23,7 @@ NotesApp.part(function (App) {
     if (mod && lk === "h" && !e.shiftKey && !MAC && App.cur) { e.preventDefault(); openFind(true); return; }
     if (mod && lk === "j") { e.preventDefault(); captureAiRange(); togglePane("ai"); return; }
     if (mod && lk === "p" && !e.shiftKey && App.cur) { e.preventDefault(); printNote(); return; }
-    if (mod && lk === "s") { e.preventDefault(); App.dirty = true; save(); toast("Saved"); return; }
+    if (mod && lk === "s") { e.preventDefault(); App.dirty = true; save(); if (App.unsaved()) App.full(); else toast("Saved"); return; }
     if (mod && e.key === "\\") { e.preventDefault(); toggleSide(); return; }
     if (mod && e.key === "/") { e.preventDefault(); showKeys(); return; }
     if (mod && e.shiftKey && (e.key === "." || e.key === ">")) { e.preventDefault(); toggleFocus(); return; }
@@ -37,7 +37,7 @@ NotesApp.part(function (App) {
   }
   $("#side-btn").addEventListener("click", toggleSide);
   $("#scrim").addEventListener("click", function () { app.classList.remove("side-open"); });
-  window.addEventListener("beforeunload", function () { HubDeck.flush(); App.sheetFlush(); save(); if (App.cur && isBlank(App.cur) && !beside(App.cur.id)) dropNote(App.cur.id); });
+  window.addEventListener("beforeunload", function (e) { HubDeck.flush(); App.sheetFlush(); save(); if (App.unsaved()) e.preventDefault(); if (App.cur && isBlank(App.cur) && !beside(App.cur.id)) dropNote(App.cur.id); });
   document.addEventListener("visibilitychange", function () { if (document.hidden) { HubDeck.flush(); save(); } });
   /* another tab changed notes */
   window.addEventListener("storage", function (e) {

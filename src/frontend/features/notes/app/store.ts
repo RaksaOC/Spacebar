@@ -47,7 +47,7 @@ NotesApp.part(function (App) {
   var $ = App.$, DPFX = App.DPFX, HPFX = App.HPFX, LS = App.LS, PFX = App.PFX, UIK = App.UIK, app = App.app, jget = App.jget, jset = App.jset,
       textOf = App.textOf, toast = App.toast, uid = App.uid;
   /* for the other files */
-  App.boardId = boardId; App.dropNote = dropNote; App.isBlank = isBlank; App.loadAll = loadAll; App.noteText = noteText; App.persist = persist;
+  App.boardId = boardId; App.dropNote = dropNote; App.isBlank = isBlank; App.loadAll = loadAll; App.noteText = noteText; App.persist = persist; App.unsaved = unsaved; App.full = full;
   App.saveLayout = saveLayout; App.saveU = saveU; App.small = small; App.spellItems = spellItems; App.tidyNote = tidyNote; App.validNote = validNote;
   App.words = words;
 
@@ -81,10 +81,14 @@ NotesApp.part(function (App) {
     Object.keys(App.N).forEach(function (id) { if (App.N[id].trashed && Date.now() - App.N[id].trashed > 30 * 864e5) { dropNote(id); } });
   }
   function persist(n: LessonChapter | Note | CanvasItem | AiBox) {
-    if (!jset(PFX + n.id, n)) { toast("Spacebar is out of room. Delete some images or old notes, or download a backup."); return false; }
-    return true;
+    if (!jset(PFX + n.id, n)) { lost[n.id] = true; full(); return false; }
+    delete lost[n.id]; return true;
   }
-  function dropNote(id: string) { LS.removeItem(PFX + id); LS.removeItem(HPFX + id); LS.removeItem(DPFX + id); LS.removeItem("hub-cards-" + id); if (App.N[id] && App.N[id].kind === "lesson") LessonStore.drop(id); if (App.N[id] && App.N[id].kind === "tasks") TaskStore.drop(id); if (App.N[id] && App.N[id].kind === "sheet") SheetStore.drop(id); delete App.N[id]; delete txtCache[id]; }
+  var lost: Record<string, boolean> = {};
+  function full() { toast("Spacebar is out of room. Delete some images or old notes, or download a backup."); }
+  /* tries again what didn't fit, and says whether something still doesn't */
+  function unsaved() { Object.keys(lost).forEach(function (id) { if (!App.N[id] || jset(PFX + id, App.N[id])) delete lost[id]; }); return !!Object.keys(lost).length; }
+  function dropNote(id: string) { LS.removeItem(PFX + id); LS.removeItem(HPFX + id); LS.removeItem(DPFX + id); LS.removeItem("hub-cards-" + id); if (App.N[id] && App.N[id].kind === "lesson") LessonStore.drop(id); if (App.N[id] && App.N[id].kind === "tasks") TaskStore.drop(id); if (App.N[id] && App.N[id].kind === "sheet") SheetStore.drop(id); delete App.N[id]; delete txtCache[id]; unsaved(); }
   var txtCache: Record<string, { u: any; h: number; t: string }> = {};
   function noteText(n: AiBox) { var c = txtCache[n.id]; if (c && c.u === n.updated && c.h === n.html.length) return c.t; var t = n.kind === "canvas" && n.boards && n.boards[boardId(n)] ? NoteCanvas.textOf(n.boards[boardId(n)]) : textOf(n.html as any); txtCache[n.id] = { u: n.updated, h: n.html.length, t: t }; return t; }
   function isBlank(n: AiBox) { if (n && n.kind === "canvas") { var b = (n.boards || {})[boardId(n)]; return !n.title!.trim() && !(b && b.items && b.items.length); } return n && n.kind !== "lesson" && !n.title!.trim() && !noteText(n) && !/<(img|table|hr)\b|class="emb"/i.test(n.html as unknown as string); }
