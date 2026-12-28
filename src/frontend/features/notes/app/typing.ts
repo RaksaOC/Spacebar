@@ -309,15 +309,35 @@ NotesApp.part(function (App) {
     if (e.target !== titleEl && e.target !== document.body && !(paper.contains(e.target) && !(e.target! as HTMLElement).closest("input,textarea,hub-select"))) return;
     var ps = NoteClean.pics(e.clipboardData); if (!ps.length) return; e.preventDefault(); attachFiles(ps, App.noteSpot());
   });
-  /* dropping files into a note: no big overlay, just a caret where the file will land */
-  var fileDrag = false, dropCaret: HTMLDivElement = null!;
+  /* dropping files, or a part of a web page, into a note: no big overlay, just a caret where it will land */
+  var dropCaret: HTMLDivElement = null!, ownDrag = false;
   function isFileDrag(e: DragEvent) { var ty = ([] as string[]).slice.call(e.dataTransfer && e.dataTransfer.types || []); return ty.indexOf("Files") >= 0 || !!(App.dragNode && App.dragNode.k === "file"); }
   function dropAt(e: DragEvent) { var at = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null; return at && App.ed.contains(at.startContainer) ? at : null; }
-  function hideDropCaret() { fileDrag = false; if (dropCaret) dropCaret.hidden = true; }
+  function hideDropCaret() { if (dropCaret) dropCaret.hidden = true; }
+  /* words, links and pictures from another page. What is dragged inside the note is moved by the browser itself, and the title takes its own words */
+  document.addEventListener("dragstart", function (e) { ownDrag = App.ed.contains(e.target as Node); }, true);
+  function isWebDrag(e: DragEvent) {
+    var ty = ([] as string[]).slice.call(e.dataTransfer && e.dataTransfer.types || []), t = nodeEl(e.target as Node) as HTMLElement;
+    return !ownDrag && !App.dragNode && ty.some(function (x) { return /^text\/(html|plain|uri-list)$/.test(x); }) && !(t && t.closest("input,textarea"));
+  }
+  var WORD = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}]/u; /* scripts that put spaces between words */
+  /* it goes in the way a paste does, so it is cleaned the same way */
+  function dropWeb(d: DataTransfer, at: Range | null) {
+    var html = d.getData("text/html"), text = d.getData("text/plain") || d.getData("text/uri-list"), dt = new DataTransfer(), r = at || document.createRange(), last = (App.ed as HTMLElement).lastElementChild, box: HTMLElement | null = null;
+    if (!html && !text) return;
+    if (at) { for (var n = nodeEl(at.startContainer) as HTMLElement | null; n && n !== App.ed; n = n.parentElement) if (n.contentEditable === "false") box = n; if (box) { r.setStartAfter(box); r.collapse(true); } }
+    else { if (!last || last.tagName !== "P" || last.textContent.trim() || last.querySelector("img,.emb,.math")) { last = el("p", "", "<br>"); App.ed.appendChild(last); } r.selectNodeContents(last); r.collapse(true); }
+    if (html) dt.setData("text/html", html); dt.setData("text/plain", text);
+    App.manyEnd(); (App.ed as HTMLElement).focus({ preventScroll: true }); sel()!.removeAllRanges(); sel()!.addRange(r);
+    /* a few words dropped against another word get a space between, as when the browser drops them */
+    var few = !/[\r\n]/.test(text) && !/<img[\s>]/i.test(html) && !closestIn("pre", r.startContainer), side = function (k: number) { var c = rangeIn(), x = c && c.startContainer; return x && x.nodeType === 3 ? x.nodeValue!.charAt(c!.startOffset + k) : ""; };
+    if (few && WORD.test(text.charAt(0)) && (WORD.test(side(-1)) || /[.,;:!?)]/.test(side(-1)))) document.execCommand("insertText", false, " ");
+    App.ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    if (few && WORD.test(text.slice(-1)) && WORD.test(side(0))) document.execCommand("insertText", false, " ");
+  }
   scroller.addEventListener("dragover", function (e) {
-    if (App.dragImg || !App.cur || App.cur.trashed || !isFileDrag(e)) return;
+    if (App.dragImg || !App.cur || App.cur.trashed || !(isFileDrag(e) || isWebDrag(e))) return hideDropCaret();
     e.preventDefault(); try { e.dataTransfer!.dropEffect = "copy"; } catch (x) {}
-    fileDrag = true;
     if (!dropCaret) { dropCaret = el("div", "drop-caret"); document.body.appendChild(dropCaret); }
     var at = dropAt(e), r = null;
     if (at) { var rs = at.getClientRects(); r = rs.length ? rs[0] : null; if (!r || (!r.height && !r.top)) { var b = topBlock(nodeEl(at.startContainer) || App.ed) as HTMLElement; r = b && b.getBoundingClientRect(); if (r) r = { left: r.left, top: r.top, height: Math.min(r.height, 28) }; } }
@@ -325,13 +345,13 @@ NotesApp.part(function (App) {
     dropCaret.hidden = false; dropCaret.style.left = (r.left - 1) + "px"; dropCaret.style.top = r.top + "px"; dropCaret.style.height = Math.max(16, r.height) + "px";
   });
   scroller.addEventListener("dragleave", function (e) { if (!e.relatedTarget || !scroller.contains(e.relatedTarget as Node)) hideDropCaret(); });
-  document.addEventListener("dragend", hideDropCaret, true);
-  document.addEventListener("drop", function () { setTimeout(hideDropCaret, 0); }, true);
+  document.addEventListener("dragend", function () { ownDrag = false; hideDropCaret(); }, true);
+  document.addEventListener("drop", function () { setTimeout(function () { ownDrag = false; hideDropCaret(); }, 0); }, true);
   scroller.addEventListener("drop", function (e) {
-    if (!fileDrag || App.dragImg) return; e.preventDefault(); hideDropCaret();
+    var web = isWebDrag(e); if (App.dragImg || !App.cur || App.cur.trashed || !(web || isFileDrag(e))) return; e.preventDefault(); hideDropCaret();
     var fs = ([] as File[]).slice.call(e.dataTransfer!.files || []), at = dropAt(e);
     if (!fs.length && App.dragNode && App.dragNode.k === "file") { if (at) { sel()!.removeAllRanges(); sel()!.addRange(at); } embedFile(App.dragNode.id!); return; }
-    if (fs.length) attachFiles(fs, at);
+    if (fs.length) attachFiles(fs, at); else if (web) dropWeb(e.dataTransfer!, at);
   });
 
   /* ================================================================ selection watching */
