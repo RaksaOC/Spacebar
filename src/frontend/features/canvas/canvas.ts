@@ -2220,9 +2220,11 @@ export interface KEYTOOLState {
       }
       if (txt && txt.trim()) { e.preventDefault(); putText(txt, toWorld(W / 2, H / 2) as CanvasItem); }
     }
-    /* words from somewhere else, with their middle at p */
+    /* words from somewhere else, with their middle at p. Long lines wrap, at a width that is easy to read and fits the screen */
     function putText(txt: string, p: CanvasItem) {
-      var ti: CanvasItem = newItem("text", p) as CanvasItem; ti.text = txt.slice(0, 5000); fitText(ti); ti.x -= ti.w / 2; ti.y -= ti.h / 2;
+      var ti: CanvasItem = newItem("text", p) as CanvasItem; ti.text = txt.slice(0, 5000); fitText(ti);
+      var most = Math.max(ti.size * 8, Math.min(ti.size * 24, W * 0.8 / view.z)); if (ti.w > most) { ti.auto = false; ti.w = most; fitText(ti); }
+      ti.x -= ti.w / 2; ti.y -= ti.h / 2;
       doc.items.push(ti); sel = [ti.id]; setTool("select"); commit(); paintProps();
     }
     /* words dragged in from a page; a text box takes its own */
