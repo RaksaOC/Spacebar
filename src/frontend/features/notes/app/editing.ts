@@ -53,7 +53,7 @@ NotesApp.part(function (App) {
   }
   /* cells picked in a table have no selected words: what is done to words is done to everything in each of them, as one change */
   function inCells(fn: (c: HTMLElement) => void) {
-    var L = App.TBL && !App.cur!.trashed ? App.TBL.cells() : []; if (!L.length) return false; (App.ed as HTMLElement).focus({ preventScroll: true });
+    var L = App.TBL && App.cur && !App.cur.trashed ? App.TBL.cells() : []; if (!L.length) return false; (App.ed as HTMLElement).focus({ preventScroll: true });
     App.change(function () { L.forEach(function (c) { if (!c.textContent.replace(/\u200b/g, "").trim()) return; var r = document.createRange(); r.selectNodeContents(c); sel()!.removeAllRanges(); sel()!.addRange(r); fn(c); }); }); sel()!.removeAllRanges(); return true;
   }
   var inside = false; /* already going through the cells */

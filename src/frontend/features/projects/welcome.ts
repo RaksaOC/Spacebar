@@ -16,7 +16,7 @@
     var steps = [
       { h: name ? "Hi, " + name + "." : "Hi there.", p: "Write it, draw it, present it, learn it. All in one place.", go: "Show me" },
       { h: "Light or dark?", p: "You can change this any time.", body: '<div class="wl-mode">' + [["light", "Light"], ["dark", "Dark"], ["", "Same as my device"]].map(function (m) { return '<button type="button" data-m="' + m[0] + '" aria-pressed="false"><i class="' + (m[0] || "auto") + '" aria-hidden="true"><u></u><u></u><u></u></i><span>' + m[1] + "</span></button>"; }).join("") + "</div>", go: "Next" },
-      { h: "Look around?", p: "A quick tour of the main things. You only watch, and you can stop it any time.", go: "Take the tour", end: function () { shut(); tour(mine!); }, no: "Skip the tour" }];
+      { h: "Look around?", p: "A quick tour of the main things. You only watch, and you can stop it any time.", go: "Take the tour", end: function () { shut(); tour(mine ? { project: mine.project } : {}); }, no: "Skip the tour" }];
     box = document.createElement("dialog"); box.className = "wl"; box.setAttribute("aria-labelledby", "wl-h");
     box.innerHTML = '<div class="wl-art" aria-hidden="true"><div class="wl-ring"></div><div class="wl-helm"><img src="logo.svg" alt=""></div></div>' +
       '<div class="wl-side"><div class="wl-in"><h2 id="wl-h" tabindex="-1"></h2><p class="wl-p"></p><div class="wl-b"></div><div class="wl-go"><button type="button" class="btn primary" id="wl-go"><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h16v-5"/></svg></button><button type="button" class="btn" id="wl-no" hidden></button></div></div>' +
@@ -41,8 +41,8 @@
     }
     mode(); paint(0); box.showModal(); Q("#wl-go").focus({ preventScroll: true }); if (model) raf = requestAnimationFrame(tick);
   }
-  /* the tour is a file of its own, fetched when it's asked for */
-  function tour(mine?: { project: string }) { var go = function () { HubTour.start(mine ? { project: mine.project } : {}); }; if (window.HubTour) return go(); var s = document.createElement("script"); s.src = "/features/tour/tour.js"; s.onload = go; document.head.appendChild(s); }
+  /* the tour is a file of its own, fetched when it's asked for. Without anything to start from, it goes on where it was */
+  function tour(at?: { project?: string }) { var go = function () { HubTour.start(at); }; if (window.HubTour) return go(); var s = document.createElement("script"); s.src = "/features/tour/tour.js"; s.onload = go; document.head.appendChild(s); }
   /* from Settings, or a page loaded again half way */
   try { if (sessionStorage.getItem("hub-tour")) { LS.setItem(SEEN, "1"); addEventListener("load", function () { setTimeout(function () { tour(); }, 900); }); } } catch (e) { /* storage blocked */ }
   addEventListener("hub-first", function () { setTimeout(start, 350); }); if (document.readyState === "complete") setTimeout(start, 350); else addEventListener("load", function () { setTimeout(start, 350); });

@@ -68,7 +68,7 @@ export interface TState {
       var q = $("#q"), w = S.word || "", i = 0; if (!w) return T.move($("#find"));
       return T.tap($("#find"), true).then(function () { q.focus({ preventScroll: true }); return (function type() { if (i >= w.length) return; (q as HTMLInputElement).value = w.slice(0, ++i); q.dispatchEvent(new Event("input", { bubbles: true })); return T.wait(110).then(type); })(); });
     } },
-    { on: "home", t: "Start something", d: "A note, a canvas or slides. The rest of the templates are under More.", at: function () { return $(".hm-pad") ? [$(".hm-pad"), $(".hm-k").parentElement] : $(".hm-k") && $(".hm-k").parentElement; }, go: function (T: { tap: (a0: HTMLElement) => unknown }) { var b = $("button.hm-k"); return b && T.tap(b); },
+    { on: "home", t: "Start something", d: "A note, a canvas or slides. The rest of the templates are under More.", at: function () { return ([] as (HTMLElement | null)[]).slice.call(document.querySelectorAll("#keys .hm-k")).concat($(".hm-pad")); }, go: function (T: { tap: (a0: HTMLElement) => unknown }) { var b = $("button.hm-k"); return b && T.tap(b); },
       out: function (T: TState) { clean(); return T.wait(150).then(function () { return T.tap(ball(), true); }).then(function () { location.href = "/notes?" + (S.note ? "note=" + encodeURIComponent(S.note) : "project=" + encodeURIComponent(S.project || "home")); }); } },
     { on: "notes", t: "Inside a project", d: "Everything in it is in this list, in folders. Drag things to move them.", side: 1, at: function () { return $("#side"); } },
     { on: "notes", t: "Templates", d: "Start from an empty page, or from lecture notes, a weekly plan and more.", side: 1, at: function () { return $(".pop .menu") || $('#tree-head [data-th="new"]'); }, go: function (T: { tap: (a0: HTMLElement) => unknown }) { return T.tap($('#tree-head [data-th="new"]')); } },
@@ -88,6 +88,8 @@ export interface TState {
   ];
   function fits(s: FitsState) { return (!s.when || s.when()) && (!s.note || s.note === "deck" || S[s.note]); }
   function list() { return STEPS.filter(fits as any); }
+  /* the next step that fits this screen, from i on (d: 1, or -1 for the one before). at is a place in STEPS, so a window that changes size doesn't move it */
+  function from(i: number, d: number) { while (STEPS[i] && !fits(STEPS[i] as FitsState)) i += d; return i; }
 
   /* ---------- the pointer ---------- */
   function Turn(my: number) {
@@ -111,25 +113,29 @@ export interface TState {
     var d = ([] as HTMLElement[]).slice.call(document.querySelectorAll("dialog:modal")).pop() || document.body; if (box.parentNode !== d) { if (box.matches(":popover-open")) box.hidePopover(); d.appendChild(box); } if (!box.matches(":popover-open")) box.showPopover();
   }
   function want() {
-    var s = list()[at], e: any = s && s.at && s.at(); if (!e) return null; var L = (e.length != null && !e.tagName ? e : [e]).filter(seen); if (!L.length) return null;
+    var s = STEPS[at], e: any = s && s.at && s.at(); if (!e) return null; var L = (e.length != null && !e.tagName ? e : [e]).filter(seen); if (!L.length) return null;
     var b = L.reduce(function (o: { l: number; t: number; r: number; b: number }, x: HTMLElement) { var r = x.getBoundingClientRect(); return { l: Math.min(o.l, r.left), t: Math.min(o.t, r.top), r: Math.max(o.r, r.right), b: Math.max(o.b, r.bottom) }; }, { l: 1e9, t: 1e9, r: -1e9, b: -1e9 }), g = s.round ? 14 : 6;
-    return { l: Math.max(4, b.l - g), t: Math.max(4, b.t - g), r: Math.min(innerWidth - 4, b.r + g), b: Math.min(innerHeight - 4, b.b + g) };
+    var w = { l: Math.max(4, b.l - g), t: Math.max(4, b.t - g), r: Math.min(innerWidth - 4, b.r + g), b: Math.min(innerHeight - 4, b.b + g) }, end = innerHeight - card.offsetHeight - 24;
+    if (innerWidth < 620 && w.b > end && w.t < end - 60 && !over(w)) w.b = end; /* on a phone the words are at the bottom: what is lit stops above them */
+    return w;
   }
-  var spot = "";
-  function frame() {
-    raf = requestAnimationFrame(frame); var st = list()[at]; if (st && !st.keep && !box.contains(document.activeElement)) $(".gt-k", card).focus({ preventScroll: true }); /* a panel that has just loaded took the keys */
+  /* on a phone: is there room for the words over it? */
+  function over(w: { t: number; b: number }) { return (w.t + w.b) / 2 > innerHeight / 2 && w.t > card.offsetHeight + 24; }
+  var spot = "", then = 0, put = { x: 0, y: 0, free: false };
+  function frame(now0: number) {
+    raf = requestAnimationFrame(frame); var st = STEPS[at], ms = Math.min(250, Math.max(0, now0 - then)); then = now0; if (st && !st.keep && !box.contains(document.activeElement)) $(".gt-k", card).focus({ preventScroll: true }); /* a panel that has just loaded took the keys */
     var w = want(), cx = innerWidth / 2, cy = innerHeight / 2; hole.classList.toggle("none", !w); if (!w) w = { l: cx, r: cx, t: cy, b: cy };
-    if (!H) H = w; var k = calm ? 1 : .2; H = { l: H.l + (w.l - H.l) * k, t: H.t + (w.t - H.t) * k, r: H.r + (w.r - H.r) * k, b: H.b + (w.b - H.b) * k };
+    if (!H) H = w; var k = calm ? 1 : 1 - Math.pow(.8, ms / 16.7); /* by the time, not by the frame: a busy page doesn't leave it behind */ H = { l: H.l + (w.l - H.l) * k, t: H.t + (w.t - H.t) * k, r: H.r + (w.r - H.r) * k, b: H.b + (w.b - H.b) * k };
     hole.style.transform = "translate(" + H.l + "px," + H.t + "px)"; hole.style.width = H.r - H.l + "px"; hole.style.height = H.b - H.t + "px";
-    var now = [at, innerWidth, innerHeight, card.offsetHeight].concat([w.l, w.t, w.r, w.b].map(function (v) { return Math.round(v / 90); })).join(); if (now !== spot) { spot = now; place(w); }
+    var now = [at, innerWidth, innerHeight, card.offsetHeight].concat([w.l, w.t, w.r, w.b].map(function (v) { return Math.round(v / 90); })).join(); if (now !== spot || (put.free && w.l < put.x + card.offsetWidth && w.r > put.x && w.t < put.y + card.offsetHeight && w.b > put.y)) { spot = now; place(w); } /* a planet that drifts under the words moves them */
   }
   /* the words go where there is room: beside it, under or over it, else in its corner */
   function place(w: { l: number; t: number; r: number; b: number }) {
-    var W = card.offsetWidth, h = card.offsetHeight, g = 18, X = innerWidth, Y = innerHeight, x, y, mid = function (a: number, b: number, s: number, max: number) { return Math.max(12, Math.min(max - s - 12, (a + b) / 2 - s / 2)); };
-    if (w.r - w.l < 2) { x = (X - W) / 2; y = (Y - h) / 2; } else if (X < 620) { x = (X - W) / 2; y = (w.t + w.b) / 2 > Y / 2 && w.t > h + 24 ? 12 : Y - h - 12; }
+    var W = card.offsetWidth, h = card.offsetHeight, g = 18, X = innerWidth, Y = innerHeight, x, y, free = true, mid = function (a: number, b: number, s: number, max: number) { return Math.max(12, Math.min(max - s - 12, (a + b) / 2 - s / 2)); };
+    if (w.r - w.l < 2) { x = (X - W) / 2; y = (Y - h) / 2; free = false; } else if (X < 620) { x = (X - W) / 2; y = over(w) ? 12 : Y - h - 12; free = false; }
     else if (X - w.r > W + g + 12) { x = w.r + g; y = mid(w.t, w.b, h, Y); } else if (w.l > W + g + 12) { x = w.l - W - g; y = mid(w.t, w.b, h, Y); }
-    else if (Y - w.b > h + g + 12) { y = w.b + g; x = mid(w.l, w.r, W, X); } else if (w.t > h + g + 12) { y = w.t - h - g; x = mid(w.l, w.r, W, X); } else { x = w.r - W - 28; y = w.b - h - 28; }
-    card.style.translate = Math.round(x) + "px " + Math.round(y) + "px";
+    else if (Y - w.b > h + g + 12) { y = w.b + g; x = mid(w.l, w.r, W, X); } else if (w.t > h + g + 12) { y = w.t - h - g; x = mid(w.l, w.r, W, X); } else { x = w.r - W - 28; y = w.b - h - 28; free = false; }
+    put = { x: Math.round(x), y: Math.round(y), free: free }; card.style.translate = Math.round(x) + "px " + Math.round(y) + "px";
   }
   function build() {
     box = document.createElement("div"); box.className = "gt"; box.setAttribute("popover", "manual"); box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Tour");
@@ -154,16 +160,16 @@ export interface TState {
     if (window.HubPresent && HubPresent.on()) HubPresent.act("x"); var d = $(".psk[open]"); if (d) { document.body.appendChild(box); (d as HTMLDialogElement).close(); } kit.tidy(); document.getElementById("app").classList.remove("side-open");
   }
   function show(i: number) {
-    var L = list(), s = L[i]; if (!s) return end(); var my = ++turn, T = Turn(my), back = i < at; at = i; S.at = STEPS.indexOf(s); write(); busy = false; clean(); raise(); hand.classList.remove("on", "tap");
-    $("h3", card).textContent = s.t; $("p", card).textContent = s.d; $(".gt-n i", card).style.width = (i + 1) / L.length * 100 + "%"; $('[data-g="skip"]', card).hidden = !!s.last; var b = $('[data-g="back"]', card); b.hidden = !i || (!HOME && L[i - 1].on === "home"); $(".gt-k b", card).textContent = s.last ? "Done" : "Next";
+    var L = list(), s = STEPS[i], p = STEPS[from(i - 1, -1)]; if (!s) return end(); var my = ++turn, T = Turn(my), back = i < at; at = i; S.at = i; write(); busy = false; clean(); raise(); hand.classList.remove("on", "tap");
+    $("h3", card).textContent = s.t; $("p", card).textContent = s.d; $(".gt-n i", card).style.width = (L.indexOf(s) + 1) / L.length * 100 + "%"; $('[data-g="skip"]', card).hidden = !!s.last; var b = $('[data-g="back"]', card); b.hidden = !p || (!HOME && p.on === "home"); $(".gt-k b", card).textContent = s.last ? "Done" : "Next";
     var w = $(".gt-w", card); w.style.animation = "none"; void w.offsetWidth; w.style.animation = ""; card.classList.toggle("last", !!s.last); $(".gt-k", card).focus({ preventScroll: true });
     (HOME ? T.wait(back ? 100 : 350) : T.open(S[s.note!] || S.note).then(function () { if (s.side && small()) document.getElementById("app").classList.add("side-open"); return T.wait(250); })).then(function () { return s.go && s.go(T); })
       .then(function () { if (my !== turn) return; raise(); }).catch(function (e) { if (e !== STOP) console.warn("[tour]", e); });
   }
   function press(k: string | undefined) {
-    if (k === "skip") return end(); if (busy) return; if (k === "back") { if (!$('[data-g="back"]', card).hidden) show(at - 1); return; }
-    var L = list(), s = L[at]; if (!s || s.last) return end(); if (!s.out) return show(at + 1);
-    busy = true; S.at = STEPS.indexOf(L[at + 1]); write(); var my = ++turn; s.out(Turn(my)).catch(function () { busy = false; });
+    if (k === "skip") return end(); if (busy) return; if (k === "back") { if (!$('[data-g="back"]', card).hidden) show(from(at - 1, -1)); return; }
+    var s = STEPS[at]; if (!s || s.last) return end(); if (!s.out) return show(from(at + 1, 1));
+    busy = true; S.at = from(at + 1, 1); write(); var my = ++turn; s.out(Turn(my)).catch(function () { busy = false; });
   }
   function end() {
     turn++; hear(false); cancelAnimationFrame(raf); clean(); try { SS.removeItem(KEY); } catch (e) { /* storage blocked */ } HubTour.on = false;
@@ -174,7 +180,7 @@ export interface TState {
     var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/features/tour/tour.css";
     css.onload = css.onerror = function () {
       if (HOME) { S.at = Math.min(S.at || 0, 2); choose(); } else { kit = StudyHubNotes.tour; if (!S.note) { S.note = kit.example(); S.made = S.note ? 1 : 0; } if (STEPS[S.at || 0].on === "home") S.at = 3; }
-      write(); build(); hear(true); raise(); var L = list(); at = Math.max(0, L.indexOf(STEPS[S.at || 0])); var i = at; at = -1; raf = requestAnimationFrame(frame); show(i);
+      write(); build(); hear(true); raise(); raf = requestAnimationFrame(frame); show(from(S.at || 0, 1));
     }; document.head.appendChild(css);
   }
   window.HubTour = { start: start, on: false };
