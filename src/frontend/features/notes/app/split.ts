@@ -127,7 +127,7 @@ NotesApp.part(((function (App) {
         }
       });
       /* drop files: on an empty panel it fills that panel, anywhere else it adds a new one */
-      var over = function (e: DragEvent) { var dt = e.dataTransfer; if (!dt || !(dt.types.indexOf("Files") >= 0 || dt.types.indexOf("text/x-node") >= 0)) return; e.preventDefault(); dt.dropEffect = "copy"; pane.classList.add("sp-over"); var c = (e.target as HTMLElement).closest(".sp-drop"); $$(".sp-drop.on", pane).forEach(function (x) { if (x !== c) x.classList.remove("on"); }); if (c) c.classList.add("on"); };
+      var over = function (e: DragEvent) { var dt = e.dataTransfer; if (!dt || !(dt.types.indexOf("Files") >= 0 || dt.types.indexOf("text/x-node") >= 0 || App.webDrag(e))) return; e.preventDefault(); dt.dropEffect = "copy"; pane.classList.add("sp-over"); var c = (e.target as HTMLElement).closest(".sp-drop"); $$(".sp-drop.on", pane).forEach(function (x) { if (x !== c) x.classList.remove("on"); }); if (c) c.classList.add("on"); };
       pane.addEventListener("dragover", over); pane.addEventListener("dragenter", over);
       pane.addEventListener("dragleave", function (e) { if (!pane.contains(e.relatedTarget as Node)) { pane.classList.remove("sp-over"); $$(".sp-drop.on", pane).forEach(function (x) { x.classList.remove("on"); }); } });
       pane.addEventListener("drop", function (e) {
@@ -138,7 +138,8 @@ NotesApp.part(((function (App) {
         if (node || (dt.files && dt.files.length)) { e.preventDefault(); e.stopPropagation(); }
         if (node && node.k === "file" && App.FILES[node.id]) { if (slot) { slot.t = "file"; slot.id = node.id; } else P.push({ k: uid(), t: "file", id: node.id }); saveLayout(); renderPanes(true); return; }
         if (node && node.k === "note" && App.N[node.id]) return App.cur && App.cur.id === node.id ? toast("This note is already open on the left") : addPane(node.id, slot ? (slot as any).k : true); if (node) return toast("Drop a note or a file here.");
-        if (dt.files && dt.files.length) spSave(dt.files, slot);
+        if (dt.files && dt.files.length) return spSave(dt.files, slot); if (!App.webDrag(e)) return; e.preventDefault(); e.stopPropagation(); var w = App.webOf(dt);
+        if (!w.link) return spAddText(w.text); if (slot) { slot.t = "web"; (slot as any).url = w.link; } else P.push({ k: uid(), t: "web", url: w.link } as Pane); saveLayout(); renderPanes(true);
       });
       $(".rz-split", pane).addEventListener("pointerdown", function (e) {
         if (e.button !== 0) return;
