@@ -1,0 +1,328 @@
+/* Present mode: the note as slides. HubPresent.start({ title, by, date, root: a clean copy of the note, pr: saved choices for this note, savePr(pr),
+   notes: { key: text }, save(notes), langOf, onEnd }) first shows the chooser: eighteen looks (present-looks.ts), light or dark on their own, what the title
+   page says, whether to have a contents page, section pages and a thank-you page, the order of the pages (drag them in the strip) and which ones to leave out.
+   With edit(pages, look) in o, "Edit pages" turns them into canvas pages (deck.ts). HubPresent.play({ pages: [{ key, title, paint(w) }] ... }) shows those.
+   The pages come from the headings. With two sizes of heading, the bigger one starts a section and the smaller one a slide; with one size, each
+   starts a slide. A divider line also starts a slide. What doesn't fit goes on to the next one with the same heading, lists and tables by the line.
+   A picture next to text takes the right half.
+   Keys: arrows, space, Home, End; L laser, D draw, G all slides, B black, T light or dark, N speaker window, F full screen, Esc out. A connected phone turns the slides too. */
+
+import type { SlideDeck } from "@/models/slides.ts";
+import type { PresentItem, PresentPart } from "@/view-models/present.ts";
+
+export interface PSlides {
+  kind: string;
+  title?: any;
+  part?: boolean;
+  key?: string;
+  items?: PresentItem[] ;
+  sec?: SecState;
+}
+
+export interface PresentPDeck {
+  list?: () => any;
+  tpl: string;
+  dark: boolean;
+  look?: (a0: string, a1: boolean) => any;
+  move?: (a0: number, a1: number) => void;
+}
+
+export interface OffState {
+  kind: string;
+  title?: string;
+  part?: boolean;
+  key?: string;
+  items?: PresentItem[] ;
+  hide?: number;
+}
+
+export interface NumState {
+  kind: string;
+  title?: string;
+  part?: boolean;
+  key?: string;
+  items?: { title: string; n: number; at: any }[];
+}
+
+export interface PresentDrawState {
+  kind: string;
+  title?: string;
+  part?: any;
+  key?: string;
+  items?: { title: string; n: number; at: any }[] ;
+  paint?: (a0?: number) => any;
+  sec?: any;
+  body?: any[];
+}
+
+export interface PresentStartOptions {
+  title: string;
+  by: string;
+  date: string;
+  root: Node;
+  pr: { };
+  savePr: (q: unknown) => void;
+  notes: { };
+  save: (pn: {}) => void;
+  langOf: (pre: HTMLElement) => string | null;
+  onEnd: () => void;
+  deck?: SlideDeck;
+  better?: Node | null;
+  /** The title is only the note\'s name: its page may start with a heading of its own. */
+  own?: boolean;
+  enhance?: (sig: AbortSignal) => Promise<Node>;
+  edit?: (slides: number | undefined, look?: { tpl: string; dark: boolean }, tidy?: (d: ChildNode | null) => void) => void;
+}
+
+export interface PlayOptions {
+  title: string;
+  pages: { key: string | undefined; title: string | number | null | undefined; paint: any }[];
+  at: any;
+  notes: { };
+  save: (pn: {}) => void;
+  onEnd: () => void;
+}
+
+export interface ICState {
+  spark: string;
+  l: string;
+  r: string;
+  x: string;
+  laser: string;
+  pen: string;
+  grid: string;
+  notes: string;
+  look: string;
+  eye: string;
+  off: string;
+  edit: string;
+  step: string;
+}
+export interface PState {
+  o: any;
+  at: number;
+  sub: number;
+  ink: Record<number, any[]>;
+  tpl: string;
+  dark: boolean;
+  steps: boolean;
+  pr: Record<string, any>;
+  pages?: boolean;
+  lv?: { lone?: string; sec?: string; sl?: string; count?: number };
+  slides?: PSlides[];
+  secs?: SecState[];
+  divOn?: any;
+  tocOn?: any;
+  scene?: string;
+  deck?: PresentPDeck;
+  dlg?: HTMLDialogElement;
+  better?: Node;
+  go?: number;
+  ty?: NodeJS.Timeout;
+  rz?: NodeJS.Timeout;
+  all?: PresentPart[] | undefined;
+  laser?: boolean;
+  pen?: boolean;
+  black?: boolean;
+  t0?: number;
+  el?: HTMLDivElement;
+  stage?: HTMLElement;
+  hold?: HTMLElement;
+  cv?: HTMLElement;
+  sc?: HTMLElement;
+  idle?: NodeJS.Timeout;
+  k?: number;
+  play?: ((a0: CanvasRenderingContext2D | null, a1: number) => void);
+  grid?: boolean;
+  raf?: number;
+  winAt?: number;
+  win?: Window;
+  sv?: NodeJS.Timeout;
+  from?: { kind: string; title?: any; part?: any; key?: string; items?: { title: string; n: number; at: any }[] };
+}
+export interface SecState {
+  title: string;
+  n: number;
+  at: any;
+}
+
+(function () {
+  "use strict";
+  var IC: Record<string, string> = { spark: '<path d="M11 3.500l1.800 5.200 5.200 1.800-5.200 1.800L11 17.500l-1.800-5.200L4 10.500l5.200-1.800z"/><path d="M18.500 15.500v5M16 18h5"/>', l: '<path d="M15 5l-7 7 7 7"/>', r: '<path d="M9 5l7 7-7 7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', laser: '<circle cx="12" cy="12" r="3.200" fill="currentColor"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100"/>', pen: '<path d="M4 20l1.200-4.600L16.500 4.100a2 2 0 0 1 2.800 0l.6.6a2 2 0 0 1 0 2.800L8.600 18.800z"/>', grid: '<rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="4" width="7" height="7" rx="1.500"/><rect x="4" y="13" width="7" height="7" rx="1.500"/><rect x="13" y="13" width="7" height="7" rx="1.500"/>', notes: '<rect x="3.500" y="4.500" width="17" height="12" rx="2"/><path d="M8 20h8M12 16.500V20M7.500 9h9M7.500 12h5"/>', look: '<path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.600 0 2-1 1.500-2.200-.6-1.500.3-2.800 2-2.800h2A3 3 0 0 0 20.500 12c0-4.800-3.800-8.500-8.500-8.500z"/><circle cx="8" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.500" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/>', eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>', off: '<path d="M4 4l16 16M9.900 5.800A9.500 9.500 0 0 1 12 5.500c6 0 9.500 6.500 9.500 6.500a16 16 0 0 1-2.600 3.300M6.300 7.600A15.500 15.500 0 0 0 2.500 12S6 18.500 12 18.500a9 9 0 0 0 4-.9M10 10.100a2.800 2.800 0 0 0 3.900 3.900"/>', edit: '<path d="M4 20l1.200-4.600L16.500 4.100a2 2 0 0 1 2.800 0l.6.6a2 2 0 0 1 0 2.800L8.600 18.800z"/><path d="M14.500 6l3.500 3.500"/>', step: '<path d="M5 7h.01M9 7h10M5 12h.01M9 12h7M5 17h.01M9 17h4"/>' };
+  var svg = function (k: string) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k].replace(/\.(\d)00/g, ".$1") + "</svg>"; };
+  var SW = 1280, SH = 720, P: PState = null!, LK = window.PresentLooks, esc = function (t: unknown) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as Record<string, string>)[c]; }); };
+  /* the slide itself: also used in the speaker window and the overview */
+  var SLIDE = ".sl{--sbg:var(--tb,#fff);--sink:var(--ti,#111);--sacc:var(--ta,#1c7ed6);--smut:color-mix(in srgb,var(--sink) 66%,var(--sbg));--ink:var(--sink);--bg:var(--sbg);--nb:color-mix(in srgb,var(--sink) 18%,var(--sbg));--muted:var(--smut);--hl-kw:color-mix(in srgb,#8b5cf6 72%,var(--sink));--hl-fn:color-mix(in srgb,#1c7ed6 72%,var(--sink));--hl-str:color-mix(in srgb,#2f9e44 72%,var(--sink));--hl-num:color-mix(in srgb,#e8590c 74%,var(--sink));--hl-com:var(--smut);--hl-typ:color-mix(in srgb,#0c8599 74%,var(--sink));--hl-op:var(--sink);position:absolute;left:0;top:0;width:1280px;height:720px;overflow:hidden;background:var(--sbg);color:var(--sink);font-family:var(--sf,Inter,system-ui,sans-serif);font-size:29px;line-height:1.42;transform-origin:0 0;text-align:left}.sl *{box-sizing:border-box}.sl .bx{position:absolute;inset:0;padding:56px 72px 60px;display:flex;flex-direction:column}.sl .hd1{font-size:50px;line-height:1.14;font-weight:750;letter-spacing:-.018em;margin:0 0 26px;flex:none;overflow-wrap:anywhere}.sl .hd1 small{font-size:22px;font-weight:600;color:var(--smut);margin-left:12px;letter-spacing:0}.sl .ct{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start}.sl.mid .ct{justify-content:center}.sl .in{transform-origin:0 0}.sl .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:52px;align-items:center;height:100%}.sl .two .pic{display:grid;place-items:center;height:100%;min-height:0}.sl .two .pic img,.sl .two .pic svg{max-width:100%;max-height:520px;width:auto!important;height:auto}" +
+    ".sl p{margin:0 0 .62em}.sl ul,.sl ol{margin:0 0 .62em;padding-left:1.25em}.sl li{margin:.3em 0}.sl li::marker{color:var(--sacc);font-weight:700}.sl h3{font-size:34px;margin:.5em 0 .3em;line-height:1.2}.sl .in>:first-child{margin-top:0}.sl .in>:last-child{margin-bottom:0}.sl img{max-width:100%;border-radius:14px;height:auto;display:block;margin:0 auto}.sl .pics{display:flex;gap:18px;align-items:flex-start}.sl .pics>*{flex:var(--ar,1) 1 0;min-width:0;width:0!important}.sl .cols{column-gap:52px}.sl .cols>:first-child{margin-top:0}.sl .cols[data-n=\"2\"]{column-count:2}.sl .cols[data-n=\"3\"]{column-count:3;font-size:.86em}.sl table{border-collapse:collapse;width:100%;font-size:.83em;margin:0 0 .6em}.sl td,.sl th{border:1px solid var(--nb);padding:10px 15px;text-align:left;vertical-align:top}.sl th{background:var(--sbox);font-weight:700}.sl pre{background:var(--sbox);border-radius:16px;padding:22px 26px;font:21px/1.5 var(--f-mono,\"JetBrains Mono\",monospace);white-space:pre-wrap;margin:0 0 .6em;overflow:hidden}.sl code{font-family:var(--f-mono,monospace);font-size:.88em;background:var(--sbox);border-radius:7px;padding:.05em .3em}.sl pre code{background:none;padding:0}.sl blockquote{margin:0 0 .6em;padding:.1em 0 .1em .9em;border-left:7px solid var(--sacc);font-size:1.12em}.sl .callout{--cc:#1c7ed6;border-left:7px solid var(--cc);background:color-mix(in srgb,var(--cc) 15%,var(--sbg));border-radius:0 18px 18px 0;padding:18px 26px;margin:0 0 .6em}.sl .callout::before{content:none!important}.sl .callout[data-kind=warn]{--cc:#e8590c}.sl .callout[data-kind=tip]{--cc:#2f9e44}.sl .callout[data-kind=q]{--cc:#7048e8}.sl .callout>:last-child{margin-bottom:0}.sl mark{background:color-mix(in srgb,#ffd43b 60%,transparent);color:inherit;border-radius:5px;padding:0 .12em}.sl a{color:var(--sacc)}.sl ul.checklist{list-style:none;padding-left:0}.sl ul.checklist>li{padding-left:1.5em;position:relative}.sl ul.checklist>li::before{content:\"\";position:absolute;left:0;top:.24em;width:.86em;height:.86em;border:3px solid var(--smut);border-radius:7px}.sl ul.checklist>li[data-checked=true]::before{background:var(--sacc);border-color:var(--sacc)}.sl .math[data-block]{display:block;text-align:center;font-size:1.2em;margin:.3em 0}.sl .math{display:inline-block;background:none!important}.sl .yt{border-radius:16px}.sl .dg svg{max-width:100%;height:auto;max-height:520px;display:block;margin:0 auto}.sl .fc{color:var(--smut);border:2px dashed var(--nb);border-radius:14px;padding:16px 20px}.sl [data-fs]{font-size:1em!important}.sl .no{position:absolute;right:34px;bottom:22px;font-size:19px;color:var(--smut);font-variant-numeric:tabular-nums}.sl .hush{visibility:hidden}" + LK.css;
+  function css() {
+    if (document.getElementById("ps-css")) return; var s = document.createElement("style"); s.id = "ps-css";
+    s.textContent = SLIDE + ".ps{position:fixed;inset:0;z-index:200;background:#000;color:#fff;font:14px var(--f-body,system-ui);overflow:hidden;user-select:none;-webkit-user-select:none}.ps.quiet{cursor:none}.ps .stage{position:absolute;overflow:hidden}.ps canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.ps .blk{position:absolute;inset:0;background:#000;z-index:5}.ps [hidden]{display:none!important}.ps-b{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:2px;padding:5px;border-radius:16px;background:rgba(24,25,30,.9);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 40px rgba(0,0,0,.5);transition:opacity .2s}.ps.quiet .ps-b{opacity:0;pointer-events:none}.ps-b button{width:40px;height:40px;border:0;border-radius:11px;background:none;color:#fff;display:grid;place-items:center;cursor:pointer}.ps-b button:hover{background:rgba(255,255,255,.14)}.ps-b button[aria-pressed=true]{background:#fff;color:#111}.ps-b svg{width:20px;height:20px}.ps-b span{min-width:66px;text-align:center;font-weight:650;font-variant-numeric:tabular-nums}.ps-b i{width:1px;height:22px;background:rgba(255,255,255,.18);margin:0 4px}" +
+      ".ps-tl{position:fixed;z-index:9;display:flex;align-items:center;gap:9px;padding:7px 8px 7px 12px;border-radius:10px;background:#fff;color:#111;font:13px/1.2 var(--f-body,system-ui);white-space:nowrap;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;box-shadow:0 8px 26px rgba(0,0,0,.45)}.ps-tl.on{opacity:1;transform:none}.ps.quiet .ps-tl{opacity:0}.ps-tl b{font-weight:650}.ps-tl kbd{min-width:22px;padding:3px 6px;border:0;border-radius:6px;background:#e8e9ee;color:#333;font:650 11.5px/1.2 var(--f-body,system-ui);text-align:center}.psk{border:0;padding:0;width:min(1380px,96vw);height:min(820px,94vh);max-width:none;max-height:none;border-radius:22px;background:var(--bg);color:var(--ink);box-shadow:0 30px 100px rgba(0,0,0,.55),0 0 0 1px var(--nb);overflow:hidden;font:14px/1.4 var(--f-body,system-ui)}.psk[open]{display:grid;grid-template-columns:minmax(0,1fr) 430px}.psk::backdrop{background:rgba(0,0,0,.6)}.psk *{box-sizing:border-box}.psk button{font:650 13.5px var(--f-body,system-ui);color:inherit;border:0;background:none;cursor:pointer;padding:0}.psk button:focus-visible,.psk hub-select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.psk-l{display:flex;flex-direction:column;justify-content:center;gap:18px;padding:26px;min-width:0;min-height:0;background:color-mix(in srgb,var(--ink) 6%,var(--bg))}.psk-v{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;box-shadow:0 12px 44px rgba(0,0,0,.35)}.psk-n{display:flex;gap:12px;overflow-x:auto;padding:4px 4px 10px;margin:0 -4px;scrollbar-width:thin;flex:none}.psk-n button{position:relative;flex:none;width:150px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--nb)}.psk-n button.on{box-shadow:0 0 0 3px var(--acc)}.psk-n button{cursor:grab}.psk-n.sorting{user-select:none}.psk-n.sorting button{cursor:grabbing;transition:transform .15s}.psk-n button.lift{transition:none!important;z-index:2;box-shadow:0 0 0 3px var(--acc),0 14px 34px rgba(0,0,0,.45)}.psk-n button>*{pointer-events:none}.psk-n button.no-show>*,.psk-v.no-show>*{opacity:.28}.psk-n button.no-show::after{content:\"\";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--ink);opacity:.55;transform:rotate(-29deg)}.psk-q{display:flex;gap:8px;margin-top:-6px;align-items:center;flex-wrap:wrap}.psk .psk-q button{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px;border-radius:11px;background:color-mix(in srgb,var(--ink) 9%,transparent)}.psk .psk-q button:hover{background:color-mix(in srgb,var(--ink) 16%,transparent)}.psk .psk-q button[hidden]{display:none}.psk-q:not(:has(button:not([hidden]))){display:none}.psk-q svg{width:17px;height:17px}.psk .psk-o{margin-left:auto}.psk-f.psk-e{padding:2px 3px 8px}.psk-v .sl .tl li{cursor:pointer}" +
+      ".psk-r{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--nb)}.psk-h{display:flex;align-items:center;gap:10px;padding:16px 16px 12px}.psk-m{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;border-radius:12px;background:var(--surface-2)}.psk .psk-m button{height:34px;border-radius:9px;color:var(--muted)}.psk .psk-m button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.22)}.psk .psk-x{width:38px;height:38px;border-radius:11px;display:grid;place-items:center}.psk .psk-x:hover{background:var(--surface-2)}.psk-x svg{width:18px;height:18px}.psk-b{flex:1;min-height:0;overflow-y:auto;padding:2px 16px 14px}.psk-t{display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px 10px;padding:3px}.psk-t button{display:grid;gap:6px;text-align:left;font-size:12.5px!important}.psk-t i{font-style:normal;position:relative;display:block;aspect-ratio:16/9;border-radius:9px;overflow:hidden;box-shadow:0 0 0 1px var(--nb)}.psk-t button[aria-pressed=true] i{box-shadow:0 0 0 3px var(--acc)}.psk-t span{color:var(--muted)}.psk-t button[aria-pressed=true] span{color:var(--ink)}.psk-c{padding:12px 3px 0}.psk.pages .psk-f,.psk.pages .psk-b .psk-s{display:none}.psk-ai{gap:9px;margin:0 16px;padding:12px 3px 6px;border-top:1px solid var(--nb);flex:none}.psk-ai svg{width:18px;height:18px;color:var(--acc)}.psk-er{margin:0 19px 4px;font-size:12.5px;color:var(--bad,#e03131)}.psk button:disabled{opacity:.5;cursor:default}.psk.busy .psk-v,.psk.busy .psk-n{opacity:.45}@media (prefers-reduced-motion:no-preference){.psk.busy .psk-v,.psk.busy .psk-n{animation:psk-w 1.1s ease-in-out infinite alternate}@keyframes psk-w{to{opacity:.75}}}.psk-f{display:grid;gap:8px;padding:18px 3px 8px}.psk-f .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.psk-f input,.psk hub-select{width:100%;min-width:0;height:40px;padding:0 13px;border-radius:11px;border:1px solid var(--nb);background:var(--bg);color:var(--ink);font:500 14px var(--f-body,system-ui)}.psk-f input:focus{outline:none;border-color:var(--acc)}.psk-s{display:flex;align-items:center;padding:9px 5px;font-weight:600;cursor:pointer}.psk-s span{flex:1}.psk-s.off{opacity:.45;cursor:default}.psk-s input{appearance:none;-webkit-appearance:none;width:40px;height:24px;border-radius:99px;background:color-mix(in srgb,var(--ink) 22%,transparent);position:relative;margin:0;cursor:inherit;transition:background .15s}.psk-s input::after{content:\"\";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}.psk-s input:checked{background:var(--acc)}.psk-s input:checked::after{transform:translateX(16px)}.psk .psk-go{margin:8px 16px 16px;height:48px;border-radius:14px;background:var(--acc);color:var(--on-acc);font-size:15.5px;flex:none}.psk .psk-go:hover{filter:brightness(1.08)}@media (max-width:860px){.psk[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.psk-l{padding:14px;gap:10px}.psk-v{max-width:420px;margin:0 auto}.psk-n button{width:104px}.psk-r{border-left:0;border-top:1px solid var(--nb)}}" +
+      ".ps-g{position:absolute;inset:0;z-index:7;background:rgba(10,11,15,.96);overflow:auto;padding:34px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px;align-content:start}.ps-g button{position:relative;aspect-ratio:16/9;border:0;border-radius:12px;overflow:hidden;cursor:pointer;padding:0;background:#222;outline:3px solid transparent;outline-offset:3px}.ps-g button:hover{outline-color:rgba(255,255,255,.4)}.ps-g button.on{outline-color:#4dabf7}.ps-t{position:absolute;left:50%;top:24px;transform:translateX(-50%);z-index:8;background:#fff;color:#111;border-radius:99px;padding:9px 18px;font-weight:650}@media (max-width:640px){.ps-b{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);transform:none;overflow-x:auto;scrollbar-width:none}.ps-b>*{flex:none}}@media (prefers-reduced-motion:no-preference){.ps .stage .sl{animation:ps-in .26s ease-out}@keyframes ps-in{from{opacity:0}}}";
+    document.head.appendChild(s);
+  }
+  var mk = function (c: string, h?: string) { var d = document.createElement("div"); d.className = c; if (h) d.innerHTML = h; return d; };
+  /* ---------- the note, cut into slides ---------- */
+  var isPic = function (x: HTMLElement | undefined) { return x!.matches("img,.dg,.yt") || (x!.tagName === "P" && !x!.textContent.trim() && x!.querySelectorAll("img").length === 1); };
+  function txt(h: string) { var d = document.createElement("div"); d.innerHTML = h; return d.textContent.trim(); }
+  /* which size of heading does what: { sec: starts a section, sl: starts a slide, lone: a single big one on top, which is just the note's title again } */
+  function levels(root: HTMLElement) { var n: Record<string, any> = {}, u; ([] as HTMLElement[]).forEach.call(root.children, function (x) { if (/^H[123]$/.test(x.tagName) && x.textContent.trim()) n[x.tagName] = (n[x.tagName] || 0) + 1; }); u = ["H1", "H2", "H3"].filter(function (h) { return n[h]; }); var lone = u.length > 1 && n[u[0]] === 1 && n[u[1]] > 1 ? u.shift() : ""; return { lone: lone, sec: u.length > 1 ? u[0] : "", sl: u.length > 1 ? u[1] : u[0] || "", count: n[u[0]] || 0 }; }
+  function cut() {
+    if (P.deck) { P.slides = P.deck.list!(); P.secs = []; P.lv = {}; return P.slides; } /* pages made earlier in the page editor */
+    var o = P.o, root = P.better || o.root, V = P.lv = levels(root as HTMLElement), divOn = P.pr.div == null ? !!V.sec : P.pr.div, tocOn = P.pr.toc == null ? V.count > 2 : P.pr.toc; P.divOn = divOn; P.tocOn = tocOn;
+    var lab = mk("sl"); LK.dress(lab, P.tpl, P.dark, "", 0); lab.appendChild(mk("bx", '<div class="hd1"></div><div class="ct"><div class="in"></div></div>')); lab.style.position = "fixed"; lab.style.left = "-3000px"; lab.style.visibility = "hidden"; document.body.appendChild(lab);
+    var H = lab.querySelector(".hd1"), IN = lab.querySelector(".in"), out = [{ kind: "first" } as PresentPart], head = "", soft = false, box: (HTMLElement | undefined)[] = [], seen: Record<string, any> = {}, secs: SecState[] = [], sec: SecState = null!;
+    var room = function () { return 720 - 116 - H.offsetHeight - (H.textContent ? 26 : 0); }, fits = function (list: (HTMLElement | undefined)[]) { var pc = list.filter(isPic), half = pc.length === 1 && list.length > 1; if (half) list = list.filter(function (x) { return x !== pc[0]; }); IN.style.width = half ? "calc(50% - 26px)" : ""; /* one picture stands beside the text */ H.innerHTML = head || ""; H.style.display = head ? "" : "none"; IN.replaceChildren.apply(IN, list.map(function (x) { return x!.cloneNode(true); })); return IN.offsetHeight <= room() + 2; };
+    var put = function (s: any) { s.sec = sec; if (sec && !sec.at) sec.at = s; out.push(s); }, push = function (list: (HTMLElement | undefined)[]) { if (list.length || (head && !soft)) put({ title: head, body: list }); }, flush = function () { push(box); box = []; };
+    var begin = function (html: string) { sec = { title: html, n: secs.length + 1, at: null }; secs.push(sec); if (divOn) put({ kind: "div", title: html, body: [] }); };
+    /* a list or table that's too long goes on by the line */
+    function parts(x: HTMLTableElement) { if (/^(UL|OL)$/.test(x.tagName)) return ([] as HTMLElement[]).map.call(x.children, function (li, i) { return function (into: HTMLElement) { if (!into) { into = x.cloneNode(false) as HTMLElement; if (x.tagName === "OL") into.setAttribute("start", (+x.getAttribute("start")! || 1) + i); } into.appendChild(li.cloneNode(true)); return into; }; }); if (x.tagName === "TABLE" && x.tBodies[0] && x.rows.length > 3 && !x.querySelector("[rowspan]")) return ([] as HTMLTableRowElement[]).map.call(x.tBodies[0].rows, function (r) { return function (into: HTMLTableElement) { if (!into) { into = x.cloneNode(false) as HTMLTableElement; if (x.querySelector("colgroup")) into.appendChild(x.querySelector("colgroup").cloneNode(true)); if (x.tHead) into.appendChild(x.tHead.cloneNode(true)); into.appendChild(document.createElement("tbody")); } into.tBodies[0].appendChild(r.cloneNode(true)); return into; }; }); return null; }
+    function add(x: HTMLElement) {
+      if (fits(box.concat([x]))) { box.push(x); return; } var ps: any = parts(x as HTMLTableElement), i = 0;
+      if (ps) { while (i < ps.length) { var into = null, n = 0; while (i < ps.length) { var t: HTMLElement | undefined = ps[i](into && into.cloneNode(true)); if (!fits(box.concat([t])) && (n || box.length)) break; into = t; i++; n++; } if (into) box.push(into); if (i < ps.length) { var last = box[box.length - 1], h3 = last && /^H3$/.test(last.tagName) ? [box.pop()] : []; push(box); box = h3; } } return; }
+      var carry: (HTMLElement | undefined)[] = []; if (box.length && /^H3$/.test(box[box.length - 1]!.tagName)) carry = [box.pop()]; if (box.length) { push(box); box = carry; } else box = carry; box.push(x);
+    }
+    ([] as HTMLElement[]).slice.call(root.children).forEach(function (x) {
+      var g = x.tagName, has = x.textContent.replace(/\u200b/g, "").trim();
+      if (g === V.lone && has) { flush(); head = x.innerHTML; soft = true; return; }
+      if (V.sec && g === V.sec && has) { flush(); begin(x.innerHTML); head = x.innerHTML; soft = divOn; return; }
+      if (g === V.sl && has) { flush(); if (!V.sec) begin(x.innerHTML); head = x.innerHTML; soft = !V.sec && divOn; return; }
+      if (g === "HR") { if (box.length) flush(); return; } if (!has && !x.querySelector("img,svg,iframe,.math,canvas") && g !== "IMG") return;
+      if (g === "H3" && box.length && (fits(box), IN.offsetHeight > room() * 0.55)) flush(); add(x);
+    }); flush(); lab.remove();
+    P.secs = secs.filter(function (q) { return q.at; }); if (tocOn && P.secs.length) { var per = P.secs.length <= 6 ? 6 : 14, pg: any = []; for (var i = 0; i < P.secs.length; i += per) pg.push({ kind: "toc", items: [] }); out.splice.apply(out, [1, 0].concat(pg) as any); }
+    if (P.pr.end) out.push({ kind: "end" });
+    out.forEach(function (s) { var k = s.kind === "first" ? "title" : s.kind === "end" ? "thank you page" : s.kind === "toc" ? "contents" : (s.kind === "div" ? "section " : "") + (txt(s.title || "").slice(0, 60) || "slide"); seen[k] = (seen[k] || 0) + 1; s.part = seen[k]; s.key = k + (seen[k] > 1 ? " " + seen[k] : ""); });
+    /* the order you dragged them into. A page that is new since then goes after the one it follows in the note */
+    if (Array.isArray(P.pr.order)) { var by: Record<string, PresentPart> = {}, mine: any[] = []; out.forEach(function (s) { by[s.key!] = s; }); P.pr.order.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(by, k) && mine.indexOf(by[k]) < 0) mine.push(by[k]); }); out.forEach(function (s, n) { if (mine.indexOf(s) < 0) mine.splice(n ? mine.indexOf(out[n - 1]) + 1 : 0, 0, s); }); out = mine; }
+    /* sections are numbered, and listed in the contents, as they come */
+    P.secs.sort(function (x, y) { return out.indexOf(x.at) - out.indexOf(y.at); }).forEach(function (q, n) { q.n = n + 1; }); var left = P.secs.slice(); out.forEach(function (s) { if (s.kind === "toc") s.items = left.splice(0, per); });
+    P.slides = out; return out;
+  }
+  var off = function (s: OffState) { return !!(s && s.hide) || !!(s && P.pr.hide && P.pr.hide.indexOf(s.key) >= 0); }, num = function (s: NumState) { return P.slides!.filter(function (x) { return !off(x); }).indexOf(s) + 1; };
+  var tsize = function (t: string) { var n = t.length, w = Math.max.apply(null, t.split(/\s+/).map(function (x) { return x.length; })); return Math.min(n > 110 ? 0.5 : n > 80 ? 0.6 : n > 54 ? 0.72 : n > 34 ? 0.86 : 1, w > 16 ? 0.66 : w > 12 ? 0.84 : 1); };
+  /* a still of the living background, for small pictures of slides */
+  var STILL: Record<string, string> = {}; function still() { var id = P.scene || (window.HubAmbience && HubAmbience.id()) || "galaxy"; if (!STILL[id]) { var c = document.createElement("canvas"); c.width = 640; c.height = 360; HubAmbience.scenes[id].make(640, 360)(c.getContext("2d"), 27); STILL[id] = c.toDataURL("image/jpeg", 0.85); } return STILL[id]; }
+  function draw(s: PresentDrawState, i: number, small?: number, tpl?: string | undefined) {
+    if (s.kind === "page") { var pg = mk("sl"), pc = s.paint!(small ? Math.max(480, Math.min(SW, small * (devicePixelRatio || 1))) : SW * Math.min(2, devicePixelRatio || 1)); pc.style.cssText = "width:1280px;height:720px;display:block"; pg.style.background = "none"; pg.appendChild(pc); return pg; }
+    var T = tpl || P.tpl, d = mk("sl"), bx = mk("bx"), k = s.kind || "", pr = P.pr, t = k === "first" ? pr.title || P.o.title : k === "end" ? pr.endt || "Thank you" : txt(s.title || ""); if (T === "scene" && small) { d.style.background = "url(" + still() + ") center/cover"; } LK.dress(d, T, P.dark, k === "end" ? "first" : k, k === "first" || k === "end" ? 0 : s.sec ? s.sec.n : i, s.sec ? s.sec.n : ""); d.appendChild(bx); d.style.setProperty("--ts", tsize(t));
+    if (k === "first") { var h1 = mk("hd1"); h1.textContent = t; bx.appendChild(h1); if (pr.sub) { var sb = mk("sub"); sb.textContent = pr.sub; bx.appendChild(sb); } var date = pr.date == null ? P.o.date : pr.date; if (pr.by || date) bx.appendChild(mk("who", (pr.by ? "<b>" + esc(pr.by) + "</b>" : "") + (date ? "<span>" + esc(date) + "</span>" : ""))); return d; }
+    if (k === "end") { var he = mk("hd1"); he.textContent = t; bx.appendChild(he); if (pr.by) bx.appendChild(mk("who", "<b>" + esc(pr.by) + "</b>")); return d; }
+    if (k === "div") { bx.appendChild(mk("num", String(s.sec.n))); bx.appendChild(mk("hd1", s.title)); return d; }
+    var foot = function () { d.insertAdjacentHTML("beforeend", (P.lv!.sec && s.sec && !k ? '<div class="ft">' + esc(txt(s.sec.title)) + "</div>" : "") + (num(s) ? '<div class="no">' + num(s) + "</div>" : "")); };
+    if (k === "toc") { bx.appendChild(mk("hd1", "Contents")); var two = s.items!.length > 6, rows = Math.ceil(s.items!.length / 2); bx.appendChild(mk("ct", '<div class="in"><ol class="tl' + (two ? " c2" : "") + '"' + (two ? ' style="grid-template-rows:repeat(' + rows + ',auto)"' : "") + ">" + s.items!.filter(function (q) { return !off(q.at); }).map(function (q) { var at = P.slides!.indexOf(q.at); return '<li data-to="' + at + '"><b>' + q.n + "</b><span>" + esc(txt(q.title)) + "</span><i>" + num(q.at) + "</i></li>"; }).join("") + "</ol></div>")); foot(); return d; }
+    if (s.title) { var h = mk("hd1", s.title); if (s.part > 1) h.insertAdjacentHTML("beforeend", "<small>" + s.part + "</small>"); bx.appendChild(h); }
+    var ct = mk("ct"), inn = mk("in"), list = s.body!.map(function (x) { return x.cloneNode(true); }), pic = list.filter(isPic); bx.appendChild(ct); ct.appendChild(inn);
+    if (pic.length === 1 && list.length > 1) { inn.className = "in two"; var a = mk(""), b = mk("pic"); list.forEach(function (x: any) { (x === pic[0] ? b : a).appendChild(x); }); inn.append(a, b); } else list.forEach(function (x: any) { inn.appendChild(x); });
+    if (!s.title || !list.length) d.classList.add("mid"); foot(); return d;
+  }
+  /* one thing that is still too tall is made smaller */
+  function settle(d: ChildNode | null) { var ct = (d as HTMLElement).querySelector(".ct"), i = (d as HTMLElement).querySelector(".in"); if (!ct || !i) return; var go = function () { i.style.transform = ""; i.style.width = ""; var r = ct.clientHeight, h = i.classList.contains("two") ? Math.max.apply(null, ([] as HTMLElement[]).map.call(i.children, function (x) { return x.scrollHeight; }) as number[]) : i.scrollHeight; if (h > r + 2) { var k = Math.max(0.34, r / h); i.style.width = 100 / k + "%"; i.style.transform = "scale(" + k + ")"; if (i.classList.contains("two")) i.style.height = 100 / k + "%"; } }; go(); ([] as HTMLElement[]).forEach.call((d as HTMLElement).querySelectorAll("img"), function (im) { if (!(im as HTMLImageElement).complete) im.addEventListener("load", go, { once: true }); }); }
+
+  /* ---------- the chooser ---------- */
+  /* a note whose page has its own heading: that is the title page, not a slide with one line on it */
+  function heading(r?: Node | null) { var f = r && (r as HTMLElement).firstElementChild, t = f && f.tagName === "H1" && (r as HTMLElement).querySelectorAll("h1").length === 1 ? f.textContent.replace(/\u200b/g, "").trim() : ""; if (t) f!.remove(); return t; }
+  function start(o: PresentStartOptions) {
+    if (P) return; css(); if (o.own) { o.title = heading(o.root) || o.title; heading(o.better); } P = { o: o, at: 0, sub: 0, ink: {}, tpl: "clean", dark: false, steps: false, pr: Object.assign({}, o.pr || {}) }; try { var m = JSON.parse(localStorage.getItem("hub-present")!) || {}; if (LK.all[m.tpl]) P.tpl = m.tpl; P.dark = !!m.dark; P.steps = !!m.steps; P.scene = m.scene && window.HubAmbience && HubAmbience.scenes[m.scene] ? m.scene : ""; if (P.pr.by == null) P.pr.by = m.by != null ? m.by : o.by || ""; } catch (e) {} if (P.pr.by == null) P.pr.by = ""; if (o.deck) { P.deck = o.deck; P.pages = true; P.tpl = o.deck.tpl; P.dark = o.deck.dark; }
+    var d = document.createElement("dialog"), sel = 0, Q = function <E extends Element = HTMLElement>(q: string): E { return d.querySelector(q); }; d.className = "psk"; d.setAttribute("aria-label", "Present"); P.dlg = d;
+    var F = function (k: string, ph: string, v: string) { return '<input class="ta-plain" data-f="' + k + '" maxlength="' + (k === "sub" ? 160 : 120) + '" placeholder="' + ph + '" aria-label="' + ph + '" value="' + esc(v) + '">'; }, sw = function (k: string, t: string) { return '<label class="psk-s"><span>' + t + '</span><input type="checkbox" role="switch" data-s="' + k + '"></label>'; };
+    d.innerHTML = '<div class="psk-l"><div class="psk-v"></div><div class="psk-n"></div><div class="psk-q">' + (o.edit ? '<button type="button" data-k="edit">' + svg("edit") + "Edit pages</button>" : "") + '<button type="button" class="psk-o" data-k="order" hidden>Original order</button></div></div><div class="psk-r"><div class="psk-h"><div class="psk-m" role="group" aria-label="Light or dark"><button type="button" data-d="0">Light</button><button type="button" data-d="1">Dark</button></div><button type="button" class="psk-x" data-k="x" aria-label="Close">' + svg("x") + '</button></div><div class="psk-b"><div class="psk-t"></div><div class="psk-c" hidden></div>' + (o.deck && !o.enhance ? "" : '<div class="psk-f">' + F("title", o.title, P.pr.title || "") + F("sub", "Subtitle", P.pr.sub || "") + '<div class="two">' + F("by", "Your name", P.pr.by) + F("date", "Date", P.pr.date == null ? o.date : P.pr.date) + "</div></div>" + sw("toc", "Contents page") + sw("div", "Section pages") + sw("end", "Thank you page") + '<div class="psk-f psk-e" hidden>' + F("endt", "Thank you", P.pr.endt || "") + "</div>") + '</div>' + (o.enhance ? '<label class="psk-s psk-ai">' + svg("spark") + '<span>Enhance with AI</span><input type="checkbox" role="switch" data-s="ai"></label><p class="psk-er" role="alert" hidden></p>' : "") + '<button type="button" class="psk-go" data-k="go">Present</button></div>';
+    document.body.appendChild(d); d.showModal();
+    var thumb = function (b: ChildNode | null, s: PresentPart, i: number, tpl?: string | undefined) { var x = mini(i, (b as HTMLElement).clientWidth, s, tpl); (b as HTMLElement).replaceChildren(x); settle(x); };
+    var view = function () { var v = Q(".psk-v"); sel = Math.min(sel, P.slides!.length - 1); thumb(v, P.slides![sel], sel); d.querySelectorAll(".psk-n button").forEach(function (b, i) { b.classList.toggle("on", i === sel); b.classList.toggle("no-show", off(P.slides![i])); }); v.classList.toggle("no-show", off(P.slides![sel])); };
+    /* left and right (or up and down) go through the pages, wherever the focus is, except in a text box */
+    var step = function (n: number) { sel = Math.max(0, Math.min(P.slides!.length - 1, n)); view(); Q(".psk-n").children[sel].scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); };
+    var strip = function () { var n = Q(".psk-n"), x = n.scrollLeft; n.replaceChildren(); P.slides!.forEach(function (s, i) { var b = document.createElement("button"); b.type = "button"; b.dataset.i = String(i); b.setAttribute("aria-label", "Slide " + (i + 1)); n.appendChild(b); }); ([] as HTMLElement[]).forEach.call(n.children, function (b, i) { thumb(b, P.slides![i], i); }); n.scrollLeft = x; view(); };
+    var looks = function () { var t = Q(".psk-t"); if (!t.firstChild) LK.ids.forEach(function (id) { if (id === "scene" && !window.HubAmbience) return; var b = document.createElement("button"); b.type = "button"; b.dataset.t = id; b.innerHTML = "<i></i><span>" + LK.all[id].n + "</span>"; t.appendChild(b); }); ([] as HTMLElement[]).forEach.call(t.children, function (b) { thumb(b.firstChild, P.slides!.filter(function (s) { return s.kind === "first"; })[0] || { kind: "first" }, 0, b.dataset.t); b.setAttribute("aria-pressed", b.dataset.t === P.tpl); }); d.querySelectorAll("[data-d]").forEach(function (b) { b.setAttribute("aria-pressed", (b.dataset.d === "1") === P.dark); });
+      var c = Q(".psk-c"); c.hidden = P.tpl !== "scene" || !!P.deck; if (!c.hidden) { var now = P.scene || HubAmbience.id() || "galaxy"; c.innerHTML = '<hub-select aria-label="Background">' + Object.keys(HubAmbience.scenes).map(function (k) { return '<option value="' + k + '"' + (k === now ? " selected" : "") + ">" + HubAmbience.scenes[k].n + "</option>"; }).join("") + "</hub-select>"; } };
+    var all = function () { cut(); d.classList.toggle("pages", !!P.deck); if (P.deck) { Q(".psk-o").hidden = true; looks(); return strip(); } d.querySelector<HTMLInputElement>("[data-s=toc]").checked = P.tocOn && P.secs!.length > 0; d.querySelector<HTMLInputElement>("[data-s=div]").checked = P.divOn && P.secs!.length > 0; d.querySelector<HTMLInputElement>("[data-s=end]").checked = !!P.pr.end; Q(".psk-e").hidden = !P.pr.end; Q(".psk-o").hidden = !P.pr.order; d.querySelectorAll<HTMLInputElement>("[data-s=toc],[data-s=div]").forEach(function (x) { x.disabled = !P.secs!.length; (x.parentNode as HTMLElement).classList.toggle("off", !P.secs!.length); }); looks(); strip(); };
+    /* Enhance with AI: the same note, written again as slides. Off puts the note's own back. Its order and hidden pages are kept apart */
+    var sw0 = Q("[data-s=ai]"), stop: AbortController = null!, mine: any = { order: P.pr.order, hide: P.pr.hide }, swap = function (r: Node | null) {
+      var was = !!P.better; if (o.own) heading(r); P.better = (r || null)!; P.deck = (r ? null : o.deck || null)!; P.pages = !!P.deck; if (P.deck) { P.tpl = P.deck.tpl; P.dark = P.deck.dark; } if (r && !was) mine = { order: P.pr.order, hide: P.pr.hide };
+      if (r) { delete P.pr.order; delete P.pr.hide; } else ["order", "hide"].forEach(function (k) { if (mine[k]) P.pr[k] = (mine as Record<string, any>)[k]; else delete P.pr[k]; }); sel = 0; all();
+    }, enhance = function (v: boolean) {
+      var er = Q(".psk-er"); er.hidden = true; if (stop) { stop.abort(); stop = null!; } d.classList.toggle("busy", v); Q(".psk-ai span").textContent = v ? "Enhancing\u2026" : "Enhance with AI"; ["go", "edit"].forEach(function (k) { var b = Q("[data-k=" + k + "]"); if (b) (b as HTMLInputElement).disabled = v; }); if (!v) return swap(null);
+      var me = stop = new AbortController(), done = function () { stop = null!; d.classList.remove("busy"); Q(".psk-ai span").textContent = "Enhance with AI"; ["go", "edit"].forEach(function (k) { var b = Q("[data-k=" + k + "]"); if (b) (b as HTMLInputElement).disabled = false; }); };
+      o.enhance!(me.signal).then(function (r) { if (stop !== me || !P || P.dlg !== d) return; done(); swap(r); }, function (e) { if (stop !== me || !P || P.dlg !== d) return; done(); (sw0 as HTMLInputElement).checked = false; er.textContent = e && e.message || "AI didn\u2019t answer. Try again."; er.hidden = false; });
+    };
+    if (sw0 && o.better) { (sw0 as HTMLInputElement).checked = true; swap(o.better); } else all(); (LK.load() as any).then(function () { if (P && P.dlg === d) all(); });
+    var recolour = function () { if (!P.deck) { all(); return save(); } keep(); looks(); P.deck.look!(P.tpl, P.dark).then(function () { if (P && P.dlg === d) all(); }); };
+    var save = function () { keep(); if (P.deck) return; var q: any = {} as { date: string }, o1 = P.better ? mine : P.pr; ["title", "sub", "date", "toc", "div", "end", "endt", "order", "hide"].forEach(function (k) { var v = k === "order" || k === "hide" ? o1[k] : P.pr[k]; if (v != null && v !== "") q[k] = v; }); if (P.pr.date === "") q.date = ""; if (o.savePr) o.savePr(q); };
+    /* drag a page in the strip to move it; with the keyboard, Alt and an arrow */
+    var moved = 0, move = function (from: number, to: number) { to = Math.max(0, Math.min(P.slides!.length - 1, to)); if (from === to) return; var s = P.slides!.splice(from, 1)[0]; P.slides!.splice(to, 0, s); if (P.deck) P.deck.move!(from, to); else P.pr.order = P.slides!.map(function (x) { return x.key; }); all(); sel = P.slides!.findIndex(function (x) { return x.key === s.key; }); view(); var b = Q(".psk-n").children[sel] as HTMLElement; b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest", inline: "nearest" }); save(); };
+    Q(".psk-n").addEventListener("keydown", function (e) { var b = (e.target! as HTMLElement).closest("[data-i]"); if (!b || !e.altKey || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault(); move(+b.dataset.i!, +b.dataset.i! + (e.key === "ArrowLeft" ? -1 : 1)); });
+    Q(".psk-n").addEventListener("pointerdown", function (e) {
+      var b = (e.target! as HTMLElement).closest("[data-i]"), n = Q(".psk-n"); if (!b || e.button || e.pointerType === "touch" || P.slides!.length < 2) return; var L = ([] as HTMLElement[]).slice.call(n.children), from = +b.dataset.i!, to = from, x0 = e.clientX, x = x0, s0 = n.scrollLeft, step = L[1].offsetLeft - L[0].offsetLeft, on = false, roll: NodeJS.Timeout | number = 0;
+      var put = function () { var dx = Math.max(-from * step - 10, Math.min((L.length - 1 - from) * step + 10, x - x0 + n.scrollLeft - s0)); to = Math.max(0, Math.min(L.length - 1, from + Math.round(dx / step))); b!.style.transform = "translateX(" + dx + "px) scale(1.05)"; L.forEach(function (q, i) { if (q !== b) q.style.transform = i > from && i <= to ? "translateX(" + -step + "px)" : i < from && i >= to ? "translateX(" + step + "px)" : ""; }); };
+      var mv = function (ev: PointerEvent) { x = ev.clientX; if (!on) { if (Math.abs(x - x0) < 6) return; on = true; n.classList.add("sorting"); b!.classList.add("lift"); roll = setInterval(function () { var r = n.getBoundingClientRect(), v = x < r.left + 40 ? -9 : x > r.right - 40 ? 9 : 0; if (v) { n.scrollLeft += v; put(); } }, 16); } put(); };
+      var end = function (ev: PointerEvent) { removeEventListener("pointermove", mv); removeEventListener("pointerup", end); removeEventListener("pointercancel", end); clearInterval(roll); if (!on) return; moved = Date.now(); n.classList.remove("sorting"); b!.classList.remove("lift"); L.forEach(function (q) { q.style.transform = ""; }); if (ev.type === "pointerup" && P && P.dlg === d) move(from, to); }; addEventListener("pointermove", mv); addEventListener("pointerup", end); addEventListener("pointercancel", end);
+    });
+    d.addEventListener("click", function (e) { if (Date.now() - moved < 250) return; var b = (e.target! as HTMLElement).closest("button"), q = (e.target! as HTMLElement).closest("[data-to]"); if (!b) { if (q) { sel = +q.dataset.to!; view(); } return; } var s = b.dataset; if (s.i) { sel = +s.i; view(); } if (s.t) { P.tpl = s.t; recolour(); } if (s.d) { P.dark = s.d === "1"; recolour(); } if (s.k === "order") { delete P.pr.order; all(); save(); } if (s.k === "edit" && P.deck) { d.close(); return o.edit!(sel); } if (s.k === "edit") { save(); var made = P.slides!.map(function (q, i) { return { el: draw(q, i), key: q.key, title: q.kind === "first" ? P.pr.title || o.title : txt(q.title || q.key), kind: q.kind || "", n: q.kind === "first" || q.kind === "end" ? 0 : q.sec ? q.sec.n : i, label: q.sec ? q.sec.n : "", hide: off(q) }; }), look = { tpl: P.tpl, dark: P.dark }, tidy = settle; d.close(); return o.edit!(made as any, look, tidy); } if (s.k === "x") d.close(); if (s.k === "go") { save(); P.go = 1; d.close(); go(); } });
+    d.addEventListener("input", function (e) { var k = (e.target! as HTMLElement).dataset.f; if (!k) return; P.pr[k] = (e.target! as HTMLInputElement).value.trim(); if (k === "date" && P.pr.date === o.date) delete P.pr.date; clearTimeout(P.ty); P.ty = setTimeout(function () { if (!P || P.dlg !== d) return; var kd = k === "endt" ? "end" : "first"; sel = Math.max(0, P.slides!.findIndex(function (s) { return s.kind === kd; })); var tb = Q(".psk-n").children[sel]; thumb(tb as HTMLElement, P.slides![sel], sel); tb.scrollIntoView({ block: "nearest", inline: "nearest" }); if (kd === "first") looks(); view(); save(); }, 160); });
+    d.addEventListener("change", function (e) { var k = (e.target! as HTMLElement).dataset.s; if (k === "ai") return enhance((e.target! as HTMLInputElement).checked); if (k) { P.pr[k] = (e.target! as HTMLInputElement).checked; all(); if ((e.target! as HTMLInputElement).checked) { sel = Math.max(0, P.slides!.findIndex(function (s) { return s.kind === k; })); view(); var on = Q(".psk-n .on"); if (on) on.scrollIntoView({ block: "nearest", inline: "center" }); } save(); } if ((e.target! as HTMLElement).tagName === "HUB-SELECT") { P.scene = (e.target! as HTMLInputElement).value; looks(); strip(); save(); } });
+    d.addEventListener("keydown", function (e) { e.stopPropagation(); if (!e.altKey && !e.metaKey && !e.ctrlKey && !/^(INPUT|SELECT|TEXTAREA)$/.test((e.target! as HTMLInputElement).type === "checkbox" ? "" : (e.target! as HTMLElement).tagName)) { var to = { ArrowRight: sel + 1, ArrowDown: sel + 1, PageDown: sel + 1, ArrowLeft: sel - 1, ArrowUp: sel - 1, PageUp: sel - 1, Home: 0, End: P.slides!.length - 1 }[e.key]; if (to != null) { e.preventDefault(); if ((e.target! as HTMLElement).dataset.i) (Q(".psk-n").children[Math.max(0, Math.min(P.slides!.length - 1, to))] as HTMLElement).focus({ preventScroll: true }); return step(to); } } if (e.key === "Enter" && (e.target! as HTMLElement).tagName === "INPUT") { e.preventDefault(); Q(".psk-go").click(); } }); var rs = function () { clearTimeout(P && P.rz); if (P) P.rz = setTimeout(function () { if (P && P.dlg === d) { looks(); strip(); } }, 120); }; addEventListener("resize", rs);
+    d.addEventListener("close", function () { removeEventListener("resize", rs); if (stop) { stop.abort(); stop = null!; } d.remove(); if (!P) return; P.dlg = null!; if (!P.go) { P = null!; if (o.onEnd) o.onEnd(); } }); Q(".psk-go").focus();
+  }
+  /* ---------- on screen ---------- */
+  function go() {
+    P.all = P.slides; P.slides = P.slides!.filter(function (s) { return !off(s); }); var at = P.from ? P.slides.indexOf(P.from) : 0;
+    P.laser = P.pen = P.black = false; P.t0 = Date.now(); P.sub = 0; P.at = Math.max(0, at);
+    var el = mk("ps"); el.tabIndex = -1; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Presentation"); P.el = el; var B = function (k: string, ic: string, tip: string, key: string) { return '<button type="button" data-p="' + k + '" data-tl="' + tip + '" data-key="' + key + '" aria-label="' + tip + '" aria-keyshortcuts="' + key + '">' + svg(ic) + "</button>"; };
+    el.innerHTML = '<div class="stage"><canvas class="sc" hidden></canvas><div class="hold"></div><canvas class="ink"></canvas></div><div class="blk" hidden></div><div class="ps-b">' + B("prev", "l", "Back", "\u2190") + "<span></span>" + B("next", "r", "Next", "\u2192") + "<i></i>" + B("laser", "laser", "Laser pointer", "L") + B("pen", "pen", "Draw", "D") + (P.pages ? "" : B("steps", "step", "One bullet at a time", "S") + B("dark", "look", "Light or dark", "T")) + B("grid", "grid", "All slides", "G") + B("notes", "notes", "Speaker notes", "N") + "<i></i>" + B("x", "x", "End", "Esc") + "</div>";
+    document.body.appendChild(el); P.stage = el.querySelector(".stage") as HTMLElement; P.hold = el.querySelector(".hold") as HTMLElement; P.cv = el.querySelector(".ink") as HTMLElement; P.sc = el.querySelector(".sc") as HTMLElement; el.focus();
+    /* what each button does, above it, with its key */
+    var tl = mk("ps-tl"), bar = el.querySelector(".ps-b"), tt: NodeJS.Timeout | number = 0, hide = function () { clearTimeout(tt); tl.classList.remove("on"); }, tipOn = function (b: HTMLElement, now?: number) { clearTimeout(tt); tt = setTimeout(function () { if (!P || !b.isConnected) return; tl.innerHTML = "<b></b><kbd></kbd>"; tl.firstChild!.textContent = b.dataset.tl!; tl.lastChild!.textContent = b.dataset.key!; var r = b.getBoundingClientRect(), w = tl.offsetWidth; tl.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px"; tl.style.top = bar.getBoundingClientRect().top - tl.offsetHeight - 9 + "px"; tl.classList.add("on"); }, now || tl.classList.contains("on") ? 0 : 280); };
+    tl.setAttribute("aria-hidden", "true"); el.appendChild(tl); bar.addEventListener("pointerover", function (e) { var b = (e.target! as HTMLElement).closest("[data-tl]"); if (b && e.pointerType !== "touch") tipOn(b); else hide(); }); bar.addEventListener("pointerleave", hide); bar.addEventListener("pointerdown", hide); bar.addEventListener("focusin", function (e) { if ((e.target! as HTMLElement).dataset.tl && (e.target! as HTMLElement).matches(":focus-visible")) tipOn(e.target as HTMLElement, 1); }); bar.addEventListener("focusout", hide);
+    el.addEventListener("click", function (e) { var b = (e.target! as HTMLElement).closest("[data-p]"), g = (e.target! as HTMLElement).closest("[data-go]"), q = (e.target! as HTMLElement).closest("[data-to]"); if (g) { P.at = +g.dataset.go!; P.sub = 0; grid(false); return show(); } if (b) return act(b.dataset.p!); if (q && !P.pen) { P.at = +q.dataset.to!; P.sub = 0; return show(); } if ((e.target! as HTMLElement).closest(".ps-b,.ps-g,a,iframe") || P.pen) return; act(e.clientX < innerWidth * 0.25 ? "prev" : "next"); });
+    el.addEventListener("contextmenu", function (e) { e.preventDefault(); }); el.addEventListener("pointermove", wake); el.addEventListener("pointermove", point); el.addEventListener("pointerdown", ink);
+    var tx = 0; el.addEventListener("touchstart", function (e) { tx = e.touches[0].clientX; }, { passive: true }); el.addEventListener("touchend", function (e) { var d = e.changedTouches[0].clientX - tx; if (Math.abs(d) > 60 && !P.pen) act(d < 0 ? "next" : "prev"); });
+    document.addEventListener("keydown", keys, true); addEventListener("resize", fit); document.addEventListener("fullscreenchange", fs); if (el.requestFullscreen && !(window.HubTour && HubTour.on)) el.requestFullscreen().catch(function () {}); fit(); show(); wake(); if (P.slides.length < 2 && !P.pages) say("Add a heading and each one becomes a slide.");
+  }
+  var wasFs = false; function fs() { if (document.fullscreenElement) wasFs = true; else if (wasFs && P && !(P.win && !P.win.closed && Date.now() - P.winAt! < 1500)) { wasFs = false; stop(); } }
+  function stop() { if (!P) return; var p = P; P = null!; wasFs = false; cancelAnimationFrame(p.raf!); clearTimeout(p.idle); document.removeEventListener("keydown", keys, true); removeEventListener("resize", fit); document.removeEventListener("fullscreenchange", fs); if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); if (p.win && !p.win.closed) p.win.close(); p.el!.remove(); if (p.o.onEnd) p.o.onEnd(); }
+  function say(t: string) { var d = mk("ps-t"); d.textContent = t; P.el!.appendChild(d); setTimeout(function () { d.remove(); }, 3200); }
+  function wake() { if (!P) return; var fa = document.activeElement; if (fa && fa.tagName === "IFRAME" && P.el!.contains(fa)) P.el!.focus(); P.el!.classList.remove("quiet"); clearTimeout(P.idle); P.idle = setTimeout(function () { if (P && !P.grid) P.el!.classList.add("quiet"); }, 2200); }
+  function keep() { try { localStorage.setItem("hub-present", JSON.stringify({ tpl: P.tpl, dark: P.dark, steps: P.steps, scene: P.scene || "", by: P.pr.by || "" })); } catch (e) {} }
+  function bullets() { return P.steps ? ([] as HTMLElement[]).slice.call(P.hold!.querySelectorAll(".in>ul>li,.in>ol>li,.two ul>li,.two ol>li")) : []; }
+  function act(k: string) {
+    if (!P || !P.el) return; var n = P.slides!.length;
+    if (k === "next") { if (P.black) { P.black = false; return show(1); } if (P.sub < bullets().length - 1) { P.sub++; return subs(); } if (P.at < n - 1) { P.at++; P.sub = 0; show(); } } if (k === "prev") { if (P.black) { P.black = false; return show(1); } if (P.steps && P.sub > 0) { P.sub--; return subs(); } if (P.at) { P.at--; P.sub = 0; show(); if (P.steps) { P.sub = Math.max(0, bullets().length - 1); subs(); } } }
+    if (k === "first") { P.at = P.sub = 0; show(); } if (k === "last") { P.at = n - 1; P.sub = 0; show(); } if (k === "laser") { P.laser = !P.laser; P.pen = false; trail = []; mark(); paint(); } if (k === "pen") { P.pen = !P.pen; P.laser = false; mark(); paint(); } if (k === "black") { P.black = !P.black; show(1); } if (P.pages && (k === "steps" || k === "dark")) return; if (k === "steps") { P.steps = !P.steps; P.sub = 0; keep(); show(); } if (k === "dark") { P.dark = !P.dark; keep(); show(); } if (k === "grid") grid(!P.grid); if (k === "notes") speaker(); if (k === "full") { if (document.fullscreenElement) { wasFs = false; document.exitFullscreen(); } else P.el.requestFullscreen(); } if (k === "x") stop(); wake();
+  }
+  function keys(e: KeyboardEvent) {
+    if (!P) return; var k = e.key, m = ({ ArrowRight: "next", ArrowDown: "next", PageDown: "next", " ": "next", Enter: "next", ArrowLeft: "prev", ArrowUp: "prev", PageUp: "prev", Backspace: "prev", Home: "first", End: "last", l: "laser", d: "pen", b: "black", ".": "black", t: "dark", g: "grid", n: "notes", f: "full", s: "steps" } as Record<string, string>)[k.length === 1 ? k.toLowerCase() : k]; if (e.metaKey || e.ctrlKey || e.altKey) { if (/^[zZ]$/.test(k) && P.pen) { e.preventDefault(); (P.ink[P.at] || []).pop(); paint(); } return; }
+    e.stopPropagation(); if (k === "Escape") { e.preventDefault(); if (P.grid) return grid(false); if (P.pen || P.laser) { P.pen = P.laser = false; mark(); return paint(); } return stop(); } if (m) { e.preventDefault(); act(m); }
+  }
+  function mark() { P.el!.querySelectorAll("[data-p]").forEach(function (b) { var k = b.dataset.p; if (k === "laser" || k === "pen" || k === "steps") b.setAttribute("aria-pressed", !!P[k]); }); P.el!.style.cursor = P.pen ? "crosshair" : P.laser ? "none" : ""; loop(); }
+  function fit() { if (!P) return; var k = Math.min(innerWidth / SW, innerHeight / SH), s = P.stage!.style; P.k = k; s.width = SW * k + "px"; s.height = SH * k + "px"; s.left = (innerWidth - SW * k) / 2 + "px"; s.top = (innerHeight - SH * k) / 2 + "px"; var d = Math.min(2, devicePixelRatio || 1); [P.cv, P.sc].forEach(function (c) { (c! as HTMLInputElement).width = SW * k * d; (c! as HTMLInputElement).height = SH * k * d; (c! as HTMLCanvasElement).getContext("2d")!.setTransform(k * d, 0, 0, k * d, 0, 0); }); P.play = null!; var sl = P.hold!.firstChild as HTMLElement; if (sl) sl.style.transform = "scale(" + k + ")"; paint(); loop(); }
+  function subs() { bullets().forEach(function (li, i) { li.classList.toggle("hush", i > P.sub); }); tell(); }
+  function show(same?: number) {
+    var s = P.slides![P.at]; if (!same) { var d = draw(s, P.at); d.style.transform = "scale(" + P.k + ")"; P.hold!.replaceChildren(d); settle(d); ([] as HTMLElement[]).forEach.call(d.querySelectorAll("a[href]"), function (a) { (a as HTMLAnchorElement).target = "_blank"; (a as HTMLAnchorElement).rel = "noopener"; }); if (window.HubHl) HubHl.paint(([] as HTMLElement[]).slice.call(d.querySelectorAll("pre")), P.o.langOf); subs(); }
+    P.el!.querySelector(".blk").hidden = !P.black; P.el!.querySelector(".ps-b span").textContent = P.at + 1 + " / " + P.slides!.length; mark(); paint(); tell();
+  }
+  function tell() { var s = P.slides![P.at]; if (window.HubPhone) HubPhone.state({ title: P.pr.title || P.o.title, at: P.at + 1, of: P.slides!.length, notes: P.o.notes[s.key!] || "", black: P.black }); side(); }
+  function mini(i: number, w: number, s?: PresentPart, tpl?: string | undefined) { var d = draw(s || P.slides![i], i, w || 1, tpl); d.style.transform = "scale(" + w / SW + ")"; ([] as HTMLElement[]).forEach.call(d.querySelectorAll("iframe"), function (f) { f.replaceWith(mk("fc", "Video")); }); return d; }
+  function grid(v: boolean) { P.grid = v; var g = P.el!.querySelector(".ps-g"); if (g) g.remove(); if (!v) return P.el!.focus(); g = mk("ps-g"); P.el!.appendChild(g); P.slides!.forEach(function (s, i) { var b = document.createElement("button"); b.type = "button"; b.dataset.go = String(i); b.className = i === P.at ? "on" : ""; b.setAttribute("aria-label", "Slide " + (i + 1)); g.appendChild(b); var d = mini(i, b.clientWidth); b.appendChild(d); settle(d); }); var on = g.querySelector(".on"); if (on) on.scrollIntoView({ block: "center" }); }
+  /* ---------- laser and drawing: positions in slide units ---------- */
+  var pos = function (e: PointerEvent) { var r = P.stage!.getBoundingClientRect(); return [(e.clientX - r.left) / P.k!, (e.clientY - r.top) / P.k!]; }, trail: number[][] = [];
+  function point(e: PointerEvent) { if (!P || !P.laser) return; var q = pos(e); trail.push([q[0], q[1], performance.now()]); if (trail.length > 60) trail.shift(); loop(); }
+  function ink(e: PointerEvent) { if (!P || !P.pen || e.button || (e.target! as HTMLElement).closest(".ps-b,.ps-g")) return; e.preventDefault(); var l = [pos(e)], at = P.at; (P.ink[at] = P.ink[at] || []).push(l); var mv = function (ev: PointerEvent) { l.push(pos(ev)); paint(); }, up = function () { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); }; addEventListener("pointermove", mv); addEventListener("pointerup", up); paint(); }
+  function paint() {
+    if (!P) return; var c = (P.cv! as HTMLCanvasElement).getContext("2d"), now = performance.now(); c!.clearRect(0, 0, SW, SH); c!.lineCap = c!.lineJoin = "round"; c!.strokeStyle = "#ff4d4f"; c!.lineWidth = 6; (P.ink[P.at] || []).forEach(function (l) { c!.beginPath(); c!.moveTo(l[0][0], l[0][1]); l.forEach(function (q: number[], i: number) { var n = l[i + 1] || q; c!.quadraticCurveTo(q[0], q[1], (q[0] + n[0]) / 2, (q[1] + n[1]) / 2); }); c!.stroke(); });
+    if (P.laser && trail.length) { for (var i = 1; i < trail.length; i++) { var a = 1 - (now - trail[i][2]) / 420; if (a <= 0) continue; c!.strokeStyle = "rgba(255,45,60," + a * 0.38 + ")"; c!.lineWidth = 6 * a; c!.beginPath(); c!.moveTo(trail[i - 1][0], trail[i - 1][1]); c!.lineTo(trail[i][0], trail[i][1]); c!.stroke(); } var q = trail[trail.length - 1], g = c!.createRadialGradient(q[0], q[1], 0, q[0], q[1], 14); g.addColorStop(0, "#ff8a93"); g.addColorStop(0.3, "#ff3b4a"); g.addColorStop(0.42, "rgba(255,50,66,.32)"); g.addColorStop(1, "rgba(255,40,60,0)"); c!.fillStyle = g; c!.fillRect(q[0] - 14, q[1] - 14, 28, 28); }
+  }
+  function loop() { if (!P) return; cancelAnimationFrame(P.raf!); var on = P.tpl === "scene" && window.HubAmbience; P.sc!.hidden = !on; if (on && !P.play) P.play = HubAmbience.scenes[P.scene || HubAmbience.id() || "galaxy"].make(SW, SH); if (!on && !P.laser) return; var l = 0; (function f(t) { if (!P) return; if (P.play && on && t - l > 32) { l = t; P.play((P.sc! as HTMLCanvasElement).getContext("2d"), t / 1000 + 20); } if (P.laser) paint(); P.raf = requestAnimationFrame(f); })(performance.now()); }
+  /* ---------- the speaker window: this slide, the next, the notes and a clock ---------- */
+  function speaker() {
+    if (P.win && !P.win.closed) { P.win.focus(); return; } P.winAt = Date.now(); var w = window.open("", "hub-speaker", "popup,width=1120,height=700"); if (!w) return say("Allow pop-ups for this site to see your speaker notes."); P.win = w; var d = w.document, r = document.documentElement; d.open(); d.write("<!doctype html><html><head><meta charset='utf-8'><title>Speaker notes</title></head><body></body></html>"); d.close(); ([] as Attr[]).forEach.call(r.attributes, function (a) { d.documentElement.setAttribute(a.name, a.value); });
+    ([] as HTMLElement[]).forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) { var n = d.createElement("link"); n.rel = "stylesheet"; n.href = (l as HTMLAnchorElement).href; d.head.appendChild(n); }); var st = d.createElement("style"); st.textContent = SLIDE + "html,body{margin:0;height:100%;overflow:hidden}body{--acc:var(--hi,#4dabf7);background:#121317!important;color:#f5f5f7!important;font:15px var(--f-body,system-ui);display:grid;grid-template-columns:3fr 2fr;grid-template-rows:minmax(0,1fr) auto;gap:18px;padding:18px;box-sizing:border-box}.l,.r{min-height:0;display:flex;flex-direction:column;gap:12px}.v{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;width:100%}.r .v{opacity:.85}small{color:#9a9ca6;font-weight:650}textarea{flex:1;min-height:90px;resize:none;border:1px solid #33353d!important;border-radius:14px;background:#1b1c22!important;color:#fff!important;padding:16px 18px;font:20px/1.5 var(--f-body,system-ui)!important;outline:none}textarea:focus{border-color:#7a7d88!important}.b{grid-column:1/-1;display:flex;align-items:center;gap:12px}.b b{font-size:32px;font-variant-numeric:tabular-nums;margin-right:auto}.b button{height:52px;min-width:110px;border:0;border-radius:14px;background:#2a2c34;color:#fff;font:650 16px var(--f-body,system-ui);cursor:pointer}.b .n{background:#fff;color:#111;min-width:190px}"; d.head.appendChild(st);
+    d.body.innerHTML = '<div class="l"><small id="c"></small><div class="v" id="a"></div></div><div class="r"><small>Next</small><div class="v" id="n"></div><textarea id="t" class="ta-plain" placeholder="What you want to say on this slide"></textarea></div><div class="b"><b id="k">0:00</b><small id="h"></small><button id="z">Reset clock</button><button id="p">Back</button><button class="n" id="x">Next</button></div>';
+    var $ = function <E extends HTMLElement = HTMLElement>(i: string): E { return d.getElementById(i) as E; }; $("p").onclick = function () { act("prev"); }; $("x").onclick = function () { act("next"); }; $("z").onclick = function () { if (P) P.t0 = Date.now(); }; $("t").addEventListener("input", function () { if (!P) return; P.o.notes[P.slides![P.at].key!] = (($("t")) as HTMLInputElement).value; clearTimeout(P.sv); P.sv = setTimeout(function () { if (P) { P.o.save(P.o.notes); tell(); } }, 500); });
+    w.addEventListener("keydown", function (e) { if ((e.target! as HTMLElement).tagName === "TEXTAREA") return; keys(e); }); w.setInterval(function () { if (!P) return; var s = Math.floor((Date.now() - P.t0!) / 1000); $("k").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); $("h").textContent = new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); }, 500); setTimeout(side, 250); w.addEventListener("resize", side);
+  }
+  function side() { if (!P || !P.win || P.win.closed) return; var d = P.win.document, a = d.getElementById("a"), n = d.getElementById("n"), t = d.getElementById("t") as HTMLInputElement; if (!a) return; a.replaceChildren(d.adoptNode(mini(P.at, a.clientWidth))); settle(a.firstChild); n.replaceChildren(); if (P.at < P.slides!.length - 1) { n.appendChild(d.adoptNode(mini(P.at + 1, n.clientWidth))); settle(n.firstChild); } d.getElementById("c").textContent = "Slide " + (P.at + 1) + " of " + P.slides!.length; if (d.activeElement !== t || t._k !== P.at) { t.value = P.o.notes[P.slides![P.at].key!] || ""; t._k = P.at; } }
+  /* pages from the page editor: drawn already */
+  function play(o: PlayOptions) { if (P) return; css(); P = { o: o, at: 0, sub: 0, ink: {}, tpl: "clean", dark: false, steps: false, pages: true, pr: (({ title: o.title })), lv: {}, slides: o.pages.map(function (q) { return { kind: "page", key: q.key, title: esc(q.title || ""), paint: q.paint }; }) }; P.from = P.slides![o.at || 0]; go(); }
+  window.HubPresent = { css: css, start: start, play: play, svg: svg, act: act, on: function () { return !!(P && P.el); } };
+})();

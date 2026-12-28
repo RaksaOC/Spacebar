@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { currentUser } from "@/server/auth/auth";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { MAX_ALL, MAX_LINKS, MAX_PIC, MAX_WAITING, PICS, type State, WAIT, find, links, phoneBase, wait, wake } from "@/server/phone/phone";
+import { currentUser } from "@/backend/auth/auth";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { MAX_ALL, MAX_LINKS, MAX_PIC, MAX_WAITING, PICS, type State, WAIT, find, links, phoneBase, wait, wake } from "@/backend/phone/phone";
 
 /* A phone as a remote for the open note. The workspace asks for a link and shows it as a QR code; whoever scans it can send photos and
    text to that note and turn slides, without signing in. The link is random, belongs to one signed-in person and dies 30 minutes after

@@ -1,21 +1,22 @@
 import { randomBytes } from "node:crypto";
-import { currentUser } from "@/server/auth/auth";
-import { publish, noteRoom } from "@/server/core/bus";
-import { getDb } from "@/server/core/db";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { cleanHtml } from "@/server/notes/note-html";
-import { cleanBoard } from "@/server/notes/note-board";
-import { MAX_FILES } from "@/server/files/files";
-import { openFile } from "@/server/files/user-files";
-import { copyLesson } from "@/server/lessons/lesson";
-import { copyOf, getBook, saveBook } from "@/server/sheets/sheets";
-import { asHtml, getBoard, keyOf, saveBoard } from "@/server/tasks/tasks";
-import { history, MAX_NOTE, newId, put, putNote, type Note } from "@/server/notes/notes";
-import { did, titleOf } from "@/server/notes/project";
-import { askFirst, type File, NOTE, PIC_TYPES, asText, keepPic, mine, notePics, onlyShown, reach, readNote, shareOf, shown } from "@/server/notes/share";
+import { currentUser } from "@/backend/auth/auth";
+import { publish, noteRoom } from "@/backend/core/bus";
+import { getDb } from "@/backend/core/db";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { cleanHtml } from "@/backend/notes/note-html";
+import { cleanBoard } from "@/backend/notes/note-board";
+import { MAX_FILES } from "@/backend/files/files";
+import { openFile } from "@/backend/files/user-files";
+import { copyLesson } from "@/backend/lessons/lesson";
+import { copyOf, getBook, saveBook } from "@/backend/sheets/sheets";
+import { asHtml, getBoard, keyOf, saveBoard } from "@/backend/tasks/tasks";
+import { history, MAX_NOTE, newId, put, putNote } from "@/backend/notes/notes";
+import { did, titleOf } from "@/backend/notes/project";
+import { askFirst, type File, NOTE, PIC_TYPES, asText, keepPic, mine, notePics, onlyShown, reach, readNote, shareOf, shown } from "@/backend/notes/share";
+import type { Note } from "@/models/note";
 
 /* Links to a note, to read or (if its owner says so) to edit: /s/<id> (public/share.html) reads GET ?id= here. "<id>.<note>" is one note
-   or file of a shared project (app/api/share/project has the project itself). Who gets in is decided by reach() in src/server/notes/share.ts;
+   or file of a shared project (app/api/share/project has the project itself). Who gets in is decided by reach() in src/backend/notes/share.ts;
    for anyone else the answer is 403 "private" and the page offers to ask. Inviting people and asking: app/api/share/people.
    A link only remembers whose note it is. What it shows is the note as last synced, so edits show up by themselves, and
    a deleted or trashed note stops showing. Nothing about the owner is given out.
@@ -82,7 +83,7 @@ export async function PUT(req: Request): Promise<Response> {
   if (b.rev !== got.rev) return json(asText(got.note, got.rev), 409);
   const n: Note = { ...got.note, title: b.title.replace(/\s+/g, " ").trim().slice(0, 300), html: onlyShown(s.s, got.note.html, cleanHtml(b.html)), updated: Date.now() };
   if (b.boards && typeof b.boards === "object") { // the canvases they drew on: only ones that are in the note
-    const boards: Record<string, unknown> = { ...(got.note.boards ?? {}) };
+    const boards: NonNullable<Note["boards"]> = { ...(got.note.boards ?? {}) };
     for (const [k, v] of Object.entries(b.boards).slice(0, 50)) if (NOTE.test(k) && n.html.includes(`data-board="${k}"`)) { const d = cleanBoard(v); if (!d) return json({ error: "bad request" }, 400); boards[k] = d; }
     n.boards = boards;
   }
@@ -122,7 +123,7 @@ export async function POST(req: Request): Promise<Response> {
       const id = newId(); html = html.replaceAll(`data-file="${p.id}"`, `data-file="${id}"`);
       db.prepare("INSERT INTO files (id, user_id, name, type, folder, size, created, data) VALUES (?, ?, ?, ?, '', ?, ?, ?)").run(id, user.id, "Picture", p.type, p.data.length, now, p.data);
     }
-    const n: Note = { id: newId(), title: got.note.title, html, subject: "", folder: "", tags: [], pinned: false, created: now, updated: now, trashed: 0, ...(got.note.kind === "canvas" || got.note.kind === "deck" ? { kind: got.note.kind } : {}), ...(got.note.boards ? { boards: got.note.boards } : {}) };
+    const n: Note = { id: newId(), title: got.note.title, html, subject: "", folder: "", tags: [], pinned: false, created: now, updated: now, trashed: 0, ...(got.note.kind === "canvas" || got.note.kind === "deck" ? { kind: got.note.kind } : {}), ...(got.note.boards ? { boards: got.note.boards } : {}), ...(got.note.free ? { free: 1 } : {}) };
     if (!putNote(user.id, n)) return json({ error: "storage full" }, 413);
     if (n.kind === "deck") { const d = db.prepare("SELECT value FROM kv WHERE user_id = ? AND key = ?").get(s.user_id, `hub-deck-${s.note_id}`) as { value: string | null } | undefined; if (d?.value && !put(user.id, { [`hub-deck-${n.id}`]: JSON.parse(d.value) })) return json({ error: "storage full" }, 413); }
     publish(`u:${user.id}`, { t: "files" });

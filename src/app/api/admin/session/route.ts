@@ -1,5 +1,5 @@
-import { adminFace, adminLogin, adminLogout, currentAdmin } from "@/server/admin/admin";
-import { json, limit, originAllowed, rateLimited } from "@/server/core/guard";
+import { adminFace, adminLogin, adminLogout, currentAdmin } from "@/backend/admin/admin";
+import { json, limit, originAllowed, rateLimited } from "@/backend/core/guard";
 
 /* The admin's own sign-in, apart from the users' accounts. GET who is in, POST { email, password } in, DELETE out. */
 export const dynamic = "force-dynamic";

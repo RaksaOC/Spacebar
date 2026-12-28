@@ -1,9 +1,9 @@
-import { currentUser } from "@/server/auth/auth";
-import { here, left, noteRoom, people, subscribe, visit, type Msg } from "@/server/core/bus";
-import { json, limit, originAllowed, visitorOf } from "@/server/core/guard";
-import { NOTE_ID } from "@/server/notes/notes";
-import { did, others, projectShares, treeOf } from "@/server/notes/project";
-import { reach, shareOf } from "@/server/notes/share";
+import { currentUser } from "@/backend/auth/auth";
+import { here, left, noteRoom, people, subscribe, visit, type Msg } from "@/backend/core/bus";
+import { json, limit, originAllowed, visitorOf } from "@/backend/core/guard";
+import { NOTE_ID } from "@/backend/notes/notes";
+import { did, others, projectShares, treeOf } from "@/backend/notes/project";
+import { reach, shareOf } from "@/backend/notes/share";
 
 /* What changes, as it happens (server-sent events), and who is in a shared note.
    GET  ?c=<page id>            my account: { t: "keys" } something was saved elsewhere, { t: "files" }, { t: "who" }, { t: "agent" }

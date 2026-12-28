@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { currentUser, type User } from "@/server/auth/auth";
-import { noteRoom, publish } from "@/server/core/bus";
-import { getDb } from "@/server/core/db";
-import { json, limit, originAllowed, take } from "@/server/core/guard";
-import { NOTE, reach, readNote } from "@/server/notes/share";
+import { currentUser } from "@/backend/auth/auth";
+import { noteRoom, publish } from "@/backend/core/bus";
+import { getDb } from "@/backend/core/db";
+import { json, limit, originAllowed, take } from "@/backend/core/guard";
+import { NOTE, reach, readNote } from "@/backend/notes/share";
+import type { User } from "@/models/account";
 
 export const dynamic = "force-dynamic";
 

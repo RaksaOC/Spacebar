@@ -21,3 +21,10 @@ public/offline.json
 # the desktop app: its packages and the installers it builds
 desktop/node_modules/
 desktop/dist/
+desktop/build/
+desktop/.cache/
+
+# built from src/frontend by scripts/frontend.mts
+public/features/
+public/shared/
+public/sw.js

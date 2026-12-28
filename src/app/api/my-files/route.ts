@@ -1,11 +1,11 @@
-import { currentUser } from "@/server/auth/auth";
-import { publish } from "@/server/core/bus";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { dropFile, FILE_ID, keepFile, listFiles, maxOne, metaOf, openFile, setMeta } from "@/server/files/user-files";
-import { spaceOf } from "@/server/files/space";
+import { currentUser } from "@/backend/auth/auth";
+import { publish } from "@/backend/core/bus";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { dropFile, FILE_ID, keepFile, listFiles, maxOne, metaOf, openFile, setMeta } from "@/backend/files/user-files";
+import { spaceOf } from "@/backend/files/space";
 
-/* The files of the person who is signed in, for all their devices (src/server/files/user-files.ts, public/shared/core/file-store.js).
-   GET             { files, used, max, by, one }     GET ?id=   what is in one. used, max and by are all of their storage (src/server/files/space.ts)
+/* The files of the person who is signed in, for all their devices (src/backend/files/user-files.ts, src/frontend/shared/core/file-store.ts).
+   GET             { files, used, max, by, one }     GET ?id=   what is in one. used, max and by are all of their storage (src/backend/files/space.ts)
    PUT             body = the file, header x-file = what it is (JSON, URI-encoded: names stay out of the address)
    PATCH { … }     its name, folder or bin changed        DELETE { id }   gone for good
    The header x-page says which page did it, so that one doesn't fetch its own change. */

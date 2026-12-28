@@ -12,8 +12,9 @@ const fileOf = (page: string) => `/${page === "lessons" ? "index" : page}.html`;
 
 /* Every script and stylesheet used to sit at the top (/notes.js). A page that was already open when they moved still asks for the old address
    the first time it needs a part, so each one goes on to where the file is now. New code never uses these: they can go once March 2027 is over. */
-const MOVED = ["features", "shared"].flatMap((top) => readdirSync(path.join(process.cwd(), "public", top), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !f.parentPath.endsWith("notes/app") && !f.name.startsWith("."))
-  .map((f) => ({ source: `/${f.name}`, destination: `/${path.relative(path.join(process.cwd(), "public"), path.join(f.parentPath, f.name))}`, permanent: false })));
+const FRONTEND = path.join(process.cwd(), "src", "frontend");
+const MOVED = ["features", "shared"].flatMap((top) => readdirSync(path.join(FRONTEND, top), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !f.parentPath.endsWith("notes/app") && !f.name.startsWith(".") && !f.name.endsWith(".d.ts"))
+  .map((f) => { const name = f.name.replace(/\.ts$/, ".js"); return { source: `/${name}`, destination: `/${path.relative(FRONTEND, path.join(f.parentPath, name))}`, permanent: false }; }));
 
 const config: NextConfig = {
   poweredByHeader: false,
@@ -41,7 +42,7 @@ const config: NextConfig = {
       ...["/admin", "/admin.html", "/admin/note"].map((source) => ({ source, headers: shared.map((h) => (h.key === "Content-Security-Policy" ? { ...h, value: `${h.value}; frame-ancestors ${source === "/admin/note" ? "'self'" : "'none'"}` } : h)) })),
       /* saying yes to an agent, and signing in: never inside another page */
       ...["/connect", "/connect.html", "/login", "/login.html"].map((source) => ({ source, headers: [...shared.map((h) => (h.key === "Content-Security-Policy" ? { ...h, value: "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } : h)), { key: "X-Frame-Options", value: "DENY" }] })),
-      /* a lesson runs here, with whatever code is in it: no origin, so no way to the app, its storage or the account (lesson-boot.js), and it
+      /* a lesson runs here, with whatever code is in it: no origin, so no way to the app, its storage or the account (lesson-boot.ts), and it
          can only load things from this site and the maths. Without an origin even this site's own modules, fonts and styles count as someone else's */
       { source: "/lesson-frame.html", headers: [{ key: "Content-Security-Policy", value: "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals; default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; frame-src https://www.youtube-nocookie.com; form-action 'none'; base-uri 'none'; frame-ancestors 'self'" }, { key: "Referrer-Policy", value: "no-referrer" }] },
       ...["/lab3d/:path*", "/assets/:path*", "/features/:path*", "/shared/:path*", "/viewers/:path*"].map((source) => ({ source, headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] })),

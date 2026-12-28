@@ -20,9 +20,9 @@ VOLUME /data
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
-# to add an admin: docker exec -it <container> node scripts/admin-add.mjs
-COPY --from=build --chown=node:node /app/scripts/admin-add.mjs ./scripts/admin-add.mjs
-COPY --from=build --chown=node:node /app/src/server/auth/password.mjs ./src/server/auth/password.mjs
+# to add an admin: docker exec -it <container> node scripts/admin-add.mts
+COPY --from=build --chown=node:node /app/scripts/admin-add.mts ./scripts/admin-add.mts
+COPY --from=build --chown=node:node /app/src/backend/auth/password.ts ./src/backend/auth/password.ts
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

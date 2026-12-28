@@ -57,7 +57,7 @@ Any lesson becomes a game. Duel one friend, or sit down with up to 40 for Last H
 
 ## For developers
 
-Plain HTML, CSS and JavaScript in the browser, with a small [Next.js](https://nextjs.org) and TypeScript server around it. Accounts and notes live in SQLite. The 3D is WebGL and Three.js. No front-end framework, no build step for the pages.
+TypeScript all through: plain HTML, CSS and small scripts in the browser, with a [Next.js](https://nextjs.org) server around them. Accounts and notes live in SQLite. The 3D is WebGL and Three.js. No front-end framework.
 
 You need Node 22 or newer.
 
@@ -73,11 +73,12 @@ Open http://localhost:3100. Everything but the AI works without a key; `.env.exa
 
 | Folder | What is in it |
 |---|---|
-| `public/` | What the browser gets: one HTML file per page, and a folder per feature |
+| `src/frontend/` | What runs in the browser: a folder per feature, and what they share |
+| `src/backend/` | The work on the server: notes, lessons, accounts, files, battle |
+| `src/models/` | What a note, a lesson, a file or a task is, for both sides |
 | `src/app/api/` | The routes |
-| `src/server/` | The work behind them: notes, lessons, accounts, battle |
-| `src/bundles/` | Sources of the 3D and the file viewers |
-| `desktop/` | The desktop app: a small Electron window around the live site. A tag like `v1.0.0` builds its installers |
+| `public/` | One HTML file per page, and pictures |
+| `desktop/` | The desktop app (Electron). Without an account everything runs and stays on the computer; signed in it shows the live site and syncs. A tag like `v1.0.0` builds its installers |
 
 Merging to `main` builds a Docker image and puts it live.
 

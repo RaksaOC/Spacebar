@@ -1,5 +1,5 @@
-import { endSession, sessionCookies } from "@/server/auth/auth";
-import { json, limit, originAllowed } from "@/server/core/guard";
+import { endSession, sessionCookies } from "@/backend/auth/auth";
+import { json, limit, originAllowed } from "@/backend/core/guard";
 
 /* Sign out here: the session is deleted on the server and the cookie cleared. What's on this device stays. */
 export const dynamic = "force-dynamic";

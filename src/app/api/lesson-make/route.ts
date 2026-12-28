@@ -1,17 +1,17 @@
-import { currentUser } from "@/server/auth/auth";
-import { json, refuse } from "@/server/core/guard";
-import { type Lesson } from "@/server/lessons/lesson";
-import { PROMPTS, type Step } from "@/server/lessons/lesson-guide";
-import { aiReady, streamAI, type Content, type Part } from "@/server/ai/llm";
-import { QUICK, WRITER, WRITER_ALSO } from "@/server/ai/models";
-import { aiUse } from "@/server/ai/usage";
-import { type Json, ROOM, SHAPE, bare, cut, faults, parse, read, rescue, withDemos } from "@/server/lessons/lesson-answers";
+import { currentUser } from "@/backend/auth/auth";
+import { json, refuse } from "@/backend/core/guard";
+import { PROMPTS, type Step } from "@/backend/lessons/lesson-guide";
+import { aiReady, streamAI, type Content, type Part } from "@/backend/ai/llm";
+import { QUICK, WRITER, WRITER_ALSO } from "@/backend/ai/models";
+import { aiUse } from "@/backend/ai/usage";
+import { type Json, ROOM, SHAPE, bare, cut, faults, parse, read, rescue, withDemos } from "@/backend/lessons/lesson-answers";
+import type { Lesson } from "@/models/lesson";
 
-/* Studio's AI for lessons (public/features/lessons/lesson-make.js and the block editor). POST { step, … } -> JSON, one step at a time:
+/* Studio's AI for lessons (src/frontend/features/lessons/lesson-make.ts and the block editor). POST { step, … } -> JSON, one step at a time:
    outline { text, wish, pages }     the plan, from the text of a document
    chapter { text, wish, outline, i, pages }    its blocks            quiz { text, title } its questions and recap          exam { text }
    edit    { what, block, quiz, title, chapter }    what comes in the place of one block
-   pages: small pictures of pages, [{ n, data }], jpeg as base64. What comes back has been checked (lesson-format.js): what doesn't pass is sent back to the AI
+   pages: small pictures of pages, [{ n, data }], jpeg as base64. What comes back has been checked (lesson-format.ts): what doesn't pass is sent back to the AI
    once, with the reasons, and left out if it is still wrong. An answer can take a minute, so spaces are sent while it is being written. */
 export const dynamic = "force-dynamic";
 

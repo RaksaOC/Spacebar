@@ -1,8 +1,8 @@
-import { currentUser } from "@/server/auth/auth";
-import { left, monthly, resets, spent, used } from "@/server/ai/credits";
-import { json, limit } from "@/server/core/guard";
+import { currentUser } from "@/backend/auth/auth";
+import { left, monthly, resets, spent, used } from "@/backend/ai/credits";
+import { json, limit } from "@/backend/core/guard";
 
-/* How much AI this account has left this month (src/server/ai/credits.ts). */
+/* How much AI this account has left this month (src/backend/ai/credits.ts). */
 export const dynamic = "force-dynamic";
 export function GET(req: Request): Response {
   const slow = limit(req, "credits", 60); if (slow) return slow;
