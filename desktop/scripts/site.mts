@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url"; // Windows takes no plain path in import()
 import type { Site } from "../src/models.ts";
 
 const HERE = path.join(import.meta.dirname, ".."), ROOT = path.join(HERE, ".."), PUBLIC = path.join(ROOT, "public"), OUT = path.join(HERE, "build", "site"), CACHE = path.join(HERE, ".cache");
@@ -23,7 +24,7 @@ if (!pages.includes("shared/core/sync.js")) throw new Error("The pages aren't bu
 
 /* ---------- addresses and headers, as the site has them ---------- */
 process.chdir(ROOT); // next.config.ts reads the folders it is started in
-const config = (await import(path.join(ROOT, "next.config.ts"))).default as import("next").NextConfig;
+const config = (await import(pathToFileURL(path.join(ROOT, "next.config.ts")).href)).default as import("next").NextConfig;
 const rewrites = await config.rewrites!(), before = Array.isArray(rewrites) ? rewrites : (rewrites.beforeFiles ?? []);
 const site: Site = { pages: {}, headers: [], fonts: {} };
 for (const r of before) if (!r.source.includes(":") && pages.includes(r.destination.slice(1))) site.pages[r.source] = r.destination;
