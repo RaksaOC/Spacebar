@@ -37,6 +37,12 @@ export interface ToolContext {
   _raw?: Uint8Array<any>;
   pass?: string;
   _n?: number;
+  /** the first page is taller than wide */
+  _tall?: boolean;
+  /** a few pages as files of their own, by which pages */
+  _few?: Map<string, Promise<Uint8Array>>;
+  /** the page each box of a form is on */
+  _at?: Record<string, number>;
   pick?: (a0?: any, a1?: any, a2?: boolean, a3?: HTMLInputElement | HTMLElement) => any;
   _pic?: Promise<any>;
   decode?: (a0?: any) => any;
