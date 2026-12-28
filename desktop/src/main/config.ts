@@ -6,6 +6,8 @@ import { app, shell } from "electron";
 export const ROOT = path.join(__dirname, "..");
 export const APP = new URL((!app.isPackaged && process.env.SPACEBAR_URL) || "https://app.spacebar.chanraksa.com").origin;
 export const RELEASES = "https://github.com/RaksaOC/Spacebar/releases/latest";
+/** The Mac app for this Mac, straight from the newest release. */
+export const DMG = `${RELEASES}/download/Spacebar-mac-${process.arch === "arm64" || app.runningUnderARM64Translation ? "arm64" : "x64"}.dmg`;
 /** A run of the checks: it leaves the computer alone (no shortcut, no spacebar:// links, no window in front of someone's work). */
 export const TEST = !app.isPackaged && !!process.env.SPACEBAR_TEST;
 export const MAC = process.platform === "darwin";

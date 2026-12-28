@@ -14,6 +14,7 @@ next-env.d.ts
 __pycache__/
 # made by scripts/offline-list.mjs before each build
 public/offline.json
+public/version.json
 
 # accounts database (local runs; on the server it lives in the DATA_DIR volume)
 .data/

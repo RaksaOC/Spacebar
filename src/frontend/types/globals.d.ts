@@ -1913,6 +1913,7 @@ declare global {
     paint: () => void;
     close: (id: string) => void;
     open: () => any[];
+    end: (el: HTMLElement) => void;
     go: (id: string) => void;
     make: () => void;
   }

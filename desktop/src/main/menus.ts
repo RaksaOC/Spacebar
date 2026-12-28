@@ -3,7 +3,7 @@ import path from "node:path";
 import { app, ipcMain, Menu, nativeImage, Tray } from "electron";
 import { APP, MAC, offlinePage, ours, outside, QUICK, ROOT } from "./config";
 import { state } from "./state";
-import { updates } from "./updates";
+import { update, updates } from "./updates";
 import { front, newNote, open } from "./windows";
 
 export function menus(): void {
@@ -31,5 +31,7 @@ export function listen(): void {
     if (MAC) tray.setTitle(t, { fontType: "monospacedDigit" }); else tray.setToolTip(t ? `Spacebar, ${t} left` : "Spacebar");
   });
   ipcMain.on("local", (e) => { e.returnValue = state.local && !!e.senderFrame && ours(e.senderFrame.url); });
+  ipcMain.handle("update", (e) => (e.senderFrame && ours(e.senderFrame.url) ? state.update : ""));
+  ipcMain.on("update-go", (e) => { if (e.senderFrame && ours(e.senderFrame.url)) update(); });
   ipcMain.on("home", (e) => { if (e.senderFrame && e.senderFrame.url === offlinePage) e.sender.loadURL(`${APP}/projects`); });
 }

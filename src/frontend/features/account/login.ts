@@ -43,18 +43,19 @@ interface SendBox {
   function focus() { var i = M.querySelector<HTMLInputElement>("input:not([value]),input"); if (i && matchMedia("(hover:hover)").matches) (i.value ? M.querySelectorAll("input")[1] || i : i).focus(); }
   function para() { var p = el("p"); ([] as unknown[]).forEach.call(arguments, function (x: any) { p.appendChild(((x.nodeType ? x : document.createTextNode(x as string)) as Node)); }); return p; }
   var G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
-  function withGoogle() { if (!google) return; var a = el("a", "keycap l k2"); a.href = "/api/auth/login?next=" + encodeURIComponent(next); a.innerHTML = G + "Continue with Google"; (add as any)(M, a, el("div", "or", "or")); }
+  /* under the form: "or", and Google */
+  function orGoogle() { if (!google) return null; var a = el("a", "keycap l k2"); a.href = "/api/auth/login?next=" + encodeURIComponent(next); a.innerHTML = G + "Continue with Google"; return (add as any)(el("div"), el("div", "or", "or"), a); }
 
   function signIn() {
-    page("Sign in"); withGoogle();
-    (add as any)(M, form([["email", "Email", "email", "username"], ["password", "Password", "password", "current-password"]], "Sign in", function (v: any) { return send({ do: "in", email: v.email, password: v.password }).then(done); }),
+    page("Sign in");
+    (add as any)(M, form([["email", "Email", "email", "username"], ["password", "Password", "password", "current-password"]], "Sign in", function (v: any) { return send({ do: "in", email: v.email, password: v.password }).then(done); }), orGoogle(),
       (links as any)(mail ? link("Forgot password?", forgot) : null, mail ? link("Create an account", signUp) : null)); focus();
   }
   function signUp() {
-    page("Create an account"); withGoogle(); var last: SendBox;
+    page("Create an account"); var last: SendBox;
     var again = function () { return send({ do: "up", email: last.email, name: last.name, password: last.password }); };
     var legal = el("p", "legal"); [["By going on you agree to the "], ["Terms", "/terms"], [" and "], ["Privacy", "/privacy"], [" pages."]].forEach(function (x) { if (!x[1]) return legal.appendChild(document.createTextNode(x[0])); var a = el("a", "", x[0]); a.href = x[1]; a.target = "_blank"; legal.appendChild(a); });
-    (add as any)(M, form([["name", "Name", "text", "name"], ["email", "Email", "email", "username"], ["password", "Password, 8 characters or more", "password", "new-password"]], "Create account", function (v: any) { last = v; return again().then(function (j) { code(j.id, v.email, again); }); }), (links as (...a: unknown[]) => unknown)((((link)))("I have an account", signIn)), legal); focus();
+    (add as any)(M, form([["name", "Name", "text", "name"], ["email", "Email", "email", "username"], ["password", "Password, 8 characters or more", "password", "new-password"]], "Create account", function (v: any) { last = v; return again().then(function (j) { code(j.id, v.email, again); }); }), orGoogle(), (links as (...a: unknown[]) => unknown)((((link)))("I have an account", signIn)), legal); focus();
   }
   function code(id: any, to: string | number | null | undefined, again: () => Promise<any>) {
     page("Check your email", (para as any)("We sent a code to ", el("b", "", to))); var i = el("input", "code"), l = el("label"); i.name = "code"; i.required = true; i.inputMode = "numeric"; i.autocomplete = "one-time-code"; i.maxLength = 7; i.setAttribute("aria-label", "The 6 digits from the email");
