@@ -15,7 +15,7 @@ import https from "node:https";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import type { Duplex, Readable } from "node:stream";
-import { net, session } from "electron";
+import { app, net, session } from "electron";
 import { canFrame } from "../../../src/backend/core/frame";
 import { fetchPage, fetchPicture } from "../../../src/backend/core/net";
 import { picturesOf } from "../../../src/backend/notes/pictures";
@@ -45,7 +45,7 @@ async function file(folder: string, name: string, q: Ask, headers: Record<string
   const root = path.join(HERE, folder), at = path.join(root, path.normalize(`/${name}`));
   if (name.includes("\0") || !at.startsWith(root + path.sep)) return none();
   const size = await fs.promises.stat(at).then((s) => (s.isFile() ? s.size : -1), () => -1); if (size < 0) return none();
-  const h: Record<string, string> = { "content-type": TYPES[path.extname(at).slice(1).toLowerCase()] ?? "application/octet-stream", "x-content-type-options": "nosniff", "accept-ranges": "bytes", ...headers };
+  const h: Record<string, string> = { "content-type": TYPES[path.extname(at).slice(1).toLowerCase()] ?? "application/octet-stream", "x-content-type-options": "nosniff", "accept-ranges": "bytes", ...(at.endsWith(".html") ? {} : { "cache-control": "private, max-age=31536000, immutable" }), ...headers };
   const part = /^bytes=(\d*)-(\d*)$/.exec(q.headers.range ?? ""); let from = 0, to = size - 1, status = 200;
   if (part && (part[1] || part[2])) {
     if (part[1]) { from = +part[1]; if (part[2]) to = Math.min(to, +part[2]); } else from = Math.max(0, size - +part[2]);
@@ -126,7 +126,7 @@ function certificate(names: string[]): { key: string; cert: string } {
   const alt = der(0x30, oid("551d11"), der(4, der(0x30, ...names.map((n) => der(0x82, Buffer.from(n))))));
   const body = der(0x30, der(0xa0, der(2, Buffer.from([2]))), der(2, Buffer.concat([Buffer.from([1]), randomBytes(15)])), how, who, der(0x30, day(-2), day(365)), who, publicKey.export({ type: "spki", format: "der" }), der(0xa3, der(0x30, alt)));
   const all = der(0x30, body, how, der(3, Buffer.from([0]), sign("sha256", body, privateKey)));
-  return { key: privateKey.export({ type: "pkcs8", format: "pem" }) as string, cert: `-----BEGIN CERTIFICATE-----\n${all.toString("base64").replace(/.{64}/g, "$&\n")}\n-----END CERTIFICATE-----\n` };
+  return { key: privateKey.export({ type: "pkcs8", format: "pem" }) as string, cert: `-----BEGIN CERTIFICATE-----\n${all.toString("base64").match(/.{1,64}/g)!.join("\n")}\n-----END CERTIFICATE-----\n` };
 }
 const print = (pem: string): string => createHash("sha256").update(Buffer.from(pem.replace(/-----[^-]+-----|\s/g, ""), "base64")).digest("hex");
 
@@ -145,10 +145,18 @@ async function start(): Promise<string> {
 }
 let rule: Promise<string> | null = null;
 
+/** The site has files by the same names: one kept from here must
+    not turn up there, nor one of an older app here. */
+async function tidy(local: boolean): Promise<void> {
+  const at = path.join(app.getPath("userData"), "kept.txt"), had = await fs.promises.readFile(at, "utf8").catch(() => ""), now = local ? `${app.getVersion()} ${fs.statSync(path.join(HERE, "site.json")).mtimeMs}` : ""; if (had === now) return;
+  await session.defaultSession.clearCache(); await fs.promises.writeFile(at, now).catch(() => { /* cleared again next time */ });
+}
+
 /** On this computer, or with the account? Switches when that changed, and says whether it did. */
 export async function settle(): Promise<boolean> {
   const ses = session.defaultSession, local = !DEV && !(await ses.cookies.get({ url: APP })).some((c) => COOKIE.test(c.name));
   if (local === state.local) return false; state.local = local;
+  await tidy(local);
   if (local) await ses.clearStorageData({ origin: APP, storages: ["serviceworkers"] }); // the site's own copy for offline would answer first
   await ses.setProxy(local ? { mode: "pac_script", pacScript: await (rule ??= start()) } : { mode: "system" });
   return true;

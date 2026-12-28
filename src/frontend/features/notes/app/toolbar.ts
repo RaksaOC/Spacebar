@@ -44,8 +44,9 @@ NotesApp.part(function (App) {
   /* when the bar is too narrow, whole groups move (last first) into the ... menu */
   function fitToolbar() {
     var tb = $("#toolbar"); if (!tb || !tb.offsetParent) return;
-    var gs = $$(".tb-g", tb); gs.forEach(function (x) { x.hidden = false; });
+    var gs = $$(".tb-g", tb); gs.forEach(function (x) { x.hidden = false; }); tb.classList.remove("tight");
     if (!small()) for (var i = gs.length - 1; i >= 1 && tb.scrollWidth > tb.clientWidth + 1; i--) gs[i].hidden = true;
+    tb.classList.toggle("tight", !small() && tb.scrollWidth > tb.clientWidth + 1);
     $("#more-btn").classList.toggle("has-ovf", gs.some(function (x) { return x.hidden; }));
   }
   if (window.ResizeObserver) { var tbRO = new ResizeObserver(function () { fitToolbar(); }); tbRO.observe($("#toolbar")); if ($("#tb-type")) tbRO.observe($("#tb-type")); }

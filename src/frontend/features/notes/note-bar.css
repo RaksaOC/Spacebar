@@ -56,7 +56,7 @@ input.ft-size{width:34px;height:28px;border:1px solid transparent;border-radius:
 input.ft-size:hover{border-color:var(--nb)}
 input.ft-size:focus{border-color:var(--acc);background:var(--bg)}
 .sz-menu{padding:6px!important;border-radius:14px!important}
-.sz-menu .menu{min-width:132px;max-height:min(60vh,440px);overflow-y:auto;gap:0;scrollbar-width:thin}
+.sz-menu .menu{min-width:132px;max-height:min(60vh,440px);overflow-y:auto;gap:0}
 .sz-menu .mi{justify-content:flex-start;font-variant-numeric:tabular-nums;font-size:14.5px;padding:10px 14px;border-radius:8px}
 .sz-menu .mi.on{background:var(--surface-2);font-weight:600}
 .sz-menu .mi .sz-tick{margin-left:auto;width:18px;height:18px;opacity:1;color:var(--ink)}
@@ -74,6 +74,7 @@ input.ft-size:focus{border-color:var(--acc);background:var(--bg)}
 .seg sup,.seg sub{font-size:.68em}
 .tb-g{display:inline-flex;align-items:center;gap:2px;flex:none}
 .tb-g[hidden]{display:none}
+.top .toolbar.tight :is(.tb-g[data-g="0"],.tb-type,.tb-type>.dd){flex:0 1 auto;min-width:0}.top .toolbar.tight .ft-sz{flex:none}
 .tb-ovf{display:grid;gap:4px;padding:0 4px 2px}
 .tb-ovf-g{display:flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:9px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .tb-ovf .tb-b{position:relative}

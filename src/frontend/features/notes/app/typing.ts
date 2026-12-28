@@ -417,6 +417,6 @@ NotesApp.part(function (App) {
   var selT: NodeJS.Timeout | number = 0;
   document.addEventListener("selectionchange", function () {
     clearTimeout(selT);
-    selT = setTimeout(function () { if (document.activeElement === App.ed || rangeIn()) { onSel(); if (App.slash) slashCheck(); } }, 60);
+    selT = setTimeout(function () { if (document.activeElement === App.ed || rangeIn()) { onSel(); if (App.slash) slashCheck(); } }, sel()!.isCollapsed ? 180 : 60);
   });
 });
