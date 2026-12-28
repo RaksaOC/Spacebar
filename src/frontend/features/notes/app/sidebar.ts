@@ -406,10 +406,10 @@ NotesApp.part(function (App) {
     if (r) { var k = r.getAttribute("data-k"), id = r.getAttribute("data-id"); if (k === "folder") return { el: r, to: id }; var p = k === "note" ? (App.N[id!] && App.N[id!].folder) : (App.FILES[id!] && App.FILES[id!].folder); var pr = p && $('.tr-fold[data-id="' + p + '"]', treeEl); return { el: pr || null, to: liveFolder(p) === root() ? "" : liveFolder(p) }; }
     return { el: null, to: "" };
   }
-  function dragKinds(e: DragEvent) { var t = ([] as string[]).slice.call(e.dataTransfer!.types || []); return { node: t.indexOf("text/x-node") >= 0, files: t.indexOf("Files") >= 0 }; }
+  function dragKinds(e: DragEvent) { var t = ([] as string[]).slice.call(e.dataTransfer!.types || []); return { node: t.indexOf("text/x-node") >= 0, files: t.indexOf("Files") >= 0, web: App.webDrag(e) }; }
   treeEl.addEventListener("dragover", function (e: DragEvent) {
-    var dk = dragKinds(e); if ((!dk.node && !dk.files) || U.folder === "trash" || qEl.value.trim()) return;
-    e.preventDefault(); e.dataTransfer!.dropEffect = dk.files ? "copy" : "move";
+    var dk = dragKinds(e); if ((!dk.node && !dk.files && !dk.web) || U.folder === "trash" || qEl.value.trim()) return;
+    e.preventDefault(); e.dataTransfer!.dropEffect = dk.files || dk.web ? "copy" : "move";
     var t = dropTarget(e);
     $$(".drop-in", treeEl).forEach(function (x) { if (x !== t.el) x.classList.remove("drop-in"); });
     if (t.el) t.el.classList.add("drop-in");
@@ -417,11 +417,12 @@ NotesApp.part(function (App) {
   });
   treeEl.addEventListener("dragleave", function (e: MouseEvent) { if (!treeEl.contains(e.relatedTarget)) { $$(".drop-in", treeEl).forEach(function (x) { x.classList.remove("drop-in"); }); treeEl.classList.remove("drop-root"); } });
   treeEl.addEventListener("drop", function (e: DragEvent) {
-    var dk = dragKinds(e); if (!dk.node && !dk.files) return;
+    var dk = dragKinds(e); if ((!dk.node && !dk.files && !dk.web) || (dk.web && (U.folder === "trash" || qEl.value.trim()))) return;
     e.preventDefault();
     var t = dropTarget(e);
     $$(".drop-in", treeEl).forEach(function (x) { x.classList.remove("drop-in"); }); treeEl.classList.remove("drop-root"); app.classList.remove("dragging-note", "dropping-files");
     if (dk.files && e.dataTransfer!.files.length) return App.addFiles(e.dataTransfer!.files, t.to!);
+    if (dk.web) return App.dropNew(e.dataTransfer!, t.to || root() || "home");
     var d = null; try { d = JSON.parse(e.dataTransfer!.getData("text/x-node")); } catch (x) {}
     if (d) moveNode(d.k, d.id, t.to);
   });

@@ -2218,17 +2218,20 @@ export interface KEYTOOLState {
         clip = JSON.parse(JSON.stringify(copies));
         doc.items = doc.items.concat(copies); sel = copies.map(function (c: { id: any }) { return c.id; }); commit(); paintProps(); return;
       }
-      if (txt && txt.trim()) {
-        e.preventDefault();
-        var p: CanvasItem = toWorld(W / 2, H / 2) as CanvasItem, ti: CanvasItem = newItem("text", p) as CanvasItem; ti.text = txt.slice(0, 5000); fitText(ti); ti.x -= ti.w / 2; ti.y -= ti.h / 2;
-        doc.items.push(ti); sel = [ti.id]; setTool("select"); commit(); paintProps();
-      }
+      if (txt && txt.trim()) { e.preventDefault(); putText(txt, toWorld(W / 2, H / 2) as CanvasItem); }
     }
+    /* words from somewhere else, with their middle at p */
+    function putText(txt: string, p: CanvasItem) {
+      var ti: CanvasItem = newItem("text", p) as CanvasItem; ti.text = txt.slice(0, 5000); fitText(ti); ti.x -= ti.w / 2; ti.y -= ti.h / 2;
+      doc.items.push(ti); sel = [ti.id]; setTool("select"); commit(); paintProps();
+    }
+    /* words dragged in from a page; a text box takes its own */
+    function wordDrag(e: DragEvent) { return !editing && ([] as string[]).indexOf.call(e.dataTransfer!.types, "text/plain") >= 0 && !(e.target as HTMLElement).closest("input,textarea,[contenteditable=true]"); }
     root.addEventListener("keydown", onKey);
     root.addEventListener("keyup", onKeyUp);
     root.addEventListener("paste", onPaste);
-    root.addEventListener("dragover", function (e) { if (!ro && ([] as string[]).indexOf.call(e.dataTransfer!.types, "Files") >= 0) e.preventDefault(); });
-    root.addEventListener("drop", function (e) { if (ro) return; var f = e.dataTransfer!.files; if (f && f.length) { e.preventDefault(); var s = local(e); var dp: CanvasItem = toWorld(s.x, s.y) as CanvasItem, fr1 = topAt(dp); addImages(f, dp, fr1 && fr1.type === "image" && !fr1.lock && (!fr1.src || fr1.cover) ? fr1.id : ""); } });
+    root.addEventListener("dragover", function (e) { if (ro) return; if (([] as string[]).indexOf.call(e.dataTransfer!.types, "Files") >= 0) e.preventDefault(); else if (wordDrag(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = "copy"; } });
+    root.addEventListener("drop", function (e) { if (ro) return; var f = e.dataTransfer!.files; if (f && f.length) { e.preventDefault(); var s = local(e); var dp: CanvasItem = toWorld(s.x, s.y) as CanvasItem, fr1 = topAt(dp); addImages(f, dp, fr1 && fr1.type === "image" && !fr1.lock && (!fr1.src || fr1.cover) ? fr1.id : ""); return; } var w = wordDrag(e) ? e.dataTransfer!.getData("text/plain").trim() : ""; if (w) { e.preventDefault(); var at = local(e); putText(w, toWorld(at.x, at.y) as CanvasItem); cv.focus({ preventScroll: true }); } });
 
     var ro2 = new ResizeObserver(function () { resize(); if (pv) fit(); }); ro2.observe(root);
     var themeObs = new MutationObserver(function () { acc0 = getComputedStyle(document.documentElement).getPropertyValue("--acc").trim() || acc0; draw(); });

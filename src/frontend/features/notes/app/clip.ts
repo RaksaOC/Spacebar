@@ -19,11 +19,11 @@ NotesApp.part(function (App) {
     var f = body.querySelector("h1"); if (f && title.toLowerCase().indexOf(f.textContent.replace(/\s+/g, " ").trim().toLowerCase()) === 0) f.remove();
     return { title: title || new URL(j.url!).hostname, text: words(body), html: '<p><a href="' + App.esc(j.url) + '">' + App.esc(new URL(j.url!).hostname.replace(/^www\./, "")) + "</a></p>" + App.clean(body.innerHTML, true) };
   }
-  function clipPage(url: string) {
+  function clipPage(url: string, folder?: string) {
     url = url.trim(); if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = "https://" + url; try { if (!/^https?:$/.test(new URL(url).protocol)) throw 0; } catch (e) { App.toast("That isn\u2019t a web address."); return Promise.resolve(); }
     if (!HubGuest.room("notes")) return Promise.resolve(); var bz = App.busy("Saving the page");
     return fetch("/api/clip", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: url }) }).then(function (r) { if (!r.ok) { var e: any = new Error(); e.status = r.status; throw e; } return r.json(); }).then(function (j) {
-      var p = read(j); if (p.text < 40) throw new Error(); if (p.html.length > 15e5) { bz.done(); return App.toast("That page is too long."); } (bz.done)(); App.newNote("blank", { title: p.title, html: p.html });
+      var p = read(j); if (p.text < 40) throw new Error(); if (p.html.length > 15e5) { bz.done(); return App.toast("That page is too long."); } (bz.done)(); App.newNote("blank", { title: p.title, html: p.html, folder: folder });
     }).catch(function (e) { (bz.done)(); if (e.status === 401) App.toast("Sign in to save web pages.", "Sign in", function () { location.href = "/login"; }); else App.toast(e.status === 429 ? "Wait a minute, then try again." : "That page couldn\u2019t be read."); });
   }
   function askClip(at: HTMLElement, url?: string) {

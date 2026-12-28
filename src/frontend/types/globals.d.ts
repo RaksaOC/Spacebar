@@ -1095,7 +1095,10 @@ declare global {
     studyCards: (notes: Note[] | AiBox[]) => void;
     insertCards: () => void;
     askClip: (at: HTMLElement, url?: string) => void;
-    clipPage: (url: string) => Promise<void>;
+    clipPage: (url: string, folder?: string) => Promise<void>;
+    webDrag: (e: DragEvent) => boolean;
+    webOf: (d: DataTransfer) => { html: string; text: string; link: string };
+    dropNew: (d: DataTransfer, folder: string) => unknown;
     talkRoom: () => void;
     talkSaid: (m: FileMeta) => void;
     newMenu: (at: HTMLElement, folder?: string | null | undefined) => void;
