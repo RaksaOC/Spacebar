@@ -19,7 +19,6 @@ export interface NotesUi {
   cwd?: string;
   proj?: string;
   last?: Record<string, string>;
-  pinOnly?: boolean;
   sideW?: number;
   aiW?: number;
   zoom?: number;

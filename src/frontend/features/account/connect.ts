@@ -52,6 +52,6 @@ import type { User } from "@/models/account.ts";
   if (!M) window.HubConnect = { into: into }; else if (!asking) location.replace("/projects#agents"); else start();
   function start() {
     M.replaceChildren(HubStates.skeleton("list", 3));
-    get("/api/oauth/ask" + Q).then(ask, function (e) { if (e.status && e.status < 500) stop("This can\u2019t be connected", e.message); else M.replaceChildren(HubStates.problem(e, start)); });
+    get("/api/oauth/ask" + Q).then(ask, function (e) { if (e.status && e.status < 500) stop("This can\u2019t be connected", e.message); else M.replaceChildren(HubStates.problem(e, start, { art: "" })); });
   }
 })();

@@ -10,7 +10,7 @@ export interface RestoreData {
   tasks: Record<string, any>;
   sheets: Record<string, { }>;
   decks: Record<string, { pages: number[] }>;
-  folders: { id: string; n: string; parent: unknown; c: string; p: unknown; g: string }[];
+  folders: { id: string; n: string; parent: unknown; c: string; p: unknown; g: string; pin?: number }[];
   home?: Folder & { g?: string };
   groups: Folder[];
 }
@@ -45,7 +45,7 @@ export interface RestoreData {
       if (n.kind === "sheet") { if (!j.sheets || !j.sheets[n.id]) return; pend.push(SheetStore.put(n.id, j.sheets[n.id]).then(function () { if (put(PFX + n.id, n)) added++; }, function () { say("A spreadsheet in this backup is damaged: " + n.title); })); return; }
       if (!put(PFX + n.id, n)) return; added++; if (j.decks && j.decks[n.id] && Array.isArray(j.decks[n.id].pages)) put(DPFX + n.id, j.decks[n.id]);
     });
-    if (Array.isArray(j.folders)) { var F = get(FK, []); if (!Array.isArray(F)) F = []; j.folders.forEach(function (f) { if (f && ID.test(f.id) && typeof f.n === "string" && !F.some(function (x: any) { return x.id === f.id; })) F.push((({ id: f.id, n: f.n.slice(0, 80), parent: String(f.parent || ""), c: /^#[0-9a-f]{6}$/i.test(f.c || "") ? f.c : COL[F.length % COL.length], p: f.p ? 1 : undefined, g: f.p && f.g ? String(f.g) : undefined }))); }); put(FK, F); }
+    if (Array.isArray(j.folders)) { var F = get(FK, []); if (!Array.isArray(F)) F = []; j.folders.forEach(function (f) { if (f && ID.test(f.id) && typeof f.n === "string" && !F.some(function (x: any) { return x.id === f.id; })) F.push((({ id: f.id, n: f.n.slice(0, 80), parent: String(f.parent || ""), c: /^#[0-9a-f]{6}$/i.test(f.c || "") ? f.c : COL[F.length % COL.length], p: f.p ? 1 : undefined, g: f.p && f.g ? String(f.g) : undefined, pin: f.pin ? 1 : undefined }))); }); put(FK, F); }
     if (j.home && typeof j.home.n === "string" && !get(HOMEK, null)) put(HOMEK, { n: j.home.n.slice(0, 60), c: /^#[0-9a-f]{6}$/i.test(j.home.c || "") ? j.home.c : undefined, g: j.home.g ? String(j.home.g) : undefined });
     if (Array.isArray(j.groups)) { var G = get(GROUPK, []); if (!Array.isArray(G)) G = []; j.groups.forEach(function (g) { if (g && ID.test(g.id) && typeof g.n === "string" && !G.some(function (x: any) { return x.id === g.id; })) G.push((({ id: g.id, n: g.n.slice(0, 60), c: /^#[0-9a-f]{6}$/i.test(g.c || "") ? g.c : undefined }))); }); put(GROUPK, G); }
     Promise.all(pend).then(function () {

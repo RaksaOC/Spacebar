@@ -23,6 +23,11 @@
 
 .hs { display: grid; justify-items: center; align-content: center; gap: 8px; min-width: 0; padding: 44px 20px; box-sizing: border-box; text-align: center; color: var(--ink, inherit) }
 .hs > svg { width: 34px; height: 34px; margin-bottom: 4px; opacity: .55 }
+/* the picture; the icon in it shows only when the picture doesn't come */
+hub-art { display: block; aspect-ratio: 480 / 352 }
+hub-art > svg:not(.sts) { display: block; width: 34px; height: 34px; margin: auto; translate: 0 100%; opacity: .55; animation: hs-in .2s 1.5s both }
+.hs > hub-art { width: min(300px, 86%); margin-bottom: 6px }
+.hs.small > hub-art { width: min(190px, 70%) }
 .hs > b { font-size: 18px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance; overflow-wrap: anywhere }
 .hs > p { margin: 0; max-width: 34rem; color: color-mix(in srgb, currentColor 70%, transparent); font-size: 14.5px; line-height: 1.5; text-wrap: balance }
 .hs .hs-go { display: inline-grid; place-items: center; min-height: 40px; margin-top: 10px; padding: 0 18px; border: 0 solid color-mix(in srgb, var(--hs-key, var(--fill, var(--ink, #16171a))) 60%, #000); border-bottom-width: 4px;border-right-width: 3px; border-radius: 8px; background: var(--hs-key, var(--fill, var(--ink, #16171a))); background-clip: padding-box; color: var(--hs-on, var(--on-fill, var(--bg, #fff))); font: inherit; font-size: 14.5px; font-weight: 700; text-decoration: none; cursor: pointer; transition: translate .1s }

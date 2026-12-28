@@ -4,6 +4,7 @@ import type { CanvasDoc, CanvasItem } from "@/models/canvas.ts";
 import type { SlideBack, SlideDeck, SlidePage } from "@/models/slides.ts";
 import type { FileMeta, StoredFile } from "@/models/file.ts";
 import type { Task, TaskPerson } from "@/models/task.ts";
+import type { ClipHead, ClipItem, ClipKind, ClipOptions } from "@/models/clip.ts";
 import type { BoardRef, FieldValue } from "@/models/record.ts";
 import type { Lesson, LessonBlock, LessonCell, LessonChapter, LessonNumber, LessonPicture, LessonQuestion } from "@/models/lesson.ts";
 import type { User } from "@/models/account.ts";
@@ -998,6 +999,8 @@ export interface TaskPageApiMount {
   name: (t: Task) => void;
   focus: () => void;
   open: () => string;
+  /** What a right-click there offers, or null. */
+  menu: (at: HTMLElement) => any[] | null;
   draw: () => void;
   destroy: () => void;
 }
@@ -1364,6 +1367,14 @@ declare global {
     keepTasks: (id: string, h: string) => void;
     tasksGo: (id: string | null) => void;
     tasksOn: () => string;
+    tasksMenu: (at: HTMLElement) => any[] | null;
+    /** The page's own canvas, when a canvas is open. */
+    canvasNow: () => any;
+    /** Cut, Copy and Paste for a row of the list. */
+    clipKeys: (k: string, id: string) => any;
+    canPaste: () => boolean;
+    pasteInto: (folder: string) => void;
+    ownBoards: (html: string) => string;
     tasksName: (t: string) => void;
     wantLater: string;
     noteGone: () => void;
@@ -1417,7 +1428,7 @@ declare global {
     addRecent: (k: string) => void;
     fileMenu: (anchor: HTMLElement, id: string) => void;
     filtered: (away?: boolean) => Note[];
-    folderById: (id: string | null | undefined) => { id: any; n: string; c: string; parent: string | null | undefined ; p?: any } | null;
+    folderById: (id: string | null | undefined) => { id: any; n: string; c: string; parent: string | null | undefined ; p?: any; pin?: number } | null;
     folderPath: (id: string) => { id: any; n: string; c: string; parent: string | null | undefined }[];
     here: (x: Note | FileMeta) => boolean;
     inFolder: (n: Note, f: Folder) => boolean;
@@ -1442,7 +1453,7 @@ declare global {
     toProject: (id: string) => void;
     treeEl: any;
     qEl: any;
-    FOLDERS: { id: string; n: string; c: string; parent: string ; p?: {} }[];
+    FOLDERS: { id: string; n: string; c: string; parent: string ; p?: any; pin?: number }[];
     dragNode: { k: string | string | null; id: string | string | null } | null;
     addPane: (id: string, at?: boolean, fresh?: boolean) => void;
     openSide: (kind: string, id: string) => void;
@@ -1602,6 +1613,16 @@ declare global {
   wrapped?: () => void;
 }
   var HubAdmin: HubAdminApi;
+  /** What was copied, anywhere in Spacebar (shared/core/clipboard.ts). */
+  interface HubClipApi {
+    put: (kind: ClipKind, data: unknown, o: ClipOptions) => ClipHead;
+    head: () => ClipHead | null;
+    of: (e: ClipboardEvent) => ClipHead | null;
+    get: () => Promise<ClipItem | null>;
+    write: (text: string, html?: string) => void;
+    clear: () => void;
+  }
+  var HubClip: HubClipApi;
   interface HubAmbienceApi {
     open: () => void;
     inside: (after: { inside: () => any; isOpen: () => any; open: (a0: (t: string) => void) => void }) => HTMLDivElement;
@@ -1667,6 +1688,8 @@ declare global {
     flush: () => void;
     busy: () => any;
     at: () => any;
+    /** What a right-click on a page in the row offers. */
+    menu: (page: HTMLElement) => any[] | null;
     press: (k: string) => void;
     retitle: (t: string) => void;
     drop: () => void;
@@ -1905,17 +1928,18 @@ declare global {
   }
   var HubSound: HubSoundApi;
   /** What to say when there is nothing or it failed. go: a button, with an address or what it does. */
-  interface StateWords { title?: string; text?: string; icon?: string; small?: boolean | number; go?: (string | (() => void))[] | null }
+  interface StateWords { title?: string; text?: string; icon?: string; art?: string; small?: boolean | number; go?: (string | (() => void))[] | null }
   interface HubStatesApi {
     skeleton: (kind: string, n?: number) => HTMLDivElement;
     wait: (box: HTMLElement, kind: string, n?: number) => Element;
     bar: (width: number | string, height: number, round?: boolean) => HTMLSpanElement;
     empty: (o: StateWords) => HTMLDivElement;
     error: (o: StateWords) => HTMLDivElement;
-    problem: (e: { status: any; name: string } | TypeError | null | undefined, again: () => void, o?: { text?: string; title?: string; small?: boolean } | { small: boolean; } & { title: any; } | null) => HTMLDivElement;
+    problem: (e: { status: any; name: string } | TypeError | null | undefined, again: () => void, o?: { text?: string; title?: string; small?: boolean; art?: string } | { small: boolean; } & { title: any; } | null) => HTMLDivElement;
     why: (e: unknown) => StateWords;
     load: (box: HTMLElement, o: { wait: string; n: number; small: boolean; get: () => Promise<any>; show: any }) => Promise<void>;
     fetch: (url: string, options?: any) => Promise<any>;
+    art: (name: string) => string;
     dress: (root: ShadowRoot) => void;
   }
   var HubStates: HubStatesApi;

@@ -422,7 +422,7 @@ export interface Pool {
   });
 
   function openDlg() { S.picked = null!; S.tab = null!; S.touchedN = false; dlg.innerHTML = top() + '<div class="rq-body"></div>'; $(".rq-body", dlg).appendChild(HubStates.skeleton("list", 4)); up(); lessons().then(show, show); }
-  function show() { if (SUBJECTS.length) setup(); else { dlg.innerHTML = top() + '<div class="rq-body"></div>'; $(".rq-body", dlg).appendChild(SUBJECTS.missing ? HubStates.problem(null, openDlg) : HubStates.empty({ title: "No quizzes yet", text: "The questions come from the quizzes in your lessons." })); } up(); }
+  function show() { if (SUBJECTS.length) setup(); else { dlg.innerHTML = top() + '<div class="rq-body"></div>'; $(".rq-body", dlg).appendChild(SUBJECTS.missing ? HubStates.problem(null, openDlg) : HubStates.empty({ art: "quiz", title: "No quizzes yet", text: "The questions come from the quizzes in your lessons." })); } up(); }
   function up() { if (dlg.open) return; if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); }
 
   /* the button: right of the account button, after a divider; Class battle and the notes button follow it */

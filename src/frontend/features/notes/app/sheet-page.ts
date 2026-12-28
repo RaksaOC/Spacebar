@@ -47,7 +47,7 @@ NotesApp.part(function (App) {
         photo: function (f: Blob) { return NoteMedia.photo(f).then(function (p: any) { return stream("photo", "/api/photo-text", { data: p.data, mime: p.mime }); }); },
         study: function (h) { App.studyCards([{ id: id, html: h } as AiBox]); }, calc: App.openCalc, talk: function () { if ($("#talk-btn").hidden) App.shareNote(); else HubTalk.toggle(); } });
       inst.S.on("sel", function () { if (HubTalk.on()) HubTalk.picked(); }); App.sheetAt(); inst.who(here); if (!App.small()) inst.focus(); if (todo) { var f = todo; todo = null; f(inst.S); }
-    }).catch(function (e) { console.error(e); if (my === turn) box.replaceChildren(HubStates.empty({ title: "This spreadsheet isn\u2019t here yet", text: "Check your connection.", go: ["Try again", function () { if (App.cur === n) { App.closeDeck(); App.openSheet(); } }] })); });
+    }).catch(function (e) { console.error(e); if (my === turn) box.replaceChildren(HubStates.empty({ art: "away", title: "This spreadsheet isn\u2019t here yet", text: "Check your connection.", go: ["Try again", function () { if (App.cur === n) { App.closeDeck(); App.openSheet(); } }] })); });
   };
   /** A spreadsheet of its own from a file, or from a table in a note. */
   App.asSheet = function (name, folder, fill) { todo = fill; if (!App.newNote("sheet", { title: name, folder: folder })) todo = null; };

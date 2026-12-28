@@ -137,8 +137,8 @@
 .tk-side{position:absolute;inset:0 0 0 auto;z-index:21;width:min(920px,calc(100% - 60px));display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--l);box-shadow:-18px 0 50px #0003;outline:0}
 .tk-side.tk-over::after{content:"";position:absolute;inset:8px;border:2px dashed var(--acc);border-radius:14px;background:color-mix(in srgb,var(--acc) 10%,transparent);pointer-events:none;z-index:3}
 .tk-side>header{flex:none;display:flex;align-items:center;gap:4px;height:54px;padding:0 12px 0 24px;border-bottom:1px solid var(--l)}
-.tk .tk-x{position:absolute;right:100%;top:26px;display:grid;place-items:center;width:42px;height:48px;padding-left:5px;border-radius:24px 0 0 24px;background:light-dark(#2f7ea6,#3a7fa5);color:#fff}
-.tk .tk-x:hover{background:light-dark(#276c8f,#4890b8)}
+.tk .tk-x{position:absolute;right:100%;top:26px;display:grid;place-items:center;width:42px;height:48px;padding-left:5px;border-radius:24px 0 0 24px;border:1px solid var(--l);border-right:0;background:var(--bg);color:var(--ink)}
+.tk .tk-x:hover{background:var(--c2)}
 .tk-x svg{width:20px;height:20px}
 .tk-pair{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .tk-chat{display:flex;flex-direction:column;min-width:0;min-height:0;border-left:1px solid var(--l);background:var(--lift)}
@@ -187,6 +187,7 @@
 .tk .tk-drop{display:flex;align-items:center;justify-content:center;gap:8px;height:42px;border:1.5px dashed var(--l);border-radius:11px;color:var(--muted)}
 .tk .tk-drop:hover{border-color:var(--acc);color:var(--ink)}
 .tk-talk{display:flex;flex-direction:column;gap:12px}
+.tk-no{display:grid;justify-items:center;gap:6px;padding:14px 0 10px;text-align:center}.tk-no hub-art{width:min(170px,70%)}.tk-no b{font-size:14px}
 .tk-l{display:flex;gap:10px}
 .tk-l>div{flex:1;min-width:0}
 .tk-l .tk-face{width:28px;height:28px;font-size:12px}
@@ -310,3 +311,17 @@
   .tk-cell em{opacity:.6}
 }
 @media (prefers-reduced-motion:no-preference){.tk-pop{animation:tk-in .12s ease-out}.tk-side{animation:tk-side .2s cubic-bezier(.2,.8,.3,1)}.tk-veil{animation:tk-veil .2s}@keyframes tk-in{from{opacity:0;transform:translateY(-4px)}}@keyframes tk-side{from{opacity:0;transform:translateX(40px)}}@keyframes tk-veil{from{opacity:0}}}
+
+/* the themes give every field a box of its own: these are words on the page, or have one already */
+.tk.tk :is(.tk-title,.tk-subs input,.tk-suba input){border:0!important;border-radius:0;background:none!important;box-shadow:none!important}
+
+/* over a living background (ambience.ts), or the backdrop of a theme: the page lets it through, the cards stay easy to read */
+:root:is(.amb-on,[data-look]) .tk:not(.tk-fly){background:transparent;z-index:1}
+:root:is(.amb-on,[data-look]) .tk-col{background:color-mix(in srgb,var(--c2) 58%,transparent)}
+:root:is(.amb-on,[data-look]) .tk-body{--day:color-mix(in srgb,var(--bg) 72%,transparent)}
+:root:is(.amb-on,[data-look]) .tk :is(.tk-tabs,.tk-find){background:color-mix(in srgb,var(--c2) 72%,transparent)}
+:root:is(.amb-on,[data-look]) .tk-hd{background:color-mix(in srgb,var(--bg) 62%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+:root:is(.amb-on,[data-look]) .tk-day{background:var(--day)}
+:root:is(.amb-on,[data-look]) .tk-grid{background:color-mix(in srgb,var(--l) 45%,transparent)}
+:root:is(.amb-on,[data-look]) .tk-day.out{background:color-mix(in srgb,var(--bg) 40%,transparent)}
+.amb-on .tk{--muted:color-mix(in srgb,var(--ink) 80%,var(--bg))}
