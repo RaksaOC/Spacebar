@@ -125,9 +125,26 @@ export interface LABELState {
       goTo(part);
     });
   }
+  /* what a guest has of the guest space */
+  function guest() {
+    var box = el("div", "by"); main.appendChild(box); load("HubGuest", "/shared/core/guest.js").then(function () { return load("HubFiles", "/shared/core/file-store.js"); }).then(function () { return HubGuest.count(); }).then(function (u) {
+      var X = HubGuest.MAX, line = function (n: string, v: number, max: number, t: string) { return "<span>" + n + '</span><i><s style="width:' + Math.min(100, Math.round(100 * v / max)) + '%"></s></i><b>' + t + "</b>"; };
+      box.innerHTML = line("Notes", u.notes, X.notes, u.notes + " of " + X.notes) + line("Files", u.files, X.files, u.files + " of " + X.files) + line("Writing", u.chars, X.chars, Math.min(100, Math.floor(100 * u.chars / X.chars)) + "%");
+    }).catch(fail);
+  }
+  /* is everything in the account? */
+  function syncRow() {
+    if (!StudyHubSync.user()) return void row("Sync", StudyHubSync.local ? "Off. Everything stays on this computer" : "Off. Everything stays in this browser", btn("Sign in", function () { A.signIn!(); }));
+    var bad = false, b = btn("Sync now", function () { b.disabled = true; bad = false; say(); StudyHubSync.now().then(function (ok) { bad = !ok; b.disabled = false; say(); }); }) as HTMLButtonElement, r = row("Sync", " ", b), sub = r.querySelector("small")!;
+    function say() {
+      var s = StudyHubSync.state(), m = Math.floor((Date.now() - s.when) / 60000), left = s.waiting + (s.waiting === 1 ? " change" : " changes"), ago = !s.when ? "Not synced yet" : m < 1 ? "Synced just now" : m < 60 ? "Synced " + m + " min ago" : "Last synced " + new Date(s.when).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      sub.textContent = b.disabled ? "Syncing\u2026" : !navigator.onLine ? "You\u2019re offline. " + (s.waiting ? left + " will sync when you\u2019re back" : ago) : bad ? "Couldn\u2019t sync. " + (s.waiting ? left + " saved here, waiting" : "Try again in a moment") : s.waiting ? left + " on the way" : ago;
+    }
+    say(); var on = ["hub-sync", "online", "offline"], see = function () { if (!r.isConnected) return on.forEach(function (e) { removeEventListener(e, see); }); say(); }; on.forEach(function (e) { addEventListener(e, see); });
+  }
   var S: [string, string, (o: string) => void][] = [
     ["me", "Account", function () {
-      var u = A.user(); if (!u) { row("You\u2019re not signed in", StudyHubSync.local ? "Everything stays on this computer. Sign in to sync it" : "Your notes stay in this browser", btn("Sign in", function () { A.signIn!(); }, "go")); return; }
+      var u = A.user(); if (!u) { row("You\u2019re not signed in", StudyHubSync.local ? "Everything stays on this computer. Sign in to sync it" : "Your notes stay in this browser", btn("Sign in", function () { A.signIn!(); }, "go")); if (!StudyHubSync.local) guest(); return; }
       var me = el("div", "me", (/^https:/.test(u.picture || "") ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(u.picture) + '">' : "<i>" + esc((u.name || u.email || "?")[0]) + "</i>") + "<span><b>" + esc(u.name || "") + "</b><small>" + esc(u.email || "") + "</small></span>"); main.appendChild(me); if (M) return void row("Sign out", "", btn("Sign out", function () { close(); M.signOut(); })); myName(me, u);
       row("Wrapped", "Your year in study", btn("Open", function () { close(); A.wrapped!(); }));
       row("Sign out", "Your notes stay in your account", btn("Sign out", function (b) { b.disabled = true; A.signOut(); }));
@@ -177,6 +194,7 @@ export interface LABELState {
       var s = seg("Shortcuts for", [["note", "Notes"], ["les", "Lessons"]], o || "note", show); s.style.width = "max-content"; main.appendChild(s); main.appendChild(box); show(o || "note");
     }],
     ["data", "Data", function () {
+      if (window.StudyHubSync) syncRow();
       /* how much of their storage is used (src/backend/files/space.ts), and the files that aren't in the account yet */
       if (window.StudyHubSync && StudyHubSync.user()) { var fr = el("div", "sto"), mb = function (b: number) { var m = b / 1048576; return !b ? "0 MB" : m >= 1024 ? +(m / 1024).toFixed(1) + " GB" : m >= 10 ? Math.round(m) + " MB" : m >= .1 ? +m.toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB"; }; main.appendChild(fr); var paintF = function () { HubStates.load(fr, { wait: "page", n: 3, small: true, get: function () { return load("HubFiles", "/shared/core/file-store.js").catch(function () { throw new TypeError("no script"); }).then(function () { return Promise.all([HubStates.fetch("/api/my-files"), HubFiles.loose()]); }); }, show: function (x: any) {
         var was = main, j = x[0], full = j.used >= j.max, K = [["files", "Files"], ["notes", "Notes"], ["lessons", "Lessons"]]; main = fr; fr.innerHTML = '<p class="big"><b>' + mb(j.used) + "</b><span>of " + mb(j.max) + ' used</span></p><i class="bar kinds">' + K.map(function (k) { return j.by[k[0]] ? '<s class="' + k[0] + '" style="width:' + Math.min(100, 100 * j.by[k[0]] / Math.max(j.max, j.used)) + '%"></s>' : ""; }).join("") + '</i><p class="lg">' + K.map(function (k) { return '<span><i class="' + k[0] + '"></i>' + k[1] + " <b>" + mb(j.by[k[0]]) + "</b></span>"; }).join("") + '</p><p class="sub' + (full ? ' bad">Full. New files stay in this browser only. Notes are still saved.' : '">Each file can be up to ' + mb(j.one)) + "</p>";
