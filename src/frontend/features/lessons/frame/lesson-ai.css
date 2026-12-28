@@ -10,9 +10,7 @@
 #lai .pane-h span{display:inline-flex;align-items:center;gap:7px}
 #lai .pane-h svg{width:15px;height:15px;color:var(--acc)}
 #lai .ph-r{display:inline-flex;align-items:center;gap:2px}
-#lai .ai-tools{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);gap:6px;padding:4px 12px 10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;border-bottom:1px solid var(--nb);flex:none;mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
-#lai .ai-tools::-webkit-scrollbar{height:6px}
-#lai .ai-tools::-webkit-scrollbar-thumb{background:var(--nb);border-radius:3px}
+#lai .ai-tools{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);gap:6px;padding:4px 12px 10px;overflow-x:auto;overscroll-behavior-x:contain;border-bottom:1px solid var(--nb);flex:none;mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
 #lai .ai-a{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:6px 11px 6px 9px;border:1px solid var(--nb);border-radius:999px;background:var(--card-bg);cursor:pointer;font-size:12.5px;font-weight:650;color:var(--ink);line-height:1.2;transition:border-color .12s,background .12s,transform .12s}
 #lai .ai-a:hover{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 9%,var(--bg))}
 #lai .ai-a:active{transform:scale(.97)}

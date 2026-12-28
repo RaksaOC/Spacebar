@@ -15,7 +15,7 @@ export interface SpacebarDesktop {
 /** A sign-in under way in the browser: only this app can use the code that comes back. */
 export interface SignInAsked { verifier: string; until: number }
 /** Where the window was, for next time. */
-export interface WindowState { x?: number; y?: number; width?: number; height?: number; max?: boolean }
+export interface WindowState { x?: number; y?: number; width?: number; height?: number; max?: boolean; back?: string }
 /** The site as it is packed into the app (scripts/site.mts). */
 export interface Site {
   /** Address to file: /notes is /notes.html. */
