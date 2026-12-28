@@ -82,7 +82,7 @@ NotesApp.part(((function (App) {
     draw(); q.addEventListener("input", draw); q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); var f = $(".pk-l button", b) || $(".pk-new button", b); if (f) f.click(); } });
     d.addEventListener("click", function (e) {
       if (e.target === d || (e.target as HTMLElement).closest("[data-x]")) return d.close(); var t = (e.target as HTMLElement).closest("[data-t]"), n = (e.target as HTMLElement).closest("[data-n]"); if ((e.target as HTMLElement).closest("[data-all]")) { all = true; return draw(); }
-      if (n) { d.close(); addPane(n.dataset.n, at); } if (t) { d.close(); newNote(t.dataset.t, { side: at }); }
+      if (n) { d.close(); addPane(n.dataset.n, at); } if (t) { d.close(); App.nameNew(t.dataset.t, { side: at }); }
     });
     d.addEventListener("close", function () { d.remove(); }); document.body.appendChild(d); d.showModal(); q.focus();
   }
@@ -127,7 +127,7 @@ NotesApp.part(((function (App) {
         }
       });
       /* drop files: on an empty panel it fills that panel, anywhere else it adds a new one */
-      var over = function (e: DragEvent) { var dt = e.dataTransfer; if (!dt || !(dt.types.indexOf("Files") >= 0 || dt.types.indexOf("text/x-node") >= 0 || App.webDrag(e))) return; e.preventDefault(); dt.dropEffect = "copy"; pane.classList.add("sp-over"); var c = (e.target as HTMLElement).closest(".sp-drop"); $$(".sp-drop.on", pane).forEach(function (x) { if (x !== c) x.classList.remove("on"); }); if (c) c.classList.add("on"); };
+      var over = function (e: DragEvent) { var dt = e.dataTransfer; if (!dt || !(dt.types.indexOf("Files") >= 0 || dt.types.indexOf("text/x-node") >= 0 || (App.webDrag(e) && !picOut))) return; e.preventDefault(); dt.dropEffect = "copy"; pane.classList.add("sp-over"); var c = (e.target as HTMLElement).closest(".sp-drop"); $$(".sp-drop.on", pane).forEach(function (x) { if (x !== c) x.classList.remove("on"); }); if (c) c.classList.add("on"); };
       pane.addEventListener("dragover", over); pane.addEventListener("dragenter", over);
       pane.addEventListener("dragleave", function (e) { if (!pane.contains(e.relatedTarget as Node)) { pane.classList.remove("sp-over"); $$(".sp-drop.on", pane).forEach(function (x) { x.classList.remove("on"); }); } });
       pane.addEventListener("drop", function (e) {
@@ -138,7 +138,7 @@ NotesApp.part(((function (App) {
         if (node || (dt.files && dt.files.length)) { e.preventDefault(); e.stopPropagation(); }
         if (node && node.k === "file" && App.FILES[node.id]) { if (slot) { slot.t = "file"; slot.id = node.id; } else P.push({ k: uid(), t: "file", id: node.id }); saveLayout(); renderPanes(true); return; }
         if (node && node.k === "note" && App.N[node.id]) return App.cur && App.cur.id === node.id ? toast("This note is already open on the left") : addPane(node.id, slot ? (slot as any).k : true); if (node) return toast("Drop a note or a file here.");
-        if (dt.files && dt.files.length) return spSave(dt.files, slot); if (!App.webDrag(e)) return; e.preventDefault(); e.stopPropagation(); var w = App.webOf(dt);
+        if (dt.files && dt.files.length) return spSave(dt.files, slot); if (!App.webDrag(e) || picOut) return; e.preventDefault(); e.stopPropagation(); var w = App.webOf(dt);
         if (!w.link) return spAddText(w.text); if (slot) { slot.t = "web"; (slot as any).url = w.link; } else P.push({ k: uid(), t: "web", url: w.link } as Pane); saveLayout(); renderPanes(true);
       });
       $(".rz-split", pane).addEventListener("pointerdown", function (e) {
@@ -233,9 +233,28 @@ NotesApp.part(((function (App) {
   }
   function webFind(q: string) { return "https://www.google.com/search?igu=1&q=" + encodeURIComponent(q); }
   function webSays(u: string) { try { var x = new URL(u), q = /(^|\.)google\./.test(x.hostname) && x.searchParams.get("q"); return { q: q || "", bar: q || (/igu=1/.test(x.search) ? "" : x.host.replace(/^www\./, "") + (x.pathname === "/" ? "" : x.pathname) + x.search), name: q || x.hostname.replace(/^www\./, "") }; } catch (e) { return { q: "", bar: "", name: "Browser" }; } }
+  /* the pictures of the page in front, in a row under the address: a browser never lets a picture be dragged out of another site's page into ours, but these are ours to drag.
+     The row comes by itself when a page has pictures; the button puts it away, and that is remembered */
+  var PICS_OFF = "hub-web-pics";
+  var picOut = false; document.addEventListener("dragend", function () { picOut = false; }, true);
+  function webPics(card: HTMLElement) {
+    var row = $(".sp-pics", card), btn = $('[data-web="pics"]', card), url = "", turn = 0, seen: Record<string, WebPic[]> = {}, on = function () { try { return App.LS.getItem(PICS_OFF) !== "0"; } catch (e) { return true; } };
+    var paint = function (l: WebPic[]) {
+      row.hidden = !on() || !l.length; row.scrollLeft = 0; row.replaceChildren.apply(row, l.map(function (p) { var i = el("img"); i.src = p.t; i.alt = p.a; i.draggable = true; i.tabIndex = 0; i.setAttribute("role", "button"); i.setAttribute("data-u", p.u); if (p.a) i.title = p.a; i.addEventListener("load", function () { if (i.naturalWidth < 40 || i.naturalHeight < 40) i.remove(); row.hidden = !on() || !row.children.length; }); i.addEventListener("error", function () { i.remove(); row.hidden = !on() || !row.children.length; }); return i; }));
+      btn.setAttribute("aria-pressed", row.hidden ? "false" : "true"); btn.classList.toggle("on", !row.hidden);
+    };
+    var show = function (u: string, asked?: boolean) {
+      url = u; var my = ++turn; if (!/^https?:/.test(u) || /^https?:\/\/(localhost|127\.0\.0\.1)\b/.test(u) || (!on() && !asked)) return paint([]);
+      if (seen[u]) return paint(seen[u]); paint([]); WebPics.list(u).then(function (l) { if (my !== turn) return; seen[u] = l; paint(l); if (asked && !l.length) toast("No pictures found here. Copy one on the page, then paste it."); }).catch(function () { if (asked && my === turn) toast("The pictures couldn\u2019t be read."); });
+    };
+    row.addEventListener("dragstart", function (e) { var i = e.target as HTMLImageElement, dt = e.dataTransfer!, u = i.getAttribute("data-u"); if (!u) return; picOut = true; dt.effectAllowed = "copy"; dt.setData("text/uri-list", u); dt.setData("text/plain", u); dt.setData("text/html", '<img src="' + esc(u) + '" alt="' + esc(i.alt) + '">'); });
+    var put = function (t: EventTarget | null) { var u = (t as HTMLElement).getAttribute && (t as HTMLElement).getAttribute("data-u"); if (!u) return; if (!App.cur || App.cur.trashed || !App.ed.isConnected) return toast("Open a note first."); App.webPic(u, App.noteSpot()); };
+    row.addEventListener("click", function (e) { put(e.target); }); row.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); put(e.target); } });
+    return { show: function (u: string) { if (u !== url) show(u); }, flip: function () { var now = row.hidden; try { App.LS.setItem(PICS_OFF, now ? "1" : "0"); } catch (e) {} show(url, !!now); } };
+  }
   /* the browser: tabs, each with its own page, history and size. it.tabs = [{ url, z }], it.at = the one in front (its url and size are also it.url, it.z) */
   function webPanel(card: HTMLElement, it: Pane) {
-    var bar = $(".sp-url", card), wrap = $(".sp-page", card), nm = $(".sp-tn", card), bk = $('[data-web="back"]', card), ZS = [30, 40, 50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200], strip = el("div", "sp-tabs"), T: TState[] = [], at = 0;
+    var bar = $(".sp-url", card), wrap = $(".sp-page", card), nm = $(".sp-tn", card), bk = $('[data-web="back"]', card), ZS = [30, 40, 50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200], strip = el("div", "sp-tabs"), T: TState[] = [], at = 0, pics = webPics(card);
     strip.setAttribute("role", "tablist"); $(".sp-nav", card).before(strip);
     var keep = function () { var a = T[at]; it.tabs = T.map(function (t) { return t.d; }); it.at = at; it.url = a ? a.d.url : ""; it.z = a ? a.d.z : undefined; saveLayout(); };
     /* a smaller page also gets more room, so a site can show its wide layout in a narrow panel */
@@ -243,7 +262,7 @@ NotesApp.part(((function (App) {
     var zoom = function (d: number) { var t = T[at], z = t.d.z || 100, n = d ? ZS.filter(function (x) { return d > 0 ? x > z : x < z; }) : [100]; if (!n.length) return; t.d.z = d < 0 ? n[n.length - 1] : n[0]; if (t.d.z === 100) delete t.d.z; scale(); keep(); };
     var name = function (t: TState) { return t.d.url ? webSays(t.d.url).name : t.hist ? "History" : "New tab"; };
     var tabs = function () { var h = T.map(function (t, i) { return '<div class="sp-tb' + (i === at ? " on" : "") + (t.busy ? " busy" : "") + '" role="tab" tabindex="0" aria-selected="' + (i === at) + '" data-tab="' + i + '" data-tip="' + esc(name(t)) + '"><span>' + esc(name(t)) + '</span><button type="button" data-shut="' + i + '" aria-label="Close this tab">' + ic("x") + "</button></div>"; }).join("") + '<button type="button" class="ib" data-web="new" aria-label="New tab" data-tip="New tab">' + ic("plus") + "</button>"; if (h !== strip._h) strip.innerHTML = strip._h = h; /* the same strip stays: a click that takes the focus off the address must still land */ };
-    var head = function () { var t = T[at]; if (!t) return; if (document.activeElement !== bar) (bar as HTMLInputElement).value = webSays(t.d.url!).bar; nm.textContent = T.length > 1 || !t.d.url ? "Browser" : name(t); (bk as HTMLInputElement).disabled = !t.past.length && t.loads < 2 && !t.hist; card.classList.toggle("sp-busy", t.busy); scale(); tabs(); };
+    var head = function () { var t = T[at]; if (!t) return; if (document.activeElement !== bar) (bar as HTMLInputElement).value = webSays(t.d.url!).bar; nm.textContent = T.length > 1 || !t.d.url ? "Browser" : name(t); (bk as HTMLInputElement).disabled = !t.past.length && t.loads < 2 && !t.hist; card.classList.toggle("sp-busy", t.busy); pics.show(t.d.url || ""); scale(); tabs(); };
     var front = function (i: number) { at = clamp(i, 0, T.length - 1); T.forEach(function (t, k) { t.box.hidden = k !== at; }); if (!T[at].fresh) { T[at].fresh = true; T[at].go(T[at].d.url || "", true); } head(); keep(); };
     var open = function (u: string, z?: number | undefined) {
       var t: TState = { d: { url: u || "", z: z }, past: [], loads: 0, busy: false, fresh: false, box: el("div", "sp-one") } as unknown as TState, box = t.box, turn = 0; box.hidden = true; wrap.appendChild(box); T.push(t);
@@ -265,7 +284,7 @@ NotesApp.part(((function (App) {
     var shut = function (i: number) { var t = T.splice(i, 1)[0]; t.box.remove(); if (!T.length) open(""); front(i < at ? at - 1 : Math.min(at, T.length - 1)); }, fresh = function (u?: string | undefined) { if (T.length >= 12) return toast("That's a lot of tabs. Close one first."); var n = open(u || ""); T[n].log = !!u; front(n); if (!u) bar.focus({ preventScroll: true }); };
     card.addEventListener("click", function (e) {
       var x = (e.target as HTMLElement).closest("[data-shut]"), g = (e.target as HTMLElement).closest("[data-tab]"), t = (e.target as HTMLElement).closest("[data-url]"), b = (e.target as HTMLElement).closest("[data-web]"), c = T[at]; if (x) return shut(+x.getAttribute("data-shut")!); if (g) return front(+g.getAttribute("data-tab")!); if (t) return e.metaKey || e.ctrlKey ? fresh(t.getAttribute("data-url")!) : c.go(t.getAttribute("data-url")!); if (!b) return;
-      var w = b.getAttribute("data-web"); if (w === "new") fresh(); if (w === "back") { if (c.hist) return c.go(c.past.pop() || "", true); if (c.loads > 1) c.go(c.d.url!, true); else c.go(c.past.pop() || "", true); } if (w === "again") c.go((c.hist ? "history" : c.d.url)!, true); if (w === "out-") zoom(-1); if (w === "in+") zoom(1); if (w === "z1") zoom(0); if (w === "out") window.open(c.d.url, "_blank", "noopener");
+      var w = b.getAttribute("data-web"); if (w === "new") fresh(); if (w === "back") { if (c.hist) return c.go(c.past.pop() || "", true); if (c.loads > 1) c.go(c.d.url!, true); else c.go(c.past.pop() || "", true); } if (w === "again") c.go((c.hist ? "history" : c.d.url)!, true); if (w === "out-") zoom(-1); if (w === "in+") zoom(1); if (w === "z1") zoom(0); if (w === "pics") pics.flip(); if (w === "out") window.open(c.d.url, "_blank", "noopener");
     });
     strip.addEventListener("auxclick", function (e) { var g = (e.target! as HTMLElement).closest("[data-tab]"); if (g && e.button === 1) { e.preventDefault(); shut(+g.getAttribute("data-tab")!); } });
     strip.addEventListener("keydown", function (e) { var g = (e.target! as HTMLElement).closest("[data-tab]"); if (!g || e.target !== g) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); front(+g.getAttribute("data-tab")!); } if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); front(at + (e.key === "ArrowRight" ? 1 : -1)); var n = $('[data-tab="' + at + '"]', strip); if (n) n.focus(); } if (e.key === "Delete") { e.preventDefault(); shut(+g.getAttribute("data-tab")!); } });
@@ -299,7 +318,7 @@ NotesApp.part(((function (App) {
           card.innerHTML = '<div class="sp-ch">' + chev + fileIcon(K, "fi") + "<b>" + esc(m.name) + '</b><span class="sp"></span>' + tools + '</div><div class="sp-cb"></div>';
           card._kill = renderFile($(".sp-cb", card), m, false);
         } else if (it.t === "web") {
-          card.innerHTML = '<div class="sp-ch">' + chev + ic("globe") + '<b class="sp-tn">Browser</b><span class="sp"></span>' + tools + '</div><div class="sp-cb"><div class="sp-nav"><button type="button" class="ib" data-web="back" aria-label="Back" data-tip="Back">' + ic("left") + '</button><button type="button" class="ib" data-web="again" aria-label="Reload" data-tip="Reload">' + ic("reload") + '</button><input class="sp-url ta-plain" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search or type an address" aria-label="Search or type an address"><span class="sp-zoom" role="group" aria-label="Size of the page"><button type="button" data-web="out-" aria-label="Smaller" data-tip="Smaller">\u2212</button><button type="button" class="z" data-web="z1" data-tip="Back to 100%"></button><button type="button" data-web="in+" aria-label="Bigger" data-tip="Bigger">+</button></span></div><div class="sp-page"></div></div>';
+          card.innerHTML = '<div class="sp-ch">' + chev + ic("globe") + '<b class="sp-tn">Browser</b><span class="sp"></span>' + tools + '</div><div class="sp-cb"><div class="sp-nav"><button type="button" class="ib" data-web="back" aria-label="Back" data-tip="Back">' + ic("left") + '</button><button type="button" class="ib" data-web="again" aria-label="Reload" data-tip="Reload">' + ic("reload") + '</button><input class="sp-url ta-plain" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search or type an address" aria-label="Search or type an address"><button type="button" class="ib" data-web="pics" aria-label="Pictures on this page" aria-pressed="false" data-tip="Pictures on this page">' + ic("image") + '</button><span class="sp-zoom" role="group" aria-label="Size of the page"><button type="button" data-web="out-" aria-label="Smaller" data-tip="Smaller">\u2212</button><button type="button" class="z" data-web="z1" data-tip="Back to 100%"></button><button type="button" data-web="in+" aria-label="Bigger" data-tip="Bigger">+</button></span></div><div class="sp-pics" hidden></div><div class="sp-page"></div></div>';
           webPanel(card, it);
         } else if (it.t === "text") {
           card.innerHTML = '<div class="sp-ch">' + chev + ic("notes") + '<b class="sp-tn"></b><span class="sp"></span>' +

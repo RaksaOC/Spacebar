@@ -18,6 +18,7 @@ NotesApp.part(function (App) {
   /* a link becomes that page as a note, anything else a note with it in, in the folder it was dropped on */
   function dropNew(d: DataTransfer, folder: string) {
     var w = webOf(d); if (w.link) return w.link.indexOf(location.origin + "/") === 0 ? undefined : App.clipPage(w.link, folder); if (!w.html && !w.text) return;
+    var u = WebPics.only(d); if (u) { App.newNote("blank", { name: "Picture", folder: folder }); return App.webPic(u); }
     var b = document.createElement("div"); b.innerHTML = w.html ? App.clean(w.html.replace(/<!--[\s\S]*?-->/g, "")) : w.text.split(/\n+/).map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("");
     var h = b.firstElementChild, words = b.textContent.replace(/\s+/g, " ").trim(); if (!words && !b.querySelector("img")) return toast(NoteClean.noPic);
     var title = h && /^H[1-3]$/.test(h.tagName) ? h.textContent.replace(/\s+/g, " ").trim() : ""; if (title) h!.remove(); else title = words.length > 60 ? words.slice(0, 60).replace(/\s+\S*$/, "") + "\u2026" : words;

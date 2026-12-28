@@ -16,7 +16,7 @@ NotesApp.part(function (App) {
   function note() { return App.cur && !App.cur.trashed && !App.isDeck() && !App.isCanvas() && !App.isLesson() && !App.isTasks() && !(App.isSheet && App.isSheet()); }
   function commands(back: () => void) {
     var L: LL[] = [], add = function (icon: string, name: string | ((kind: any) => void), go: () => void, side?: string, words?: string) { L.push({ icon: icon[0] === "<" ? icon : (I as Record<string, string>)[icon as string] ? ic(icon) : "<span class=\"ic\">" + esc(icon) + "</span>", name: name, side: side || "", go: go, words: words || "" }); }, ex = function (k: string) { return function () { App.exportAs(k); }; };
-    add("plus", "New note", function () { App.newNote("blank"); }, MAC ? "\u2325N" : "Alt+N"); if (App.dailyNote) add("date", "Daily note", function () { App.dailyNote!(); }, MAC ? "\u2325T" : "Alt+T", "today journal");
+    add("plus", "New note", function () { App.nameNew("blank"); }, MAC ? "\u2325N" : "Alt+N"); if (App.dailyNote) add("date", "Daily note", function () { App.dailyNote!(); }, MAC ? "\u2325T" : "Alt+T", "today journal");
     if (note()) {
       add("search", "Find and replace", function () { App.openFind(true); }, MOD + "F");
       if ((App.ed as HTMLElement).isContentEditable) App.SLASH.forEach(function (x) { add(x[2], x[1], function () { back(); (x[4])(); App.onEdit(); }, "/" + x[0], x[5] + " insert"); });

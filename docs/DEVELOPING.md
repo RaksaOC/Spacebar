@@ -30,13 +30,13 @@ src/
       styles/            colours, buttons, states
     models/              shapes only the browser needs
     types/               what the scripts offer each other on window (globals.d.ts), and libraries without types of their own
-    bundles/             sources of the 3D and the file viewers (npm run viewers, lab3d, battle3d)
+    bundles/             sources of the 3D and the file viewers (npm run viewers, lab3d, battle3d, hero3d)
     sw.ts                the service worker
   proxy.ts               the landing page and the app are one server
 public/                  what the browser gets
   *.html                 one file per page. These stay at the top: their place is their address
   features/ shared/ sw.js     made from src/frontend, not in git, don't edit
-  viewers/ lab3d/ battle3d/   made from src/frontend/bundles, don't edit
+  viewers/ lab3d/ battle3d/ hero3d/   made from src/frontend/bundles, don't edit
   assets/                pictures
 desktop/src/             the desktop app: main (the window, menus, sign-in, updates), pages (what runs beside a page), models.ts
 scripts/                 run by hand or before a build

@@ -287,7 +287,7 @@ NotesApp.part(function (App) {
     if (inPre || (!html && !text)) { document.execCommand("insertText", false, text || ""); onEdit(); return; }
     if (html && !/^\s*<meta[^>]*>\s*$/i.test(html)) {
       var own = /class="(callout|checklist)"/.test(html) && /data-(kind|checked)/.test(html);
-      var c = clean(html.replace(/<!--[\s\S]*?-->/g, ""), own);
+      var c = App.ownMarks(clean(html.replace(/<!--[\s\S]*?-->/g, ""), own));
       c = c.replace(/(<div class="callout" data-kind="fold") data-shut="1"/g, "$1");
       if (/<table/.test(c)) { /* first row of plain cells that reads like headings */
         var hd = document.createElement("div"); hd.innerHTML = c; $$("table", hd).forEach(function (t) { if ((t as HTMLTableElement).tHead || t.querySelector("th") || t.querySelector("[rowspan],[colspan]")) return; if (NoteTable.headed(([] as HTMLElement[]).map.call((t as HTMLTableElement).rows, function (x) { return ([] as HTMLElement[]).map.call((x as HTMLTableRowElement).cells, function (y) { return y.textContent.trim(); }); }))) { var f = (t as HTMLTableElement).rows[0], h = (t as HTMLTableElement).createTHead(); ([] as HTMLElement[]).slice.call(f.cells).forEach(function (y) { var n = document.createElement("th"); n.innerHTML = y.innerHTML; y.replaceWith(n); }); h.appendChild(f); } }); c = hd.innerHTML;
@@ -298,7 +298,7 @@ NotesApp.part(function (App) {
     }
     if (/\\\(|\\\[|\$\$|\$[^$\n]*[\\^_=][^$\n]*\$/.test(text)) { document.execCommand("insertHTML", false, clean(HubMath.fromAi(mdToHtml(text, true)))); onEdit(); return; }
     var lines = text.split(/\r?\n/), mdish = lines.filter(function (l: string) { return /^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|```|\|.*\|)/.test(l) || /\*\*[^*]+\*\*/.test(l); }).length;
-    if (mdish >= 2 || (mdish >= 1 && lines.length >= 3)) { document.execCommand("insertHTML", false, clean(mdToHtml(text, true))); onEdit(); return; }
+    if (mdish >= 2 || (mdish >= 1 && lines.length >= 3)) { document.execCommand("insertHTML", false, App.ownMarks(clean(mdToHtml(text, true)))); onEdit(); return; }
     if (/^https?:\/\/\S+$/.test(text.trim()) && r && !r.collapsed) { exec("createLink", text.trim()); return; }
     if (r && lines.length === 1 && /https?:\/\/\S/.test(text) && !closestIn("a,code", r.startContainer)) { document.execCommand("insertHTML", false, linked(text)); onEdit(); return; }
     document.execCommand("insertText", false, text); onEdit();
@@ -351,8 +351,18 @@ NotesApp.part(function (App) {
     var web = isWebDrag(e); if (App.dragImg || !App.cur || App.cur.trashed || !(web || isFileDrag(e))) return; e.preventDefault(); hideDropCaret();
     var fs = ([] as File[]).slice.call(e.dataTransfer!.files || []), at = dropAt(e);
     if (!fs.length && App.dragNode && App.dragNode.k === "file") { if (at) { sel()!.removeAllRanges(); sel()!.addRange(at); } embedFile(App.dragNode.id!); return; }
-    if (fs.length) attachFiles(fs, at); else if (web) dropWeb(e.dataTransfer!, at);
+    if (fs.length) attachFiles(fs, at); else if (web) { var u = WebPics.only(e.dataTransfer!); if (u) webPic(u, at); else dropWeb(e.dataTransfer!, at); }
   });
+
+  /* a picture from a web page, kept in the note like any other. If its site won't hand it over, the note shows it from there */
+  App.webPic = webPic;
+  function webPic(u: string, at?: Range | null) {
+    if (!App.cur || App.cur.trashed) return; var id = App.cur.id, bz = App.busy("Adding the picture"), here = function () { return App.cur && App.cur.id === id; };
+    WebPics.get(u).then(function (f) { bz.done(); if (here()) App.addImages([f], at); }, function () {
+      var im = new Image(); im.onload = function () { bz.done(); if (!here()) return; if (at) { (App.ed as HTMLElement).focus(); sel()!.removeAllRanges(); sel()!.addRange(at); } else if (!rangeIn()) placeCaret(App.ed as HTMLElement, false); insertHTML('<img src="' + esc(u) + '" alt="" data-w="l">'); };
+      im.onerror = function () { bz.done("That picture can\u2019t be taken from its site. Copy it there and paste it here."); }; im.src = /^https:/i.test(u) ? u : "data:,";
+    });
+  }
 
   /* ================================================================ selection watching */
   App.lastSpot = null; /* where the cursor was last: AI answers go there */

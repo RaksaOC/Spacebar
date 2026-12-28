@@ -17,6 +17,9 @@ export interface Note {
   /** When it went to the trash, 0 when it isn't there. */
   trashed: number;
   kind?: NoteKind;
+  /** 1: the title is only its name in the list. Without it (notes from before, and ones agents write) the title is also the heading of the page:
+      opening the note puts it there, as an ordinary first line. */
+  free?: number;
   /** The canvases in it, by the id of their block. */
   boards?: Record<string, CanvasDoc | null>;
   /** How canvases were kept before a note could have several. */

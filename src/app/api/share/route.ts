@@ -123,7 +123,7 @@ export async function POST(req: Request): Promise<Response> {
       const id = newId(); html = html.replaceAll(`data-file="${p.id}"`, `data-file="${id}"`);
       db.prepare("INSERT INTO files (id, user_id, name, type, folder, size, created, data) VALUES (?, ?, ?, ?, '', ?, ?, ?)").run(id, user.id, "Picture", p.type, p.data.length, now, p.data);
     }
-    const n: Note = { id: newId(), title: got.note.title, html, subject: "", folder: "", tags: [], pinned: false, created: now, updated: now, trashed: 0, ...(got.note.kind === "canvas" || got.note.kind === "deck" ? { kind: got.note.kind } : {}), ...(got.note.boards ? { boards: got.note.boards } : {}) };
+    const n: Note = { id: newId(), title: got.note.title, html, subject: "", folder: "", tags: [], pinned: false, created: now, updated: now, trashed: 0, ...(got.note.kind === "canvas" || got.note.kind === "deck" ? { kind: got.note.kind } : {}), ...(got.note.boards ? { boards: got.note.boards } : {}), ...(got.note.free ? { free: 1 } : {}) };
     if (!putNote(user.id, n)) return json({ error: "storage full" }, 413);
     if (n.kind === "deck") { const d = db.prepare("SELECT value FROM kv WHERE user_id = ? AND key = ?").get(s.user_id, `hub-deck-${s.note_id}`) as { value: string | null } | undefined; if (d?.value && !put(user.id, { [`hub-deck-${n.id}`]: JSON.parse(d.value) })) return json({ error: "storage full" }, 413); }
     publish(`u:${user.id}`, { t: "files" });

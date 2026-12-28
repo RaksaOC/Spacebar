@@ -28,7 +28,7 @@ NotesApp.part(function (App) {
     if (mod && e.key === "/") { e.preventDefault(); showKeys(); return; }
     if (mod && e.shiftKey && (e.key === "." || e.key === ">")) { e.preventDefault(); toggleFocus(); return; }
     if (e.altKey && !mod && e.code === "Equal" && App.cur && !App.cur.trashed && App.ed.contains(document.activeElement)) { e.preventDefault(); insertMath(); return; }
-    if (e.altKey && !mod && e.code === "KeyN") { e.preventDefault(); newNote("blank"); return; }
+    if (e.altKey && !mod && e.code === "KeyN") { e.preventDefault(); App.nameNew("blank"); return; }
     if (e.key === "Escape") { if (app.classList.contains("focus") && !App.pops.length && !App.slash) { app.classList.remove("focus"); return; } if (small() && app.classList.contains("side-open")) app.classList.remove("side-open"); }
   });
   function toggleSide() {

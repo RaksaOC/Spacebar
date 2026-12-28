@@ -66,7 +66,7 @@ NotesApp.part(function (App) {
     if (!n.html && !n.title) return;
     if (last && last.html === n.html && last.title === n.title) return;
     if (!force && last && now - last.t < 10 * 60e3) return;
-    h.unshift({ t: now, title: n.title, html: n.html, ai: label ? 1 : 0 });
+    h.unshift({ t: now, title: n.title, html: n.html, ai: label ? 1 : 0, free: n.free });
     h = h.slice(0, 20);
     while ((s = StudyHubSync.slim(JSON.stringify(h)))!.length > 1.5e6 && h.length > 1) h.pop();
     try { LS.setItem(HPFX + n.id, s!); } catch (e) {}
@@ -74,7 +74,7 @@ NotesApp.part(function (App) {
   function showHistory() {
     if (!App.cur) return; if (isLesson()) return LessonStudio.history(App.cur); save();
     /* newest first; the note as it is now comes on top */
-    var h = versions(App.cur.id), me = App.cur; if (!h.length || h[0].html !== App.cur.html || h[0].title !== App.cur.title) h = [{ t: Math.max(App.cur.updated, h.length ? h[0].t + 1000 : 0), title: App.cur.title, html: App.cur.html }].concat(h); h[0] = Object.assign({ now: 1 }, h[0]); h = h.filter(function (v, i) { return !i || textOf(v.html) || /<(img|table|div)/.test(v.html); });
+    var h = versions(App.cur.id), me = App.cur; if (!h.length || h[0].html !== App.cur.html || h[0].title !== App.cur.title) h = [{ t: Math.max(App.cur.updated, h.length ? h[0].t + 1000 : 0), title: App.cur.title, html: App.cur.html, free: App.cur.free }].concat(h); h[0] = Object.assign({ now: 1 }, h[0]); h = h.filter(function (v, i) { return !i || textOf(v.html) || /<(img|table|div)/.test(v.html); });
     var d = el("dialog", "dlg hist-dlg"), n = h.length, any = textOf(h[0].html) || h.length > 1;
     d.innerHTML = '<div class="dlg-h"><h3>Version history</h3><button class="ib" type="button" data-x aria-label="Close">' + ic("x") + '</button></div><div class="dlg-b">' + (any ? '<div class="hist"><ul>' + h.map(function (v, i) { return '<li><button type="button" data-v="' + i + '"><b>' + (v.now ? "Now" : esc(ago(v.t))) + "</b><small>" + esc(fullDate(v.t)) + " \u00b7 " + plural(words(textOf(v.html)), "word") + (v.ai ? " \u00b7 before AI" : "") + "</small></button></li>"; }).join("") + '</ul><div class="hist-r"><div class="pv" id="hv"></div><div class="hist-t"></div><div class="hist-f"><button type="button" class="btn primary" data-restore>Restore this version</button></div></div></div>' : "<p>Nothing to look back on yet. Versions are kept as you write.</p>") + "</div>";
     document.body.appendChild(d); d.showModal(); var pick = 0, tm: { stop: () => void; to: (i: number) => void } = null!, rb = $("[data-restore]", d);
@@ -82,7 +82,7 @@ NotesApp.part(function (App) {
     d.addEventListener("click", function (e) {
       if (e.target === d || (e.target as HTMLElement).closest("[data-x]")) return d.close();
       var v = (e.target as HTMLElement).closest("[data-v]"); if (v) tm.to(n - 1 - +v.getAttribute("data-v")!);
-      if ((e.target as HTMLElement).closest("[data-restore]") && !h[pick].now && App.cur === me) { snapshot(App.cur, true); var ver = h[pick]; App.cur.html = ver.html; App.cur.title = ver.title; App.cur.updated = Date.now(); persist(App.cur); d.close(); openNote(App.cur.id); toast("Version restored. The one you had is in the history."); }
+      if ((e.target as HTMLElement).closest("[data-restore]") && !h[pick].now && App.cur === me) { snapshot(App.cur, true); var ver = h[pick]; if (App.cur.free) App.cur.html = App.ownTop({ title: ver.title, html: ver.html, free: ver.free }).html; else { App.cur.html = ver.html; App.cur.title = ver.title; } App.cur.updated = Date.now(); persist(App.cur); d.close(); openNote(App.cur.id); toast("Version restored. The one you had is in the history."); }
     });
     d.addEventListener("close", function () { if (tm) tm.stop(); d.remove(); });
   }

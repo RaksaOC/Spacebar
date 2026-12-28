@@ -344,6 +344,7 @@ kbd{font-family:var(--f-mono);font-size:11.5px;background:var(--surface-2);borde
 .tr-row:hover{background:var(--surface-2,rgba(128,128,128,.1))}
 .tr-row:focus-visible{box-shadow:inset 0 0 0 2px var(--acc)}
 .tr-row.on{background:color-mix(in srgb,var(--acc) 15%,transparent)}
+.tr-row.picked{background:color-mix(in srgb,var(--acc) 24%,transparent)}.tr-row.cut{opacity:.5}.tree.many .tr-tools,.tree.many .acts{display:none!important}.tree.many .tr-row.on:not(.picked){background:none}
 #ai.drop-on{outline:2px dashed var(--acc);outline-offset:-6px}
 .tr-row.drop-in{background:color-mix(in srgb,var(--acc) 22%,transparent);box-shadow:inset 0 0 0 1px var(--acc)}
 .tr-row.dragging{opacity:.45}
@@ -398,8 +399,8 @@ body.resizing iframe{pointer-events:none}
 .top .ai-btn{--cap:var(--kat);--case:color-mix(in srgb,var(--ka) 70%,#000);display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 9px;margin:0 4px;border-radius:var(--kr,9px);color:var(--on-hi,var(--bg));font:750 13px/1 var(--f-body,system-ui);cursor:pointer}
 .top .ai-btn:hover{filter:brightness(1.07)}.top .ai-btn svg{width:16px;height:16px;color:inherit}.app.pane .top .ai-btn span{display:none}
 #ol-btn,#outline{display:none!important}
-.meta{display:none!important}
-.paper .title{margin-bottom:10px}
+.meta,.paper>.title{display:none!important}
+.ed>h1:first-child,:root[data-app] .ed>h1:first-child{font-size:2.35em;line-height:1.15;margin:0 0 .4em}
 .ft-path{display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ft-path svg{width:12px;height:12px;flex:none}
 .ft-path i{font-style:normal;opacity:.5}.foot .ft-path{gap:2px}.foot .ft-path button{padding:3px 6px;border-radius:6px;overflow:hidden;text-overflow:ellipsis;min-width:0}.foot .ft-path button b{color:var(--ink)}
@@ -742,6 +743,7 @@ body.resizing iframe{pointer-events:none}
 #ft-zr::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--bg);border:2px solid var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.25)}
 #ft-zr::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--bg);border:2px solid var(--acc)}
 @media (max-width:560px){#ft-zr{width:70px}}
+.sp-pics{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--nb);overflow-x:auto;flex:none;scrollbar-width:thin}.sp-pics[hidden]{display:none}.sp-pics img{height:72px;width:auto;max-width:150px;flex:none;object-fit:cover;border-radius:8px;background:#fff;cursor:grab;transition:transform .15s}.sp-pics img:hover{transform:translateY(-2px)}.sp-pics img:active{cursor:grabbing}.sp-pics img:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.sp-nav .ib.on{color:var(--acc)}
 .drop-caret{position:fixed;z-index:80;width:2px;border-radius:2px;background:var(--acc);pointer-events:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 25%,transparent);animation:dc-blink 1s steps(1) infinite}
 .drop-caret[hidden]{display:none}
 @keyframes dc-blink{50%{opacity:.35}}
@@ -845,6 +847,7 @@ html,body{overscroll-behavior-x:none}
 <script src="/features/notes/note-diff.js" defer></script>
 <script src="/features/notes/editor/note-spell.js" defer></script>
 <script src="/features/notes/note-web.js" defer></script>
+<script src="/features/notes/web-pics.js" defer></script>
 <script src="/features/notes/editor/note-code.js" defer></script>
 <script src="/features/notes/editor/note-table.js" defer></script>
 <script src="/features/notes/editor/note-lists.js" defer></script>
@@ -906,6 +909,7 @@ html,body{overscroll-behavior-x:none}
 <script src="/features/notes/app/menus.js" defer></script>
 <script src="/features/notes/app/toolbar.js" defer></script>
 <script src="/features/notes/app/insert.js" defer></script>
+<script src="/features/notes/app/tree-select.js" defer></script>
 <script src="/features/notes/app/links.js" defer></script>
 <script src="/features/notes/app/cards.js" defer></script>
 <script src="/features/notes/app/steps.js" defer></script>

@@ -64,9 +64,13 @@ export interface OrbitOptions {
   grain: number;
   type: number;
   place: (w: number, h: number) => { r: number; x: number; y: number };
+  /** The face it has at a moment; without one it writes. */
+  face?: (t: number) => { yaw: number; tip: number; mouth: number; eye: { x: number; y: number; open: number; mood: number; caret: number } } | null;
 }
 
 export interface SpinOrbit {
+  /** Looks again at where it should stand. */
+  place: () => void;
   over: (x: number) => void;
   hold: (v: boolean) => void;
   turn: (dx: number, dy: number, dt: number) => void;
@@ -255,7 +259,7 @@ export interface Rock {
   var LEAN = HubHelmet.LEAN, FLAT = new Image(); FLAT.src = "/logo.svg"; /* without WebGL: the logo as it is */
   var WORDS = [["call mum", "that song", "Kyoto", "chapter 3", "soup", "names", "rent", "oat milk"], ["the big idea", "Tuesday", "gift for Lin", "run 5 km", "shop sign", "passport", "book club", "trains"], ["learn to swim", "new chairs", "talk on bees", "paint colours", "what if", "garden", "taxes", "bread, again"]];
   function Orbit(cv: HTMLCanvasElement, o: OrbitOptions) {
-    var c = cv.getContext("2d"), W = 0, H = 0, D = 1, on = false, raf = 0, last = 0, T = 12, helm = HubHelmet.model(), R = 1, cx = 0, cy = 0, roll = LEAN, face = -3.4, fs = 0, goal = 0, wr = 0, K = 0.3, REST = Math.asin(0.3), tau = REST, KT = Math.tan(REST), yaw = 0, vs = 0, vt = 0, vr = 0, held = false, R0 = 1, mx = 0, my = 0, tx = 0, ty = 0, hop = 0, vh = 0, wave = -1, gx = 0, r = rng(7), dust: number[][] = [], stars: number[][] = [], words: { w: string; r: number; a: number; at: { t: number; x: number; y: number; s: number } }[] = [], i;
+    var c = cv.getContext("2d"), W = 0, H = 0, D = 1, on = false, raf = 0, last = 0, T = 12, helm = HubHelmet.model(), R = 1, cx = 0, cy = 0, roll = LEAN, face = calm.matches ? 0 : -3.4, fs = 0, goal = 0, wr = 0, K = 0.3, REST = Math.asin(0.3), tau = REST, KT = Math.tan(REST), yaw = 0, vs = 0, vt = 0, vr = 0, held = false, R0 = 1, mx = 0, my = 0, tx = 0, ty = 0, hop = 0, vh = 0, wave = -1, gx = 0, r = rng(7), dust: number[][] = [], stars: number[][] = [], words: { w: string; r: number; a: number; at: { t: number; x: number; y: number; s: number } }[] = [], i;
     for (i = 0; i < 900; i++) { var u = r(), d = u < 0.7 ? 1.78 + r() * 0.5 : 1.78 + r() * 2; dust.push([d, r() * TAU, 0.5 + r() * r() * 1.7, 0.25 + r() * 0.75, (r() - 0.5) * 0.02]); }
     for (i = 0; i < 190; i++) stars.push([r(), r(), r() * r() * 1.5 + 0.4, r() * TAU]);
     /* every ring of words turns at the same speed, a step apart, so they never run into each other */
@@ -282,7 +286,7 @@ export interface Rock {
         }); c!.globalAlpha = 1;
       };
       pass(false);
-      var S = R * 4, sway = calm.matches ? -0.42 : -0.12 + Math.sin(T * 0.55) * 0.34, img = helm && helm(S * D, face + sway + tx * 0.42, tau, turn, ty * 0.16, calm.matches ? 1 : clamp(wr, 0, 1), lite); if (img) c!.drawImage(img, cx - S / 2, cy - S / 2 - hop, S, S); else if (FLAT.complete && FLAT.naturalWidth) c!.drawImage(FLAT, cx - R * 1.78, cy - R * 1.12 - hop, R * 3.56, R * 2.41); else FLAT.addEventListener("load", draw, { once: true });
+      var S = R * 4, sway = calm.matches ? -0.42 : -0.12 + Math.sin(T * 0.55) * 0.34, see = o.face && o.face(T), img = helm && (see ? helm(S * D, face + see.yaw + tx * 0.08, tau, turn, see.tip, see.mouth, lite, see.eye) : helm(S * D, face + sway + tx * 0.42, tau, turn, ty * 0.16, calm.matches ? 1 : clamp(wr, 0, 1), lite)); if (img) c!.drawImage(img, cx - S / 2, cy - S / 2 - hop, S, S); else if (FLAT.complete && FLAT.naturalWidth) c!.drawImage(FLAT, cx - R * 1.78, cy - R * 1.12 - hop, R * 3.56, R * 2.41); else FLAT.addEventListener("load", draw, { once: true });
       pass(true);
     }
     function frame(now: number) {
@@ -295,7 +299,7 @@ export interface Rock {
     seen(cv, function (v: boolean) { on = v; run(); }); document.addEventListener("visibilitychange", run); calm.addEventListener("change", run); new ResizeObserver(size).observe(cv); paints.push(function () { draw(); });
     if (matchMedia("(hover:hover)").matches) addEventListener("pointermove", function (e) { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; }, { passive: true });
     if (document.fonts) document.fonts.ready.then(draw);
-    return { over: function (x: number) { gx = x; if (o.moved) o.moved(x, cy, R0); if (!raf) { cx = x; draw(); } }, hold: function (v: boolean) { held = v; if (v) { vs = vt = vr = fs = 0; return; } goal = Math.round((face + fs * 0.3) / TAU) * TAU; if (calm.matches) { tau = REST; roll = LEAN; face = goal; pose(); draw(); } },
+    return { place: size, over: function (x: number) { gx = x; if (o.moved) o.moved(x, cy, R0); if (!raf) { cx = x; draw(); } }, hold: function (v: boolean) { held = v; if (v) { vs = vt = vr = fs = 0; return; } goal = Math.round((face + fs * 0.3) / TAU) * TAU; if (calm.matches) { tau = REST; roll = LEAN; face = goal; pose(); draw(); } },
       turn: function (dx: number, dy: number, dt: number) { var a = -dx / (R * 1.15), b = dy / (R * 1.5), c0 = dx / R * 0.09; yaw += a; face -= a; fs = clamp(mix(fs, -a / dt, 0.4), -14, 14); tau = clamp(tau + b * (Math.abs(tau) > 1 && b * tau > 0 ? 0.35 : 1), -1.32, 1.32); roll -= c0; vs = clamp(mix(vs, a / dt, 0.4), -14, 14); vt = clamp(mix(vt, b / dt, 0.4), -9, 9); if (!raf) { pose(); draw(); } },
       still: function () { vs = vt = fs = 0; }, kick: function (f: number) { hear("orbit"); if (calm.matches) return; vh += (f || 1) * R * 1.9; wave = 0; wr = -0.15; if ((f || 1) > 0.6) goal += TAU; },
       add: function (w: string, x: number, y: number, s: number) { var ks = words.filter(function (q) { return q.at; }).length, rr = few ? 2.42 : [2.55, 3.35][ks % 2]; words.push({ w: w, r: rr, a: [0.42, 2.62, 0.02, 3.02, 0.62, 2.42, -0.3][ks % 7] - T * 0.06 - yaw, at: { t: calm.matches ? -99 : T, x: x, y: y, s: s } }); if (words.length > 34) words.splice(words.findIndex(function (q) { return !q.at; }) < 0 ? 0 : words.findIndex(function (q) { return !q.at; }), 1); if (!raf) draw(); } };
@@ -304,13 +308,41 @@ export interface Rock {
   /* ------------------------------------------------------------------ 1. hero */
   /* the part of the sky you can take hold of follows the helmet and its ring */
   function ring(el: HTMLElement) { return function (x: number, y: number, r: number) { var s = el.style; s.width = r * 4.3 + "px"; s.height = r * 2.5 + "px"; s.transform = "translate(" + (x - r * 2.15) + "px," + (y - r * 1.25) + "px) rotate(-15deg)"; }; }
-  var sky = Orbit($("#sky"), { words: true, intro: true, moved: ring($("#grab")), grain: small.matches ? 0.85 : 1.15, type: small.matches ? 0.74 : 1, place: function (w, h) { return w <= 720 ? { r: Math.min(w * 0.185, h * 0.094), x: w * 0.5, y: 50 + h * 0.13 } : h < 760 ? { r: h * 0.17, x: w * 0.5, y: h * 0.3 } : { r: Math.min(h * 0.195, w * 0.2), x: w * 0.5, y: h > w ? h * 0.37 : h * 0.325 }; } });
+  /* the laptop beside it (bundles/hero3d): a day in Spacebar is playing on it, and the helmet cannot believe what it sees. day.json says where in the
+     picture things happen, moment by moment: [seconds, across, down, clicked], and when something is worth a gasp */
+  var desk: HTMLCanvasElement | null = null, mac: import("/hero3d/mac.ts").Laptop | null = null, day: Record<string, { look: number[][]; wow: number[] }> = {}, gaze = { x: 0.5, y: 0.5, vx: 0, vy: 0, m: 0.4, t: 0, at: 0, blink: 3 };
+  function stand(w: number, h: number) {
+    if (!desk) return w <= 720 ? { r: Math.min(w * 0.185, h * 0.094), x: w * 0.5, y: 50 + h * 0.13 } : h < 760 ? { r: h * 0.17, x: w * 0.5, y: h * 0.3 } : { r: Math.min(h * 0.195, w * 0.2), x: w * 0.5, y: h > w ? h * 0.37 : h * 0.325 };
+    return w <= 720 ? { r: Math.min(w * 0.175, h * 0.088), x: w * 0.28, y: 58 + h * 0.1 } : h > w ? { r: w * 0.2, x: w * 0.31, y: h * 0.27 } : { r: Math.min(h * 0.205, w * 0.15), x: w * 0.255, y: h < 760 ? h * 0.33 : h * 0.345 };
+  }
+  function dayFilm() { return "/assets/landing/day-" + (isLight() ? "light" : "dark") + ".mp4"; }
+  /* eyes first, then the head after them; a blink now and then, and a gasp when something is done */
+  function watch(t: number) {
+    var g = gaze, dt = clamp(t - g.t, 0, 0.1), s = mac ? mac.time() : -1, d = day[isLight() ? "light" : "dark"], x = 0.45, y = 0.35, gasp = 0, L = d && d.look; g.t = t;
+    if (L && s >= 0) { if (g.at >= L.length || L[g.at][0] > s) g.at = 0; while (g.at < L.length - 1 && L[g.at + 1][0] <= s) g.at++; x = L[g.at][1]; y = L[g.at][2]; d.wow.forEach(function (w) { if (s >= w) gasp = Math.max(gasp, 1 - (s - w) / 1.5); }); }
+    if (document.activeElement === say) { x = 0.3; y = 1.5; }
+    if (calm.matches) { g.x = x; g.y = y; g.m = 0.9; } else { var k = 1 - Math.exp(-dt * 11), px = g.x, py = g.y; g.x += (x - g.x) * k; g.y += (y - g.y) * k; var h = 1 - Math.exp(-dt * 4.5); g.vx += (g.x - g.vx) * h; g.vy += (g.y - g.vy) * h; var fast = dt ? Math.hypot(g.x - px, g.y - py) / dt : 0; g.m += (clamp(0.5 + fast * 0.35 + gasp * 0.6, 0, 1) - g.m) * (1 - Math.exp(-dt * 9)); g.blink -= dt; if (g.blink < -0.16) g.blink = 1.6 + Math.random() * 3.4; }
+    var shut = g.blink < 0 && !gasp ? 1 - Math.sin(clamp(-g.blink / 0.16, 0, 1) * Math.PI) : 1;
+    return { yaw: (calm.matches ? 0.5 : 0.44 + (g.vx - 0.5) * 0.42), tip: clamp((calm.matches ? 0.02 : (g.vy - 0.42) * 0.5), -0.28, 0.17), mouth: g.m, eye: { x: clamp(0.005 + g.x * 0.1, -0.03, 0.1), y: clamp((0.42 - g.y) * 0.2, -0.085, 0.085), open: (0.96 + gasp * 0.12) * Math.max(0.08, shut), mood: 3, caret: 0 } };
+  }
+  function setTheDesk() {
+    var gl = null; try { gl = document.createElement("canvas").getContext("webgl2"); } catch (e) {} if (!gl) return; var c = document.createElement("canvas"); c.className = "hero-mac"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "Spacebar on a laptop: a note, a drawing, tasks and slides"); $("#sky").after(c); desk = c;
+    var gone = function () { c.remove(); desk = null; mac = null; sky.place(); halves(); };
+    import("/hero3d/mac.js").then(function (m) {
+      if (!desk) return; mac = m.start(c, { film: dayFilm(), still: calm.matches, stillAt: 20, turn: small.matches ? -0.2 : -0.3 }); seen(c, function (v: boolean) { if (mac) mac.show(v); }); paints.push(function () { if (mac) mac.film(dayFilm()); });
+      if (matchMedia("(hover:hover)").matches) addEventListener("pointermove", function (e) { if (mac) mac.lean(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
+    }).catch(function (e) { console.error(e); gone(); });
+    fetch("/assets/landing/day.json").then(function (r) { return r.json(); }).then(function (d) { day = d; }).catch(function () { /* it looks at the middle of the screen then */ });
+  }
+  var sky = Orbit($("#sky"), { words: true, intro: true, moved: ring($("#grab")), grain: small.matches ? 0.85 : 1.15, type: small.matches ? 0.74 : 1, place: stand, face: function (t) { return desk ? watch(t) : null; } });
+  setTheDesk();
   var launch = $("#launch"), say = $("#thought");
   /* SPACE and BAR are stretched to the same width, one each side of the key; what you type sits on the key, as wide as the key */
   function halves() {
     var h = $(".hero-h"), W = h.clientWidth, kw = launch.offsetWidth, side = small.matches ? W : (W - kw) / 2 - W * 0.012;
     ["#w1", "#w2"].forEach(function (q) { var w = $(q), t = w.firstElementChild as HTMLElement; t.style.transform = ""; w.style.width = side + "px"; t.style.transform = "scaleX(" + (side / t.offsetWidth).toFixed(4) + ")"; });
-    var top = $("#top").getBoundingClientRect(), k = (small.matches ? h : launch).getBoundingClientRect(), b = $("#say").style; b.setProperty("--sx", k.left - top.left + "px"); b.setProperty("--sw", k.width + "px"); b.setProperty("--sb", top.bottom - k.top + 10 + "px"); b.setProperty("--sf", Math.min(34, k.width / 12.7).toFixed(1) + "px"); sky.over(innerWidth / 2);
+    var top = $("#top").getBoundingClientRect(), k = (small.matches ? h : launch).getBoundingClientRect(), b = $("#say").style; b.setProperty("--sx", k.left - top.left + "px"); b.setProperty("--sw", k.width + "px"); b.setProperty("--sb", top.bottom - k.top + 10 + "px"); b.setProperty("--sf", Math.min(34, k.width / 12.7).toFixed(1) + "px"); sky.over(stand(innerWidth, $("#sky").clientHeight).x);
+    if (desk) { var w = innerWidth, H = top.height, at = w <= 720 ? 58 + H * 0.075 : H > w ? H * 0.34 : 62; desk.style.top = at + (w > 720 && w >= H ? H * 0.034 : 0) + "px"; desk.style.height = k.top - top.top - 6 - $("#say").offsetHeight - at + "px"; }
   }
   halves(); if (document.fonts) document.fonts.ready.then(halves); addEventListener("resize", halves);
   function press(el: HTMLElement) { el.classList.add("hit"); setTimeout(function () { el.classList.remove("hit"); }, 130); }

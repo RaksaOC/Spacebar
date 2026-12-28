@@ -6,7 +6,7 @@ import path from "node:path";
 /** A file for the offline copy: its address, a hash of what is in it, and its size. */
 type Row = [address: string, hash: string, bytes: number];
 const root = path.join(import.meta.dirname, "..", "public"), core: Row[] = [], extra: Row[] = [];
-const SKIP = /^(assets\/og\/|offline\.json$|sw\.js$|(share|phone|admin|connect|login|carry|landing|battle)\.html$|features\/(share|account|admin|landing|battle)\/|features\/phone\/phone\.|shared\/core\/carry\.|viewers\/pdf\/(cmaps|wasm)\/|viewers\/harper\/|assets\/landing\/|battle3d\/|robots\.txt|sitemap\.xml|.*\.DS_Store$)/;
+const SKIP = /^(assets\/og\/|offline\.json$|sw\.js$|(share|phone|admin|connect|login|carry|landing|battle)\.html$|features\/(share|account|admin|landing|battle)\/|features\/phone\/phone\.|shared\/core\/carry\.|viewers\/pdf\/(cmaps|wasm)\/|viewers\/harper\/|assets\/landing\/|battle3d\/|hero3d\/|robots\.txt|sitemap\.xml|.*\.DS_Store$)/;
 (function walk(dir: string) {
   for (const f of readdirSync(dir).sort()) {
     const p = path.join(dir, f), rel = path.relative(root, p).split(path.sep).join("/");

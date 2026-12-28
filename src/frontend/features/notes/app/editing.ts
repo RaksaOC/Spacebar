@@ -18,7 +18,7 @@ NotesApp.part(function (App) {
       onEdit = App.onEdit, paper = App.paper, scroller = App.scroller, serialize = App.serialize, textOf = App.textOf, titleEl = App.titleEl,
       toast = App.toast;
   /* for the other files */
-  App.askDiagram = askDiagram; App.askYt = askYt; App.clearFormat = clearFormat; App.closestIn = closestIn; App.colorSel = colorSel;
+  App.askDiagram = askDiagram; App.askYt = askYt; App.clearFormat = clearFormat; App.ownMarks = ownMarks; App.closestIn = closestIn; App.colorSel = colorSel;
   App.colsNow = colsNow; App.curBlock = curBlock; App.editDiagram = editDiagram; App.editMath = editMath; App.editSmart = editSmart; App.exec = exec;
   App.inlineCode = inlineCode; App.insertBlockHTML = insertBlockHTML; App.insertCallout = insertCallout;
   App.insertDiagram = insertDiagram; App.insertHTML = insertHTML; App.insertMath = insertMath; App.insertSmart = insertSmart;
@@ -51,7 +51,16 @@ NotesApp.part(function (App) {
     r.selectNodeContents(node!); r.collapse(!!atStart);
     s!.removeAllRanges(); s!.addRange(r);
   }
-  function exec(c: string, v?: string) { if (document.activeElement !== App.ed) (App.ed as HTMLElement).focus(); try { document.execCommand(c, false, (v == null ? null : v)!); } catch (e) {} onEdit(); App.paintTools(); }
+  /* cells picked in a table have no selected words: what is done to words is done to everything in each of them, as one change */
+  function inCells(fn: (c: HTMLElement) => void) {
+    var L = App.TBL && App.cur && !App.cur.trashed ? App.TBL.cells() : []; if (!L.length) return false; (App.ed as HTMLElement).focus({ preventScroll: true });
+    App.change(function () { L.forEach(function (c) { if (!c.textContent.replace(/\u200b/g, "").trim()) return; var r = document.createRange(); r.selectNodeContents(c); sel()!.removeAllRanges(); sel()!.addRange(r); fn(c); }); }); sel()!.removeAllRanges(); return true;
+  }
+  var inside = false; /* already going through the cells */
+  function perCell(fn: () => void) { if (inside) return false; inside = true; try { return inCells(fn); } finally { inside = false; } }
+  function exec(c: string, v?: string) {
+    if (/^(bold|italic|underline|strikeThrough)$/.test(c)) { var was: boolean | null = null; if (perCell(function () { var on = document.queryCommandState(c); if (was === null) was = on; if (on === was) document.execCommand(c); })) return App.paintTools(); }
+    if (document.activeElement !== App.ed) (App.ed as HTMLElement).focus(); try { document.execCommand(c, false, (v == null ? null : v)!); } catch (e) {} onEdit(); App.paintTools(); }
   function insertHTML(h: string) { exec("insertHTML", h); }
   function closestIn(sel_: string, n: Node) { var e = nodeEl(n) as HTMLElement; var r = e && e.closest(sel_); return r && App.ed.contains(r) ? r : null; }
   try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch (e) {}
@@ -59,8 +68,19 @@ NotesApp.part(function (App) {
   /* ================================================================ formatting commands */
   var TEXT_COLORS = App.TEXT_COLORS = NoteBar.COLORS, HL_COLORS = App.HL_COLORS = NoteBar.HIGHLIGHTS;
   App.lastHl = HL_COLORS[1][0];
+  /* highlights from elsewhere are <mark>, which the browser's commands leave alone: the ones the selection touches become highlights of our own first,
+     so that part of one can be cleared or recoloured too */
+  function marks() { var r = rangeIn(); return r ? $$("mark", App.ed as ParentNode).filter(function (m) { return r!.intersectsNode(m); }) : []; }
+  function unmark() {
+    var s = sel()!, a = s.anchorNode!, ao = s.anchorOffset, f = s.focusNode!, fo = s.focusOffset;
+    marks().forEach(function (m) { var n = document.createElement("span"); n.style.backgroundColor = m.style.backgroundColor || HL_COLORS[1][0]; while (m.firstChild) n.appendChild(m.firstChild); m.replaceWith(n); if (a === m) a = n; if (f === m) f = n; });
+    s.setBaseAndExtent(a, ao, f, fo);
+  }
+  /* in what is about to go in: the same, for the whole of it */
+  function ownMarks(html: string) { return html.replace(/<mark(?: style="([^"]*)")?>/g, function (_, st) { return '<span style="' + (st || "background-color:" + HL_COLORS[1][0]) + '">'; }).replace(/<\/mark>/g, "</span>"); }
   /* colour the selection: run the browser's command with a marker colour, then set the real value (or none) on what it made */
   function colorSel(prop: string, val: string) {
+    if (perCell(function () { colorSel(prop, val); })) return; if (prop === "bg" && marks().length) return App.change(function () { unmark(); colorSel(prop, val); });
     var marker = prop === "color" ? "rgb(1, 2, 3)" : "rgb(3, 2, 1)";
     try { document.execCommand("styleWithCSS", false, ((true) as unknown as (string | undefined))); } catch (e) {}
     exec(prop === "color" ? "foreColor" : "hiliteColor", marker);
@@ -79,17 +99,21 @@ NotesApp.part(function (App) {
   /* text size: the selected words, or what you type next where the cursor is. The rest of the note keeps its size */
   App.nextFs = 0;
   function sizeSpot() { var r = rangeIn(); if (r) return r; return App.lastSpot && App.ed.contains(App.lastSpot.startContainer) ? App.lastSpot : null; }
-  function sizeNow() { if (App.nextFs) return App.nextFs; var r = sizeSpot(), n = r && r.startContainer; if (n && !r!.collapsed && n.nodeType === 3 && r!.startOffset === (n as HTMLSelectElement).length) { var w = document.createTreeWalker(App.ed, 4); w.currentNode = n; n = w.nextNode() || n; } n = n && nodeEl(n); return Math.round(n && App.ed.contains(n) ? parseFloat(getComputedStyle(n as Element).fontSize) : U.size); }
+  /* the cells a size is for: the picked ones, or the one the cursor is in when no words are selected */
+  function sizeCells() { var L = App.TBL ? App.TBL.cells() : []; if (L.length) return L; var r = sizeSpot(), c = r && r.collapsed ? closestIn("td,th", r.startContainer) as HTMLElement : null; return c ? [c] : []; }
+  function sizeNow() { var pc = !App.nextFs && sizeCells()[0]; if (pc) { var tw = document.createTreeWalker(pc, 4), tn = tw.nextNode(); return Math.round(parseFloat(getComputedStyle(tn ? tn.parentElement! : pc).fontSize)); } if (App.nextFs) return App.nextFs; var r = sizeSpot(), n = r && r.startContainer; if (n && !r!.collapsed && n.nodeType === 3 && r!.startOffset === (n as HTMLSelectElement).length) { var w = document.createTreeWalker(App.ed, 4); w.currentNode = n; n = w.nextNode() || n; } while (n && !r!.collapsed && n.nodeType === 1 && n.childNodes[n === r!.startContainer ? r!.startOffset : 0]) n = n.childNodes[n === r!.startContainer ? r!.startOffset : 0]; n = n && nodeEl(n); return Math.round(n && App.ed.contains(n) ? parseFloat(getComputedStyle(n as Element).fontSize) : U.size); }
   function setFs(x: HTMLElement, v: number) { x.removeAttribute("size"); x.setAttribute("data-fs", v); x.style.fontSize = v + "px"; $$("[data-fs]", x).forEach(function (y) { y.removeAttribute("data-fs"); y.style.fontSize = ""; if (!y.getAttribute("style")) y.removeAttribute("style"); }); }
   function textSize(v: number, stay?: boolean | undefined) {
-    v = clamp(Math.round(v), 6, 144); if (!App.cur || App.cur.trashed) return; var r = sizeSpot(), inBox = stay && document.activeElement === $("#ft-size"); if (!r) { placeCaret(App.ed as HTMLElement, false); r = rangeIn(); }
+    v = clamp(Math.round(v), 6, 144); if (!App.cur || App.cur.trashed) return; var cl = sizeCells(); if (cl.length) { App.change(function () { cl.forEach(function (c) { setFs(c, v); $$("font[size]", c).forEach(function (f) { f.removeAttribute("size"); }); }); }); App.nextFs = 0; ($("#ft-size") as HTMLInputElement).value = String(v); return; }
+    var r = sizeSpot(), inBox = stay && document.activeElement === $("#ft-size"); if (!r) { placeCaret(App.ed as HTMLElement, false); r = rangeIn(); }
     r = r!.cloneRange(); (App.ed as HTMLElement).focus({ preventScroll: true }); sel()!.removeAllRanges(); sel()!.addRange(r); try { document.execCommand("styleWithCSS", false, ((false) as unknown as (string | undefined))); } catch (e) {}
-    document.execCommand("fontSize", false, "7"); var made = $$('font[size="7"]', App.ed as ParentNode);
-    if (r.collapsed || !made.length) App.nextFs = v; else { App.nextFs = 0; made.forEach(function (x) { setFs(x, v); }); var q = document.createRange(); q.setStartBefore(made[0]); q.setEndAfter(made[made.length - 1]); sel()!.removeAllRanges(); sel()!.addRange(q); App.lastSpot = q.cloneRange(); onEdit(); }
+    var none = r.collapsed; sizing = true; try { document.execCommand("fontSize", false, "7"); } finally { sizing = false; } var made = $$('font[size="7"]', App.ed as ParentNode);
+    if (none || !made.length) App.nextFs = v; else { App.nextFs = 0; made.forEach(function (x) { setFs(x, v); }); var q = document.createRange(); q.setStartBefore(made[0]); q.setEndAfter(made[made.length - 1]); sel()!.removeAllRanges(); sel()!.addRange(q); App.lastSpot = q.cloneRange(); onEdit(); }
     (($("#ft-size")) as HTMLInputElement).value = v as unknown as string; if (inBox) $("#ft-size").focus();
   }
   /* the words typed after picking a size */
-  function sizeTyped() { var f = $$('font[size="7"]', App.ed as ParentNode); if (f.length) f.forEach(function (x) { setFs(x, App.nextFs || U.size); }); if (f.length) App.nextFs = 0; }
+  var sizing = false; /* the command above tells the page it changed before it is done: what it made is not something typed */
+  function sizeTyped() { if (sizing) return; var f = $$('font[size="7"]', App.ed as ParentNode); if (f.length) f.forEach(function (x) { setFs(x, App.nextFs || U.size); }); if (f.length) App.nextFs = 0; }
   /* two or three columns for the selected blocks; 1 puts them back */
   function colsNow() { var r = sizeSpot(), c = r && closestIn(".cols", r.startContainer); return c ? +c.getAttribute("data-n")! || 2 : 1; }
   function setCols(n: number) {
@@ -213,5 +237,5 @@ NotesApp.part(function (App) {
   }
   function editDiagram(x: HTMLElement) { HubDiagram.edit({ src: x.getAttribute("data-src"), ai: askDiagram, onDone: function (src: string) { if (!x.isConnected) return; x.setAttribute("data-src", src); HubDiagram.draw($(".dg", x), src); onEdit(); } }); }
   paper.addEventListener("click", function (e: Event) { var m = (e.target! as HTMLElement).closest && (e.target! as HTMLElement).closest(".math"); if (m && !m.classList.contains("smart-on") && App.ed.contains(m) && App.cur && !App.cur.trashed) { e.preventDefault(); editMath(m); } });
-  function clearFormat() { exec("removeFormat"); var b = curBlock(); if (b && /^H[1-3]$|^PRE$|^BLOCKQUOTE$/.test(b.tagName)) exec("formatBlock", "<p>"); }
+  function clearFormat() { if (perCell(clearFormat)) return; if (marks().length) return App.change(function () { unmark(); clearFormat(); }); exec("removeFormat"); var b = curBlock(); if (b && /^H[1-3]$|^PRE$|^BLOCKQUOTE$/.test(b.tagName)) exec("formatBlock", "<p>"); }
 });

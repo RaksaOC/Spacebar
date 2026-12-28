@@ -268,7 +268,7 @@ export interface FCState {
     if (window.ResizeObserver) new ResizeObserver(soon).observe(A.paper);
     return {
       menu: function (c: HTMLElement) { T = c.closest("table"); hov = c; if (!pick) { var g = grid(T), p = g.at.get(c); } cellsNow = target().length ? target() : [c]; return more(); },
-      refresh: soon, clear: clear, picked: function () { return !!pick; }, rowsOf: rowsOf,
+      refresh: soon, clear: clear, picked: function () { return !!pick; }, cells: function () { return cells() as HTMLElement[]; }, rowsOf: rowsOf,
       /* the cursor is in a cell */
       at: function (c: HTMLElement) { T = c.closest("table"); soon(); if (!drag) showBar(); }, leave: function () { bar = null; if (!hov && !pick) { T = null; hide(); } },
       /* spreadsheet cells pasted inside a table fill it from the cursor on */

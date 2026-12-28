@@ -48,10 +48,10 @@ export function putNote(user: string, n: Note, by = "", agent = "", extra: Recor
 
 /** The note as it is now goes into its version history, so a change by someone else can be taken back in the app. */
 export function history(user: string, n: Note, label = 0, every = 0): Record<string, unknown> {
-  let h: { t: number; title: string; html: string; ai?: number }[] = [];
+  let h: { t: number; title: string; html: string; ai?: number; free?: number }[] = [];
   try { const v = JSON.parse(row(user, HIST + n.id)?.value ?? "[]"); if (Array.isArray(v)) h = v; } catch { /* starts again */ }
   if ((!n.html && !n.title) || (h[0] && ((h[0].html === n.html && h[0].title === n.title) || Date.now() - h[0].t < every))) return {};
-  h = [{ t: Date.now(), title: n.title, html: n.html, ai: label }, ...h].slice(0, 20);
+  h = [{ t: Date.now(), title: n.title, html: n.html, ai: label, free: n.free }, ...h].slice(0, 20);
   while (h.length > 1 && JSON.stringify(h).length > 1.5e6) h.pop();
   return { [HIST + n.id]: h };
 }

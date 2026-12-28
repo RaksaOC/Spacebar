@@ -60,6 +60,12 @@ NotesApp.part(function (App) {
     n!.title = String(n!.title || ""); n!.html = String(n!.html || ""); n!.tags = Array.isArray(n!.tags) ? n!.tags : [];
     n!.created = +n!.created || Date.now(); n!.updated = +n!.updated || n!.created; n!.trashed = +n!.trashed || 0; n!.subject = n!.subject || ""; n!.folder = n!.folder || ""; return n;
   }
+  /* the title of an older note stood in a box of its own above the page: now it is the page's first line, to centre, change or take away like any other, and the note's name is separate */
+  App.ownTop = ownTop;
+  function ownTop<T extends { title: string; html: string; free?: number; kind?: string }>(n: T): T {
+    if (n.kind || n.free) return n; var t = n.title.trim(), m = /^\s*<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(n.html);
+    if (t && !(m && textOf(m[1]).trim().toLowerCase() === t.toLowerCase())) n.html = "<h1>" + App.esc(t) + "</h1>" + n.html; n.free = 1; return n;
+  }
   function loadAll() {
     App.N = {};
     for (var i = 0; i < LS.length; i++) {
