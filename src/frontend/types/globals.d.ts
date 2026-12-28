@@ -1099,6 +1099,8 @@ declare global {
     insertCards: () => void;
     askClip: (at: HTMLElement, url?: string) => void;
     clipPage: (url: string, folder?: string) => Promise<void>;
+    readPage: (url: string) => Promise<{ title: string; text: number; body: string; html: string }>;
+    readFail: (e: any) => void;
     webDrag: (e: DragEvent) => boolean;
     webOf: (d: DataTransfer) => { html: string; text: string; link: string };
     dropNew: (d: DataTransfer, folder: string) => unknown;
