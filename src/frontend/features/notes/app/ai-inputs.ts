@@ -68,7 +68,7 @@ NotesApp.part(function (App) {
       return saveBlob(new File([(m.rec as BlobPart)], "Voice note " + new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", ".") + "." + ext, { type: m.rec.type.replace("video/", "audio/").split(";")[0] }), { att: true, note: nid } as FileMeta).then(function (f) {
         if (!App.cur || App.cur.id !== nid) return; var x = el("div", "emb"); x.setAttribute("data-kind", "file"); x.setAttribute("data-file", f.id); if (App.SUG && App.SUG.m === m) App.SUG.el.after(x); else (App.ed as HTMLElement).append(x); if (!x.nextElementSibling) x.after(el("p", "", "<br>"));
         onEdit(); m!.rec = null; if (App.SUG && App.SUG.m === m) sugPaint(); repaintMsg(m!); toast("The recording is in the note.");
-      }, function () { toast("Your browser wouldn't save that. It may be out of space."); });
+      }, function () { toast("That couldn\u2019t be saved. There may be no space left."); });
     }
     if (a === "retry") { AI.msgs = AI.msgs!.filter(function (x) { return x !== m; }); aiRun(L.action, { lang: L.lang || undefined, ask: L.action === "custom" || L.action === "diagram" ? L.ask : undefined, part: L.part, range: L.range, box: L.box || null } as AiAsk); return; }
     var html = fromAi(m.out, m);

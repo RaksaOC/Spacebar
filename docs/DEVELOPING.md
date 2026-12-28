@@ -38,7 +38,7 @@ public/                  what the browser gets
   features/ shared/ sw.js     made from src/frontend, not in git, don't edit
   viewers/ lab3d/ battle3d/ hero3d/   made from src/frontend/bundles, don't edit
   assets/                pictures
-desktop/src/             the desktop app: main (the window, menus, sign-in, updates), pages (what runs beside a page), models.ts
+desktop/src/             the desktop app: main (the window, menus, sign-in, updates, and local.ts: Spacebar on this computer without an account, from the pages scripts/site.mts packs), pages (what runs beside a page), models.ts
 scripts/                 run by hand or before a build
 ```
 
@@ -90,7 +90,7 @@ Pages open without `.html`: `/notes` is `notes.html`, and `index.html` is `/less
 | `shared/core/file-store.ts` | Files (PDFs, pictures, recordings): kept in the account (`src/app/api/my-files`, on the disk in `DATA_DIR/files`), with a copy in this browser. How big they can be is set in the admin panel, under Limits. A lesson links to one with `href="file:<id>"`, and whoever may read the lesson can download it. |
 | `features/lessons/lesson-store.ts` | Lessons on this device (IndexedDB), synced with `src/app/api/lessons`; files to export and import. |
 | `features/lessons/lesson-studio.ts`, `features/lessons/lesson-edit.ts`, `features/lessons/lesson-import.ts`, `features/lessons/lesson-make.ts` | Lessons in Studio: open, the block editor, from a web page, from a PDF with AI. |
-| `shared/styles/themes.css`, `shared/ui/themes.ts` | The 14 extra themes, each with light and dark. They are chosen in Settings. |
+| `shared/styles/themes.css`, `shared/ui/themes.ts` | The 16 themes, each with light and dark. Frosted Glass is what everyone starts with; Monochrome is the pages' own styles. They are chosen in Settings. |
 | `features/settings/settings.ts`, `features/settings/settings.css` | Settings, a dialog opened from the account menu (or the gear beside Sign in): account, appearance, AI usage, activity, notes, shortcuts, agents, data. It changes the same saved values the tools use. |
 | `shared/core/backup.ts` | All notes and lessons in one file, and back again. Used by Settings, from any page. |
 | `features/lessons/frame/export.ts` | Makes a lesson's A4 PDF, or a zip with one PNG per page, in the current theme, and copies its text. In Studio it's under Download in the ... menu; on a shared lesson it has its own button. The file is made in a second, hidden copy of the lesson that `features/lessons/lesson-host.ts` opens (`print`). |

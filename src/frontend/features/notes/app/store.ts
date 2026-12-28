@@ -82,7 +82,7 @@ NotesApp.part(function (App) {
     Object.keys(App.N).forEach(function (id) { if (App.N[id].trashed && Date.now() - App.N[id].trashed > 30 * 864e5) { dropNote(id); } });
   }
   function persist(n: LessonChapter | Note | CanvasItem | AiBox) {
-    if (!jset(PFX + n.id, n)) { toast("Your browser is out of room. Delete some images or old notes, or download a backup."); return false; }
+    if (!jset(PFX + n.id, n)) { toast("Spacebar is out of room. Delete some images or old notes, or download a backup."); return false; }
     return true;
   }
   function dropNote(id: string) { LS.removeItem(PFX + id); LS.removeItem(HPFX + id); LS.removeItem(DPFX + id); LS.removeItem("hub-cards-" + id); if (App.N[id] && App.N[id].kind === "lesson") LessonStore.drop(id); if (App.N[id] && App.N[id].kind === "tasks") TaskStore.drop(id); if (App.N[id] && App.N[id].kind === "sheet") SheetStore.drop(id); delete App.N[id]; delete txtCache[id]; }

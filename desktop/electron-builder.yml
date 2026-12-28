@@ -2,7 +2,7 @@
 appId: com.chanraksa.spacebar
 productName: Spacebar
 directories: { output: dist, buildResources: icons }
-files: ["build/*.js", offline.html, "icons/tray*.png", package.json]
+files: ["build/*.js", "build/site/**/*", offline.html, "icons/tray*.png", package.json]
 electronLanguages: [en, en-US]
 electronFuses: { runAsNode: false, enableNodeOptionsEnvironmentVariable: false, enableNodeCliInspectArguments: false, enableEmbeddedAsarIntegrityValidation: true, onlyLoadAppFromAsar: true }
 protocols: [{ name: Spacebar, schemes: [spacebar] }]

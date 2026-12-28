@@ -78,7 +78,7 @@ Open http://localhost:3100. Everything but the AI works without a key; `.env.exa
 | `src/models/` | What a note, a lesson, a file or a task is, for both sides |
 | `src/app/api/` | The routes |
 | `public/` | One HTML file per page, and pictures |
-| `desktop/` | The desktop app: a small Electron window around the live site. A tag like `v1.0.0` builds its installers |
+| `desktop/` | The desktop app (Electron). Without an account everything runs and stays on the computer; signed in it shows the live site and syncs. A tag like `v1.0.0` builds its installers |
 
 Merging to `main` builds a Docker image and puts it live.
 

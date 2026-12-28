@@ -24,7 +24,8 @@
 :root:root:root:root .cv-b.on{--cap:var(--acc);--case:color-mix(in srgb,var(--acc) 78%,#000);--gap:var(--case)}@supports (color:oklch(from red l c h)){:root:root:root:root .cv-b.on{--cap:oklch(from var(--acc) max(l,.24) c h)}}
 :root:root:root:root .tr-row.on .ni .ni-pg{fill:currentColor}:root:root:root:root .tr-row.on .ni [stroke="#fff"]{stroke:var(--ka)}:root:root:root:root .tr-row.on .ni [fill="#fff"]{fill:var(--ka)}:root:root:root:root .tr-row.on .ni-ring{stroke:currentColor}
 :root:root:root:root :is(.tr-row,.rc-it,.fold){transition:translate .1s}:root:root:root:root :is(.tr-row,.rc-it,.fold):active{translate:0 2px}
-:root:root:root:root .tr-row.on .acts button:hover{background:color-mix(in srgb,currentColor 16%,transparent)}
+/* its own buttons, also while their menu is open: the key is light where the page is dark, so the page's colours don't work on it */
+:root:root:root:root :is(.tr-row.on,.rc-it.on,.fold.on) button:is(:hover,[aria-expanded="true"]){background:color-mix(in srgb,currentColor 16%,transparent);color:inherit}
 
 :root:root:root:root .rc-it.on{--cap:var(--kc);--case:var(--ks);--gap:var(--kd);color:var(--ink)}
 /* one of a few: the chosen one is a key */

@@ -176,7 +176,7 @@ NotesApp.part(function (App) {
       if (folder) U.open[folder] = true;
       U.folder = "all"; saveU(); renderSide();
       if (ms.length === 1) openFile(ms[0].id); else toast("Added " + plural(ms.length, "file"));
-    }).catch(function () { toast("Your browser wouldn't save that. It may be out of space."); });
+    }).catch(function () { toast("That couldn\u2019t be saved. There may be no space left."); });
   }
   var pickFolder = "";
   function pickFiles(folder: string | null | undefined) { pickFolder = spot(folder); $("#file-up").click(); }
@@ -284,7 +284,7 @@ NotesApp.part(function (App) {
     saveBlob(new Blob([""], { type: type }), { name: name, type: type, folder: parent } as FileMeta).then(function (m) {
       if (parent) U.open[parent] = true;
       U.folder = "all"; saveU(); renderSide(); openFile(m.id);
-    }).catch(function () { toast("Your browser wouldn't save that. It may be out of space."); });
+    }).catch(function () { toast("That couldn\u2019t be saved. There may be no space left."); });
   }
   /* Monaco (the VS Code editor), loaded the first time a code file opens */
   /* TypeScript without its types, by the code editor's own TypeScript */

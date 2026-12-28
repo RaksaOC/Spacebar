@@ -49,7 +49,7 @@ NotesApp.part(((function (App) {
     Promise.all(arr.map(function (f) { return saveBlob(f, { name: f.name, type: f.type, folder: root() } as FileMeta); })).then(function (ms) {
       ms.forEach(function (m, i) { if (i === 0 && slot) { slot.t = "file"; slot.id = m.id; } else panes().push({ k: uid(), t: "file", id: m.id }); });
       saveLayout(); renderSide(); renderPanes(); toast(ms.length > 1 ? ms.length + " files added to your files" : "Added to your files");
-    }).catch(function () { toast("Your browser wouldn't save that. It may be out of space."); });
+    }).catch(function () { toast("That couldn\u2019t be saved. There may be no space left."); });
   }
   /* open the side view; kind: "drop" (an empty panel to drop a file in) or "file" with an id */
   function openSide(kind: string, id: string) {

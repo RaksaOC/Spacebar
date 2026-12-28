@@ -167,7 +167,7 @@ import type { Pet } from "@/view-models/study-pet.ts";
         if (d.add != null) {
           var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg"; inp.onchange = function () {
             var f = inp.files![0]; if (!f) return; adding = true; paint();
-            fromFile(f).then(function (o) { S.own.push(o); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (x) { S.own.pop(); throw new Error("Your browser is out of room for another pet."); } PetArt.own(S.own); S.on.push({ k: o.id, c: 0, h: "", n: "" }); at = S.on.length - 1; S.hide = false; keep(); build(); }).catch(function (x) { oops = x.message; }).then(function () { adding = false; if (box.isConnected) paint(); });
+            fromFile(f).then(function (o) { S.own.push(o); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (x) { S.own.pop(); throw new Error("Spacebar is out of room for another pet."); } PetArt.own(S.own); S.on.push({ k: o.id, c: 0, h: "", n: "" }); at = S.on.length - 1; S.hide = false; keep(); build(); }).catch(function (x) { oops = x.message; }).then(function () { adding = false; if (box.isConnected) paint(); });
           }; return inp.click();
         }
         if (d.del != null) {

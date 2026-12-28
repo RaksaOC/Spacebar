@@ -22,6 +22,7 @@ public/offline.json
 desktop/node_modules/
 desktop/dist/
 desktop/build/
+desktop/.cache/
 
 # built from src/frontend by scripts/frontend.mts
 public/features/

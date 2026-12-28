@@ -28,20 +28,20 @@
   }
   function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string | null | false, text?: string | number | null) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text as string; return e; }
   function note(card: string, text: string) { var n = D.querySelector(card + " .n"); n.textContent = text; n.hidden = false; }
-  function card(cls: string, pic: string, name: string, text: string) { var c = el("section", cls), n = el("p", "n"); c.innerHTML = '<div class="art">' + pic + "</div>"; n.hidden = true; n.setAttribute("role", "status"); c.append(el("h3", "", name), el("p", "", text)); c._n = n; return c; }
+  function card(cls: string, pic: string, name: string, facts: string[]) { var c = el("section", cls), n = el("p", "n"); c.innerHTML = '<div class="art">' + pic + "</div>"; n.hidden = true; n.setAttribute("role", "status"); var ul = el("ul"); facts.forEach(function (f) { ul.append(el("li", "", f)); }); c.append(el("h3", "", name), ul); c._n = n; return c; }
 
   function open() {
     if (D) return;
     var host = el("div"), root = host.attachShadow({ mode: "open" }), css = el("link"), d = D = el("dialog"), x = el("button", "x"), two = el("div", "two"); css.rel = "stylesheet"; css.href = HREF; var kc = el("link"); kc.rel = "stylesheet"; kc.href = "/shared/styles/keycap.css"; root.appendChild(kc);
     x.type = "button"; x.title = "Close"; x.setAttribute("aria-label", "Close"); x.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-    var a = card("d", DESK, "Desktop app", "Its own window, and a shortcut to start a note from anywhere."), which = el("div", "o"), go = el("a", "keycap m"), now = "";
+    var a = card("d", DESK, "Desktop app", ["Works without an account or internet", "Your work stays on your computer until you sign in", "Start a note from anywhere with a shortcut"]), which = el("div", "o"), go = el("a", "keycap m"), now = "";
     /* which computer: a row of names beside the window, the chosen one is a key */
     which.setAttribute("role", "radiogroup"); which.setAttribute("aria-label", "Your computer"); go.addEventListener("click", function () { note(".d", FIRST[now]); });
     function choose(k: string) { now = k; a._n!.hidden = true; ([] as HTMLElement[]).forEach.call(which.children, function (o) { var on = o.dataset.k === k; o.classList.toggle("keycap", on); o.setAttribute("aria-checked", on); o.tabIndex = on ? 0 : -1; }); go.href = AT + FILES[k][1]; go.textContent = "Download for " + (k === "intel" ? "Mac" : (FILES as Record<string, string[]>)[k][0]); }
     Object.keys(FILES).forEach(function (k) { var o = el("button", "", (FILES as Record<string, string[]>)[k][0]); o.type = "button"; o.dataset.k = k; o.setAttribute("role", "radio"); o.addEventListener("click", function () { choose(k); }); which.append(o); });
     which.addEventListener("keydown", function (e) { var i = Object.keys(FILES).indexOf(now), d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); choose(Object.keys(FILES)[(i + d + 4) % 4]); which.querySelector("[tabindex='0']").focus(); });
     a.querySelector(".art").append(which); a.append(go, a._n!); choose(mine || "mac");
-    var w = card("w", WEB, "Web app", "Installs from your browser in a second. Works on phones too."), app = window.HubApp, b = el("button", "keycap m k2", app && app.installed() ? "Installed" : "Install"); b.type = "button"; b.disabled = !!(app && app.installed());
+    var w = card("w", WEB, /Edg/.test(UA) || !/Chrom/.test(UA) ? "Web app" : "Chrome app", ["Installs in a second, nothing to download", "Works on phones too", "5 notes as a guest, more with an account"]), app = window.HubApp, b = el("button", "keycap m k2", app && app.installed() ? "Installed" : "Install"); b.type = "button"; b.disabled = !!(app && app.installed());
     b.addEventListener("click", function () { if (!app) { location.href = "/projects?install=1"; return; } if (!app.install()) note(".w", how()); });
     w.append(b, w._n!); two.append.apply(two, phone ? [w, a] : [a, w]);
     var h = el("h2", "", "Download Spacebar"); h.id = "h"; d.setAttribute("aria-labelledby", "h"); d.append(h, x, two); root.append(css, d); document.body.appendChild(host);

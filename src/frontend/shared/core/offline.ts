@@ -3,7 +3,8 @@
    in the background; "Save lessons for offline" adds their pictures too. The choices are in Settings, under Data. */
 (function () {
   "use strict";
-  var sw = navigator.serviceWorker; if (window.top !== window.self) return;
+  if (window.top !== window.self) return;
+  var here = !!(window.StudyHubSync && StudyHubSync.local), sw = here ? undefined : navigator.serviceWorker; /* the desktop app has every page in it */
   var KEY = "sync:offline"; /* this device only: sync.ts leaves sync:* alone */
   var st = {} as { t?: number; all?: number }; try { st = JSON.parse(localStorage.getItem(KEY)!) || {}; } catch (e) {}
   var keep = function () { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
@@ -12,7 +13,7 @@
   function save(all: boolean, loud?: boolean) { if (!sw) return; asked = !!loud; if (loud) { going = "Saving\u2026"; paint(); } sw.ready.then(function (r) { r.active!.postMessage({ t: "save", all: all }); }); }
   if (sw && (location.protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
     addEventListener("load", function () {
-      sw.register("/sw.js").then(function () {
+      sw!.register("/sw.js").then(function () {
         var me = window.StudyHubSync && StudyHubSync.user(), slow = navigator.connection && navigator.connection.saveData;
         if ((me || installed || st.all) && !slow && Date.now() - (st.t || 0) > 6 * 36e5) setTimeout(function () { save(!!st.all || installed); }, 6000); /* after the page itself is done */
       }).catch(function () {});
@@ -31,8 +32,8 @@
   /* the browser's own question; false when it has none: then the dialog says how (features/download/download.ts) */
   function install() { if (!ask) return false; var a = ask; ask = null; a.prompt(); a.userChoice.then(paint, paint); return true; }
   if (/[?&]install=1/.test(location.search)) { history.replaceState(null, "", location.pathname); addEventListener("load", function () { setTimeout(function () { var s = document.createElement("script"); s.src = "/features/download/download.js"; s.onload = function () { HubDownload.open(); }; document.head.appendChild(s); }, 900); }); }
-  addEventListener("offline", function () { toast(document.documentElement.getAttribute("data-app") === "notes" ? "You\u2019re offline. Keep writing: it\u2019s saved here and syncs when you\u2019re back." : "You\u2019re offline. Saved pages still open."); });
-  addEventListener("online", function () { toast("Back online"); });
+  if (!here) addEventListener("offline", function () { toast(document.documentElement.getAttribute("data-app") === "notes" ? "You\u2019re offline. Keep writing: it\u2019s saved here and syncs when you\u2019re back." : "You\u2019re offline. Saved pages still open."); });
+  if (!here) addEventListener("online", function () { toast("Back online"); });
   /* what the menus offer now: [icon, label, what it does] */
   function items() {
     var a = [];

@@ -127,7 +127,7 @@ export interface LABELState {
   }
   var S: [string, string, (o: string) => void][] = [
     ["me", "Account", function () {
-      var u = A.user(); if (!u) { row("You\u2019re not signed in", "Your notes stay in this browser", btn("Sign in", function () { A.signIn!(); }, "go")); return; }
+      var u = A.user(); if (!u) { row("You\u2019re not signed in", StudyHubSync.local ? "Everything stays on this computer. Sign in to sync it" : "Your notes stay in this browser", btn("Sign in", function () { A.signIn!(); }, "go")); return; }
       var me = el("div", "me", (/^https:/.test(u.picture || "") ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(u.picture) + '">' : "<i>" + esc((u.name || u.email || "?")[0]) + "</i>") + "<span><b>" + esc(u.name || "") + "</b><small>" + esc(u.email || "") + "</small></span>"); main.appendChild(me); if (M) return void row("Sign out", "", btn("Sign out", function () { close(); M.signOut(); })); myName(me, u);
       row("Wrapped", "Your year in study", btn("Open", function () { close(); A.wrapped!(); }));
       row("Sign out", "Your notes stay in your account", btn("Sign out", function (b) { b.disabled = true; A.signOut(); }));
@@ -186,7 +186,7 @@ export interface LABELState {
       if (!window.spacebarDesktop) row("Get the app", "On your desktop, or from the browser", btn("Download", function () { load("HubDownload", "/features/download/download.js").then(function () { HubDownload.open(); }, fail); }));
       main.appendChild(app); var draw = function () { if (!app.isConnected) return; var was = main; main = app; app.textContent = ""; if (window.HubApp) HubApp.items().forEach(function (x) { row(x[1], "", btn(x[0] === "tick" ? "Update" : "Save", function () { (x[2] as any)(); })); }); main = was; }; draw(); if (window.HubApp) HubApp.changed = draw;
       var n = 0, size = 0, k, v; for (var i = 0; i < LS.length; i++) { k = LS.key(i); v = LS.getItem(k!) || ""; size += (k!.length + v.length) * 2; if (/^hub-note-/.test(k!)) try { if (!JSON.parse(v).trashed) n++; } catch (e) { /* a broken note isn't counted */ } }
-      row("In this browser", n + (n === 1 ? " note, " : " notes, ") + (size > 1048576 ? (size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(size / 1024)) + " KB"));
+      row(window.spacebarDesktop ? "On this computer" : "In this browser", n + (n === 1 ? " note, " : " notes, ") + (size > 1048576 ? (size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(size / 1024)) + " KB"));
     }],
     ["about", "About", about]
   ];

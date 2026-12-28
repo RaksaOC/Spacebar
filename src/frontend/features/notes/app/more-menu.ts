@@ -109,7 +109,7 @@ NotesApp.part(function (App) {
       var x = fromAi(m.out, m); if (!textOf(x).trim()) throw new Error("AI didn\u2019t answer. Try again."); x += leftOut(m, x); BETTER = { id: n.id, h: h, html: x, on: 1 }; return stillCopy(x);
     });
   }
-  function keepPages(n: CanvasItem, d: unknown) { if (App.N[n.id] && !jset(DPFX + n.id, d)) toast("Your browser is out of room. Use fewer or smaller pictures."); }
+  function keepPages(n: CanvasItem, d: unknown) { if (App.N[n.id] && !jset(DPFX + n.id, d)) toast("Spacebar is out of room. Use fewer or smaller pictures."); }
   function presentNote() {
     if (!App.cur || isCanvas() || isLesson() || App.isTasks() || App.isSheet()) return; save(); closePops(); hideBubble(); if (isDeck()) return HubDeck.press("go"); var n = App.cur as CanvasItem, d = jget(DPFX + n.id, null); if (!d) return slidesOf(n as unknown as Note);
     HubDeck.view(d, function (x) { keepPages(n, x); }).then(function (v) { slidesOf(n as unknown as Note, v as unknown as (SlideDeck | undefined)); }, function () { pagesOf(n); });

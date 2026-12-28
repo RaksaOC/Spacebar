@@ -189,7 +189,7 @@ export interface PState {
   /* ================================================================ new */
   function add(L: Lesson | null, o: AddOptions) { /* the lesson first, so the note never opens on nothing */ var id = X.id(); return (o && o.fill ? o.fill(id) : Promise.resolve(L)).then(function (l: { title: string }) { l = l || L; return S.put(id, l).then(function () { return X.make(id, { title: text(l.title), html: LessonFormat.words(l as Lesson) }, o || {}); }); }); }
   function start(o: { title?: string; folder?: string; side?: boolean }) {
-    o = o || {}; var d = el("dialog", "dlg ls-new"), c = [["blank", "edit", "Blank", "Write it yourself"], ["pdf", "fpdf", "From a PDF", "AI turns slides or notes into a lesson"], ["html", "code", "From a web page", "An .html file, with its pictures"], ["file", "upload", "Lesson file", "One that someone exported"]];
+    o = o || {}; var d = el("dialog", "dlg ls-new"), c = [["blank", "edit", "Blank", "Write it yourself"], ["pdf", "file", "From a PDF", "AI turns slides or notes into a lesson"], ["html", "code", "From a web page", "An .html file, with its pictures"], ["file", "upload", "Lesson file", "One that someone exported"]];
     d.innerHTML = '<div class="dlg-h"><h3>New lesson</h3><button class="ib" type="button" data-x aria-label="Close">' + X.ic("x") + '</button></div><div class="dlg-b"><div class="tpl-grid">' + c.map(function (x) { return '<button type="button" class="tpl" data-k="' + x[0] + '">' + X.ic(x[1]) + "<b>" + x[2] + "</b><small>" + x[3] + "</small></button>"; }).join("") + "</div></div>";
     document.body.appendChild(d); d.showModal(); d.addEventListener("close", function () { d.remove(); });
     d.addEventListener("click", function (e) {
