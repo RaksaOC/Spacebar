@@ -141,6 +141,7 @@ NotesApp.part(function (App) {
       else if (t === "S" || t === "STRIKE" || t === "DEL") s += wrapMd("~~", inner());
       else if (t === "CODE") s += "`" + c.textContent + "`";
       else if (t === "A" && App.linkedNote(c)) { var ln = App.N[App.linkedNote(c)], lt = ln && ln.title.trim(), li = c.textContent; s += "[[" + (lt && lt !== li ? lt + "|" : "") + li + "]]"; }
+      else if (t === "A" && /^#(cite|ref|file)=/.test(c.getAttribute("href") || "")) s += inner();
       else if (t === "A") s += "[" + inner() + "](" + (c.getAttribute("href") || "") + ")";
       else if (t === "BR") s += "  \n";
       else if (t === "IMG") s += "![" + (c.getAttribute("alt") || "") + "](" + (c.getAttribute("src") || "") + ")";

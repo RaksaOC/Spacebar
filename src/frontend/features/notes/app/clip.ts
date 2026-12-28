@@ -2,7 +2,7 @@ NotesApp.part(function (App) {
   "use strict";
   var JUNK = "script,style,noscript,template,nav,aside,footer,form,button,input,select,textarea,iframe,dialog,svg,canvas,video,audio,[hidden],[aria-hidden=true],[role=navigation],[role=banner],[role=complementary],[role=dialog],.mw-editsection,.reference,.navbox,.sidebar,.toc,#toc,.noprint,.printfooter,.catlinks";
   var NOISE = /(^|[-_ ])(share|sharing|social|comments?|related|recommend\w*|newsletter|subscribe|cookies?|consent|advert\w*|ads?|promo|breadcrumbs?|popup|modal|skip-link|menu|pagination)([-_ ]|$)/i;
-  App.askClip = askClip; App.clipPage = clipPage; App.readPage = readPage; App.copyPage = copyPage; App.readFail = readFail;
+  App.askClip = askClip; App.clipPage = clipPage; App.readPage = readPage; App.copyPage = copyPage; App.readFail = readFail; App.pageOf = getPage;
   function words(e: HTMLElement) { return e.textContent.replace(/\s+/g, " ").trim().length; }
   function main(doc: Document) {
     var best: HTMLElement = null!, top = 0; doc.querySelectorAll("article,main,[role=main],#mw-content-text .mw-parser-output,[itemprop=articleBody]").forEach(function (x) { var n = words(x); if (n > top) { top = n; best = x; } });

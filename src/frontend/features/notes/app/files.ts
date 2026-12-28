@@ -232,7 +232,7 @@ NotesApp.part(function (App) {
       else if (K === "audio") kills.push(HubPlayer.mount(host, { url: url, kind: "audio", title: m.name, onError: fail }));
       else if (K === "pdf") {
         host.innerHTML = '<div class="fv-pdf"></div>'; host.firstChild!.appendChild(HubStates.skeleton("page"));
-        import("/viewers/pdf.js").then(function (v) { if (dead) return; return v.mount($(".fv-pdf", host), blob, { compact: !!compact, name: m.name, onError: fail }).then(function (p) { if (dead) p.destroy(); else kills.push(p.destroy); }); }).catch(fail);
+        import("/viewers/pdf.js").then(function (v) { if (dead) return; var mine = !compact && !m.trashed && !!App.FILES[m.id]; return v.mount($(".fv-pdf", host), blob, { compact: !!compact, name: m.name, onError: fail, quotes: mine ? App.quotesOf(m) : null }).then(function (p) { if (dead) return p.destroy(); kills.push(p.destroy); if (mine) { App.quoteView(m.id, p); kills.push(function () { App.quoteView(m.id, null); }); } }); }).catch(fail);
       }
       else if (K === "model") {
         host.innerHTML = '<div class="fv-model"><span class="fv-hint">' + (compact ? "Drag to turn · right-drag to move · open full size to zoom" : "Drag to turn · scroll to zoom · right-drag to move") + "</span></div>";
@@ -420,7 +420,7 @@ NotesApp.part(function (App) {
     var K = fileKind(m.name, m.type), v = $("#viewer");
     v.hidden = false;
     v.innerHTML = '<div class="fv-head">' + fileIcon(K, "fi") + '<h2 data-fv="name" data-tip="Rename">' + esc(m.name) + "</h2><small>" + esc(kindName(m)) + " · " + bytes(m.size!) + (pathText(m.folder!) ? " · " + esc(pathText(m.folder!)) : "") + (HubFiles.only(m) ? " · " + HubFiles.only(m) : "") + '</small><span class="sp"></span>' +
-            (m.trashed ? "" : '<button type="button" class="btn ft-open" data-fv="tools" aria-pressed="false">' + ic("wand") + "<span>Tools</span></button>") + '<button type="button" class="ib" data-fv="download" aria-label="Download" data-tip="Download">' + ic("download") + "</button>" +
+            (K === "pdf" && !m.trashed ? '<button type="button" class="ib" data-fv="quotes" aria-label="Highlights" data-tip="Highlights"' + (App.quoteNote(id) ? "" : " hidden") + ">" + ic("marker") + "</button>" : "") + (m.trashed ? "" : '<button type="button" class="btn ft-open" data-fv="tools" aria-pressed="false">' + ic("wand") + "<span>Tools</span></button>") + '<button type="button" class="ib" data-fv="download" aria-label="Download" data-tip="Download">' + ic("download") + "</button>" +
       '<button type="button" class="ib" data-fv="more" aria-label="More" data-tip="More">' + ic("more") + '</button><button type="button" class="ib" data-fv="close" aria-label="Close" data-tip="Close (Esc)">' + ic("x") + '</button></div><div class="fv-body"></div>';
     var editable = (K === "code" || K === "md") && m.size! < 5e6;
     if (editable) {
@@ -436,6 +436,7 @@ NotesApp.part(function (App) {
     var id = String(U.sel || "").replace(/^file:/, ""), a = b.getAttribute("data-fv");
     if (a === "close") return leaveFile();
     if (a === "download") downloadFile(id);
+    if (a === "quotes") { var qn = App.quoteNote(id); if (qn) App.openNote(qn.id); return; }
     if (a === "more") fileMenu(b, id);
     if (a === "name") { var h2 = b, nm = App.FILES[id]; if (nm && !nm.trashed) nameBox("file", id, h2, function () { h2.textContent = (App.FILES[id] || nm).name; renderSide(); }); return; }
     if (a === "tools") { var on = !tools; closeTools(); if (on) openTools(); keepPref("tools", on ? 1 : 0); }

@@ -194,7 +194,7 @@ NotesApp.part(function (App) {
     titleEl.readOnly = !!n.trashed;
     App.applyEdPrefs();
     App.paintMeta(); App.paintCrumb(); App.paintEmpty(); App.paintFoot(); App.renderOutline(); renderSide(); paintStatus();
-    App.titleKept(n); App.paintBacks(); App.paintDue(); App.paintCards();
+    App.titleKept(n); App.paintBacks(); App.paintDue(); App.paintCards(); App.paintCites();
     scroller.scrollTop = 0;
     if (isDeck()) openDeck(fresh); else if (isCanvas()) openCanvas(); else if (isLesson()) openLesson(opt); else if (isTasks()) openTasks(fresh, opt && opt.task); else if (App.isSheet()) App.openSheet(fresh as boolean, opt); else if (fresh) App.placeCaret(App.ed as HTMLElement, true);
     App.liveRoom(); if (App.AI.note !== id) { if (App.AI.ctrl) App.AI.ctrl.abort(); App.AI.ctrl = null!; App.AI.busy = false; App.AI.msgs = []; App.AI.histId = null; App.AI.note = id; App.renderChat(); }
@@ -303,6 +303,7 @@ NotesApp.part(function (App) {
     $$("[data-ph]", c).forEach(function (x) { x.removeAttribute("data-ph"); x.classList.remove("ph"); if (!x.className) x.removeAttribute("class"); });
     $$("colgroup", c).forEach(function (x) { x.remove(); }); $$(".nt-sel,.ni-out", c).forEach(function (x) { x.classList.remove("nt-sel", "ni-out"); if (!x.className) x.removeAttribute("class"); });
     $$(".pics", c).forEach(function (x) { x.removeAttribute("contenteditable"); x.removeAttribute("style"); ([] as HTMLElement[]).forEach.call(x.children, function (y) { y.style.removeProperty("--ar"); if (!y.getAttribute("style")) y.removeAttribute("style"); }); });
+    $$("a[contenteditable],ul[contenteditable]", c).forEach(function (x) { x.removeAttribute("contenteditable"); });
     $$(".cols[style]", c).forEach(function (x) { x.removeAttribute("style"); });
     HubMath.undraw(c); $$("pre[style]", c).forEach(function (x) { x.removeAttribute("style"); }); /* the space a code block keeps for its output */
     var h = c.innerHTML.replace(/\u200b/g, "");
@@ -334,7 +335,7 @@ NotesApp.part(function (App) {
   }, 0);
   /* code blocks: a bar with Run on each one, output underneath (coderun.ts) */
   var code = App.code = HubCode.attach({ ed: function () { return App.ed; }, paper: $("#paper"), toast: toast, onLang: function () { onEdit(); }, onDelete: function (pre) { App.dropCode(pre); } });
-  function onEdit() { if (!App.cur || App.cur.trashed) return; App.typedStep(); App.liftLists(); App.liftImages(); App.dirty = true; paintStatus(); saveSoon(); App.paintEmpty(); App.paintFootSoon(); App.outlineSoon(); }
+  function onEdit() { if (!App.cur || App.cur.trashed) return; App.typedStep(); App.liftLists(); App.liftImages(); App.citeLater(); App.dirty = true; paintStatus(); saveSoon(); App.paintEmpty(); App.paintFootSoon(); App.outlineSoon(); }
   function paintStatus() { var s = $("#status"); s.classList.toggle("dirty", App.dirty); s.querySelector("span").textContent = !App.cur ? "" : App.dirty ? "Saving…" : "Saved"; s.hidden = !App.cur; }
   function trashNote(id: string) {
     var n: AiBox = App.N[id] as AiBox; if (!n) return;

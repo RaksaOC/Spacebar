@@ -47,8 +47,8 @@ interface NoteSpellMountOptions {
       (function walk(n, b) {
         for (var c = n.firstChild as HTMLElement; c; c = c.nextSibling as HTMLElement) {
           if (c.nodeType === 3) { if (c.nodeValue) { var B = at.get(b); if (!B) { B = { t: "", n: [], s: [], el: b }; at.set(b, B); out.push(B); } B.n.push(c); B.s.push(B.t.length); B.t += c.nodeValue.replace(/[\u00a0\u200b]/g, " "); } continue; }
-          if (c.nodeType !== 1 || c.tagName === "PRE" || c.matches(".emb,.ai-sug,.ai-old,.pics,svg")) continue;
-          if (c.matches("code,.math,img") || c.tagName === "BR") { var B2 = at.get(b); if (B2) B2.t += c.tagName === "BR" ? "\n" : HOLE; continue; }
+          if (c.nodeType !== 1 || c.tagName === "PRE" || c.matches(".emb,.ai-sug,.ai-old,.pics,svg,ul:has(a[href^=\"#ref=\"])")) continue;
+          if (c.matches("code,.math,img,a[href^=\"#cite=\"]") || c.tagName === "BR") { var B2 = at.get(b); if (B2) B2.t += c.tagName === "BR" ? "\n" : HOLE; continue; }
           walk(c, BLOCK.test(c.tagName) ? c : b);
         }
       })(ed, ed);

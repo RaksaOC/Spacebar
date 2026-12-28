@@ -237,7 +237,7 @@ export interface PState {
   /* ================================================================ tools */
   var popEl: HTMLDivElement = null!;
   document.addEventListener("click", function (e) {
-    var x = e.target as HTMLElement, nl = x.closest && x.closest('.ed a[href^="#note="]'); if (nl) { e.preventDefault(); return; } if (ed.isContentEditable || !x.matches || !x.matches('.ed .callout[data-kind="fold"]')) return; var b = x.getBoundingClientRect(); if (e.clientX - b.left > 44 || e.clientY - b.top > 44) return;
+    var x = e.target as HTMLElement, nl = x.closest && x.closest('.ed a[href^="#note="],.ed a[href^="#file="],.ed a[href^="#cite="],.ed a[href^="#ref="]'); if (nl) { e.preventDefault(); return; } if (ed.isContentEditable || !x.matches || !x.matches('.ed .callout[data-kind="fold"]')) return; var b = x.getBoundingClientRect(); if (e.clientX - b.left > 44 || e.clientY - b.top > 44) return;
     if (x.hasAttribute("data-shut")) x.removeAttribute("data-shut"); else x.setAttribute("data-shut", "1");
   });
   function shut() { if (popEl) { popEl.remove(); popEl = null!; all(".tools [aria-expanded=true],.ebar [aria-expanded=true]").forEach(function (b) { b.setAttribute("aria-expanded", "false"); }); } }
