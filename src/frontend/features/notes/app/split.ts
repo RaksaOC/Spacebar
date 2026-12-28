@@ -15,7 +15,11 @@ export interface TState {
   log: boolean;
   hist: boolean;
   text: boolean; /* its words are shown in place of the page */
-  words: (on: boolean) => void;
+  words: (on: boolean, auto?: boolean) => void;
+  auto?: boolean; /* its words came by themselves, for this page only */
+  no?: (() => void) | null; /* says why there is no page to go back to */
+  copy?: boolean; /* what is shown is our copy of the page */
+  only?: boolean; /* the site lets no other page show it, so there is only the copy */
 }
 
 NotesApp.part(((function (App) {
@@ -217,7 +221,7 @@ NotesApp.part(((function (App) {
     pin = [pin]; if (at > 0) pin.push(["up", "Move up", function () { spPlace((it as any).k, at - 1); }]); if (at >= 0 && at < L.length - 1) pin.push(["down", "Move down", function () { spPlace((it as any).k, at + 1); }]);
     if ((it as any).t === "file") return (pin as any[]).concat([null, full, ["folderOpen", "Show in files", function () { revealFile(it.id); }]]);
     if ((it as any).t === "note") return (pin as any[]).concat([null, full, ["notes", "Open on the left", function () { var id = it.id, P = panes(); if (card!._kill) { card!._kill(); card!._kill = null!; } P.splice(P.indexOf(it as unknown as Pane), 1); saveLayout(); renderPanes(); loadAll(); if (App.N[id]) openNote(id); if (!P.length) setSplit(false); }]]);
-    if ((it as any).t === "web") return (pin as any[]).concat([null, full, ["plus", "New tab", function () { card!._newTab!(); }], ["history", "History", function () { card!._hist!(); }], ["search", "Search suggestions", function () { return NoteWeb.hints(!NoteWeb.hints()); }, "", NoteWeb.hints()]], (it as any).url ? [["grid", "Start page", function () { card!._home!(); }], ["ext", "Open in a new tab", function () { window.open((it as any).url, "_blank", "noopener"); }], ["copy", "Copy the link", function () { if (navigator.clipboard) navigator.clipboard.writeText((it as any).url).then(function () { toast("Copied"); }); }]] : []);
+    if ((it as any).t === "web") return (pin as any[]).concat([null, full, ["plus", "New tab", function () { card!._newTab!(); }], ["history", "History", function () { card!._hist!(); }], ["search", "Search suggestions", function () { return NoteWeb.hints(!NoteWeb.hints()); }, "", NoteWeb.hints()]], (it as any).url ? [["grid", "Start page", function () { card!._home!(); }]].concat(card!._copied!() || liveSites().indexOf(siteOf((it as any).url)) >= 0 ? [["globe", card!._copied!() ? "Show the live page" : "Show the page to drag from", function () { card!._live!(); }]] as any : [], [["ext", "Open in a new tab", function () { window.open((it as any).url, "_blank", "noopener"); }], ["copy", "Copy the link", function () { if (navigator.clipboard) navigator.clipboard.writeText((it as any).url).then(function () { toast("Copied"); }); }]]) : []);
     return (pin as any[]).concat([null, full, ["copy", "Copy the text", function () { if (navigator.clipboard) navigator.clipboard.writeText((it as any).text || "").then(function () { toast("Copied"); }); }],
       ["notes", "Save as a note", function () { var body = String((it as any).text || ""); if (newNote("blank")) setTimeout(function () { if (!App.cur) return; var lines = body.split("\n"); (($("#title")) as HTMLInputElement).value = ((it as any).name || lines[0] || "Pasted text").slice(0, 80); $("#title").dispatchEvent(new Event("input", { bubbles: true })); (App.ed as HTMLElement).innerHTML = body.split(/\n{2,}/).map(function (p) { return "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>"; }).join("") || "<p><br></p>"; onEdit(); toast("Saved as a note"); }, 80); }]]);
   }
@@ -254,6 +258,18 @@ NotesApp.part(((function (App) {
     row.addEventListener("click", function (e) { put(e.target); }); row.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); put(e.target); } });
     return { show: function (u: string) { if (u !== url) show(u); }, flip: function () { var now = row.hidden; try { App.LS.setItem(PICS_OFF, now ? "1" : "0"); } catch (e) {} show(url, !!now); } };
   }
+  /* sites whose own page is wanted instead of our copy of it */
+  var LIVE = "hub-web-live";
+  function liveSites(): string[] { try { var l = JSON.parse(App.LS.getItem(LIVE) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  function siteOf(u: string) { try { return new URL(u).hostname; } catch (e) { return ""; } }
+  /* does a copy look like a page, with its scripts off? Not when its text is hidden, its style is missing or an icon fills the panel */
+  function looksRight(d: Document, busy: boolean) {
+    var H = d.defaultView!.innerHeight, W = d.documentElement.clientWidth, P = ([] as HTMLElement[]).filter.call(d.querySelectorAll("p"), function (p) { return p.textContent.trim().length > 80; }), b = getComputedStyle(d.body), a = d.querySelector("a[href]");
+    if (d.body.innerText.trim().length < 400) return false;
+    if (P.length && !P.some(function (p) { var r = p.getBoundingClientRect(); return r.width > 120 && r.height > 10 && r.top < H * 3 && (!p.checkVisibility || p.checkVisibility({ opacityProperty: true, visibilityProperty: true })); })) return false;
+    if (busy && /^"?times/i.test(b.fontFamily) && a && getComputedStyle(a).color === "rgb(0, 0, 238)") return false;
+    return !([] as Element[]).some.call(d.querySelectorAll("svg"), function (s) { var r = s.getBoundingClientRect(); return !s.closest("figure") && s.querySelectorAll("*").length < 4 && r.width > W * 0.5 && r.height > H * 0.25 && r.top < H; });
+  }
   /* the browser: tabs, each with its own page, history and size. it.tabs = [{ url, z }], it.at = the one in front (its url and size are also it.url, it.z) */
   function webPanel(card: HTMLElement, it: Pane) {
     var bar = $(".sp-url", card), wrap = $(".sp-page", card), nm = $(".sp-tn", card), bk = $('[data-web="back"]', card), ZS = [30, 40, 50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200], strip = el("div", "sp-tabs"), T: TState[] = [], at = 0, pics = webPics(card);
@@ -271,22 +287,48 @@ NotesApp.part(((function (App) {
       var paint = function () { if (T[at] === t) head(); else tabs(); };
       var say = function (h: string, b: string, u?: number, i?: string) { box.innerHTML = '<div class="sp-say">' + ic(i || "globe") + "<b>" + esc(h) + "</b><span>" + esc(b) + "</span>" + (u ? '<button type="button" class="btn primary" data-web="out">Open in a new tab</button>' : "") + "</div>"; };
       var show = function (src: string) { var f = document.createElement("iframe"); f.className = "sp-frame"; f.title = "Web page"; f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-presentation"); f.allow = "fullscreen; clipboard-write; encrypted-media; picture-in-picture"; f.src = src; t.loads = 0; f.addEventListener("load", function () { t.loads++; t.busy = false; paint(); }); box.replaceChildren(f); paint(); if (t.text) t.words(true); };
+      /* our copy of a page (App.copyPage), so words and pictures can be dragged out of it. Scripts are off in it, so links and searches come through here.
+         bad: it can't be used (it needs its scripts to look right, or the browser keeps its clicks from us) */
+      var copy = function (p: { url: string; html: string; busy: boolean }, bad: () => void) {
+        var f = document.createElement("iframe"), my = turn, tries = 0; f.className = "sp-frame"; f.title = "Web page"; f.setAttribute("sandbox", "allow-same-origin allow-forms"); f.srcdoc = p.html; t.loads = 0; t.copy = true;
+        var hash = function (h: string) { var d = f.contentDocument!, id = h.slice(1), x: Element | null = null; try { x = d.getElementById(decodeURIComponent(id)) || d.getElementById(id); } catch (e) {} if (x) x.scrollIntoView(); else if (!id || id === "top") d.defaultView!.scrollTo(0, 0); };
+        var wire = function () {
+          if (my !== turn || !f.isConnected) return; var d = f.contentDocument; if (!d || d.URL !== "about:srcdoc" || !d.body || d.readyState === "loading") { if (++tries > 200) return bad(); setTimeout(wire, 40); return; }
+          if (!f.clientWidth) { setTimeout(wire, 300); return; } /* out of sight: nothing to measure yet */
+          if (tries < 60 && ([] as HTMLLinkElement[]).some.call(d.querySelectorAll('link[rel~="stylesheet"]:not([media="print"]):not([disabled])'), function (l) { return !l.sheet; })) { tries++; setTimeout(wire, 40); return; }
+          var heard = false; d.addEventListener("hub-try", function () { heard = true; }); d.dispatchEvent(new Event("hub-try")); if (!heard || !looksRight(d, p.busy)) return bad(); f.style.visibility = ""; if (wait) wait.remove();
+          var follow = function (e: MouseEvent) { var a = (e.target as Element).closest && (e.target as Element).closest("a[href],area[href]") as HTMLAnchorElement, h = a && a.href; if (!a || e.button > 1) return; e.preventDefault(); if (typeof h !== "string" || !/^https?:/.test(h)) return; if (e.metaKey || e.ctrlKey || e.button === 1) return fresh(h); var i = h.indexOf("#"); if (i >= 0 && h.slice(0, i) === p.url.split("#")[0]) hash(h.slice(i)); else t.go(h); };
+          d.addEventListener("click", follow); d.addEventListener("auxclick", follow);
+          d.addEventListener("submit", function (e) { e.preventDefault(); var m = e.target as HTMLFormElement, u: URL; if ((m.getAttribute("method") || "get").toLowerCase() !== "get") return toast("Use the live page for this. It\u2019s in the panel menu."); try { u = new URL(m.getAttribute("action") || p.url, p.url); } catch (x) { return; } u.search = ""; new FormData(m).forEach(function (v, k) { if (typeof v === "string") u.searchParams.append(k, v); }); if (/^https?:$/.test(u.protocol)) t.go(u.href); });
+          d.addEventListener("dragstart", function () { picOut = true; }); d.addEventListener("dragend", function () { picOut = false; });
+          var i = t.d.url!.indexOf("#"), part = i >= 0 ? t.d.url!.slice(i) : ""; t.d.url = p.url.split("#")[0] + part; /* where it really is, after its redirects */ t.loads = 1; t.busy = false; keep(); paint(); if (part) hash(part);
+        };
+        var wait: HTMLElement | null = HubStates.skeleton("page", 7); wait.classList.add("over"); f.style.visibility = "hidden"; box.replaceChildren(f, wait); paint(); wire(); if (t.text) t.words(true);
+      };
       /* the page's words, drawn by us: like its pictures, they can't be dragged out of another site's page, but they can from here */
-      t.words = function (on) {
-        var old = $(".sp-read", box); if (old) old.remove(); t.text = on && !!t.d.url; if (!t.text) return paint();
+      t.words = function (on, auto) {
+        var old = $(".sp-read", box); if (old) old.remove(); t.text = on && !!t.d.url; t.auto = !!auto; if (!t.text) { if (t.no && !$("iframe", box)) t.no(); return paint(); }
         var r = el("div", "sp-read"); r.tabIndex = 0; r.setAttribute("role", "article"); r.setAttribute("aria-label", "Text of this page"); r.appendChild(HubStates.skeleton("page", 7)); box.appendChild(r); paint();
         r.addEventListener("dragstart", function () { picOut = true; });
         r.addEventListener("click", function (e) { var a = (e.target as HTMLElement).closest("a"), h = a && a.getAttribute("href"); if (!h || !/^https?:/.test(h)) return; e.preventDefault(); if (e.metaKey || e.ctrlKey) fresh(h); else t.go(h); });
-        App.readPage(t.d.url!).then(function (p) { if (!r.isConnected) return; r.innerHTML = "<h1>" + esc(p.title) + "</h1>" + p.body; HubMath.drawAll(r); }).catch(function (e) { if (!r.isConnected) return; t.words(false); App.readFail(e); });
+        App.readPage(t.d.url!).then(function (p) { if (!r.isConnected) return; if (auto && p.text < 300) throw new Error(); r.innerHTML = "<h1>" + esc(p.title) + "</h1>" + p.body; HubMath.drawAll(r); }).catch(function (e) { if (!r.isConnected) return; t.words(false); if (!auto) App.readFail(e); });
       };
       t.go = function (u, back?: any) {
-        var my = ++turn, log = !back || t.log; t.log = t.hist = false; if (u === "history") { if (t.d.url) t.past.push(t.d.url); t.hist = true; t.d.url = ""; t.loads = 0; t.busy = false; NoteWeb.page(box, { ic: ic, esc: esc, says: webSays, toast: toast, menu: menuAt }); keep(); return paint(); }
+        t.copy = false; t.no = null; if (t.auto) t.text = t.auto = false; var my = ++turn, log = !back || t.log; t.log = t.hist = false; if (u === "history") { if (t.d.url) t.past.push(t.d.url); t.hist = true; t.d.url = ""; t.loads = 0; t.busy = false; NoteWeb.page(box, { ic: ic, esc: esc, says: webSays, toast: toast, menu: menuAt }); keep(); return paint(); }
         if (!u) { t.d.url = ""; t.loads = 0; t.busy = false; box.innerHTML = '<div class="sp-home">' + WEB.map(function (w) { return '<button type="button" data-url="' + esc(w[0]) + '"><i>' + esc(w[1][0]) + "</i><span>" + esc(w[1]) + "</span></button>"; }).join("") + "</div>"; keep(); return paint(); }
         var x = new URL(u), local = /^(localhost|127\.0\.0\.1)$/.test(x.hostname); if (x.host === location.host) { var own = x.searchParams.get("note"); if (own && App.N[own] && T.length < 2) { it.t = "note"; it.id = own; delete it.url; delete it.tabs; saveLayout(); return renderPanes(); } t.busy = false; paint(); return say("Spacebar is already open", "Add a note or lesson with the + below.", 0, "notes"); }
         if (x.protocol === "http:" && !local && location.protocol === "https:") { x.protocol = "https:"; u = x.href; } if (!back && t.d.url && t.d.url !== u) t.past.push(t.d.url); t.d.url = u; t.loads = 0; t.busy = true; keep(); paint(); if (log && x.host !== location.host) NoteWeb.visit(u);
         var yt = window.HubPlayer && HubPlayer.yt(u); if (yt) return show("https://www.youtube-nocookie.com/embed/" + encodeURIComponent(yt.id) + (yt.t ? "?start=" + parseInt(yt.t, 10) : "")); if (local) return show(u);
+        var ours = liveSites().indexOf(x.hostname) >= 0 || webSays(u).q ? Promise.resolve(null) : App.copyPage(u).catch(function () { return null; });
         box.replaceChildren(HubStates.skeleton("page", 7)); fetch("/api/frame", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: u }) }).then(function (r) { return r.ok ? r.json() : { ok: true }; }, function () { return navigator.onLine ? { ok: true } : { ok: false, why: "off" }; }).then(function (r) {
-          if (my !== turn) return; if (r.ok) return show(u); t.busy = false; paint(); if (r.why === "off") say("You\u2019re offline", "Pages need the internet."); else if (r.why === "missing") say("That address can\u2019t be found", "Check the spelling."); else say(webSays(u).name + " can\u2019t be shown here", "The site doesn\u2019t allow being opened inside other pages.", 1);
+          if (my !== turn) return; var not = function () {
+            t.busy = false; paint(); if (r.why === "off") say("You\u2019re offline", "Pages need the internet."); else if (r.why === "missing") say("That address can\u2019t be found", "Check the spelling."); else say(webSays(u).name + " can\u2019t be shown here", "The site doesn\u2019t allow being opened inside other pages.", 1);
+          }, live = function (words?: boolean) {
+            /* the site's own page, with our words over it when its copy was no good; T shows what is under them */
+            if (my !== turn) return; t.copy = false; if (r.ok) { t.busy = true; show(u); if (words && !t.text) t.words(true, true); return; }
+            t.no = not; t.busy = false; box.replaceChildren(); t.words(true, !t.text);
+          };
+          if (!r.ok && r.why !== "blocked") return not(); ours.then(function (p) { if (my !== turn) return; t.only = !r.ok; if (p) copy(p, function () { live(true); }); else live(); });
         });
       };
       return T.length - 1;
@@ -302,7 +344,8 @@ NotesApp.part(((function (App) {
       ic: ic, esc: esc, addr: webAddr, find: webFind, says: webSays, sites: WEB, now: function () { return webSays(T[at].d.url!).bar; }, tabs: function () { return T.map(function (t, i) { return { i: i, url: t.d.url, name: name(t) }; }).filter(function (x) { return x.i !== at; }); },
       go: function (u: string, more: any) { if (more) fresh(u); else T[at].go(u); }, front: front, reset: function (sel: any) { (bar as HTMLInputElement).value = webSays(T[at].d.url!).bar; if (sel) (bar as HTMLInputElement).select(); else head(); }
     });
-    card._home = function () { var c = T[at]; if (c.d.url) c.past.push(c.d.url); c.go(""); }; card._newTab = fresh; card._hist = function () { T[at].go("history"); };
+    card._home = function () { var c = T[at]; if (c.d.url) c.past.push(c.d.url); c.go(""); }; card._newTab = fresh; card._copied = function () { return !!T[at].copy && !T[at].only; };
+    card._live = function () { var c = T[at], h = siteOf(c.d.url || ""), l = liveSites(), i = l.indexOf(h); if (!h) return; if (i >= 0) l.splice(i, 1); else l.push(h); try { App.LS.setItem(LIVE, JSON.stringify(l.slice(-100))); } catch (e) {} c.go(c.d.url!, true); }; card._hist = function () { T[at].go("history"); };
     var had = Array.isArray(it.tabs) ? it.tabs.filter(function (x) { return x && typeof x.url === "string"; }).slice(0, 12) : []; if (!had.length) had = [{ url: it.url || "", z: it.z }];
     had.forEach(function (x) { open((/^https?:/.test(x.url!) ? x.url : "")!, x.z); }); front(+it.at! || 0);
   }
