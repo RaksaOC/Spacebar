@@ -1,7 +1,7 @@
-import { guestLimit, json, refuse } from "@/server/core/guard";
-import { aiReady, streamAI, type Content } from "@/server/ai/llm";
-import { QUICK } from "@/server/ai/models";
-import { aiUse } from "@/server/ai/usage";
+import { guestLimit, json, refuse } from "@/backend/core/guard";
+import { aiReady, streamAI, type Content } from "@/backend/ai/llm";
+import { QUICK } from "@/backend/ai/models";
+import { aiUse } from "@/backend/ai/usage";
 
 /* Lesson AI assistant: chat about the lesson page the student is reading.
    The page sends the lesson's text (and the part they're on or selected), the question and the last few turns;

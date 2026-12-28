@@ -1,11 +1,11 @@
-import { appUrl, hereUrl } from "@/server/auth/auth";
-import { rateLimited, take } from "@/server/core/guard";
-import { INSTRUCTIONS, Oops, toolsFor } from "@/server/agents/mcp";
-import { agentOf, cors, open } from "@/server/auth/oauth";
+import { appUrl, hereUrl } from "@/backend/auth/auth";
+import { rateLimited, take } from "@/backend/core/guard";
+import { INSTRUCTIONS, Oops, toolsFor } from "@/backend/agents/mcp";
+import { agentOf, cors, open } from "@/backend/auth/oauth";
 
 /* The door for agents: Model Context Protocol over plain HTTP. One JSON-RPC message per POST, one JSON answer; nothing is remembered
    between messages. Speaks the 2026-07-28 version (each message carries its own version) and the older ones that start with
-   "initialize". What the tools do is in src/server/agents/mcp.ts, who may use them in src/server/auth/oauth.ts. */
+   "initialize". What the tools do is in src/backend/agents/mcp.ts, who may use them in src/backend/auth/oauth.ts. */
 export const dynamic = "force-dynamic";
 
 const NEW = "2026-07-28", OLD = ["2025-11-25", "2025-06-18", "2025-03-26"], ALL = [NEW, ...OLD], V = "io.modelcontextprotocol/";

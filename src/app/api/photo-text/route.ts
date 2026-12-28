@@ -1,7 +1,7 @@
-import { json, guestLimit, refuse } from "@/server/core/guard";
-import { aiReady, streamAI } from "@/server/ai/llm";
-import { QUICK } from "@/server/ai/models";
-import { aiUse } from "@/server/ai/usage";
+import { json, guestLimit, refuse } from "@/backend/core/guard";
+import { aiReady, streamAI } from "@/backend/ai/llm";
+import { QUICK } from "@/backend/ai/models";
+import { aiUse } from "@/backend/ai/usage";
 
 /* Photo to text: a whiteboard, a page of handwriting or a slide becomes editable note HTML. The picture is read and dropped, never stored. */
 export const dynamic = "force-dynamic";

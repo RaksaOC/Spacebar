@@ -1,5 +1,5 @@
-import { appUrl } from "@/server/auth/auth";
-import { cors, open, SCOPES } from "@/server/auth/oauth";
+import { appUrl } from "@/backend/auth/auth";
+import { cors, open, SCOPES } from "@/backend/auth/oauth";
 
 /* Where an agent registers, sends the person to say yes, and gets its keys (RFC 8414). */
 export const dynamic = "force-dynamic";

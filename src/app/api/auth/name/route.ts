@@ -1,5 +1,5 @@
-import { currentUser, renameUser } from "@/server/auth/auth";
-import { json, limit, originAllowed } from "@/server/core/guard";
+import { currentUser, renameUser } from "@/backend/auth/auth";
+import { json, limit, originAllowed } from "@/backend/core/guard";
 
 /* Someone's own name, as the account button and the notes they share show it. It stays when they sign in again with Google. */
 export const dynamic = "force-dynamic";

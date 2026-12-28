@@ -1,7 +1,7 @@
-import { guestLimit, json, refuse } from "@/server/core/guard";
-import { aiReady, streamAI, type Content } from "@/server/ai/llm";
-import { QUICK } from "@/server/ai/models";
-import { aiUse } from "@/server/ai/usage";
+import { guestLimit, json, refuse } from "@/backend/core/guard";
+import { aiReady, streamAI, type Content } from "@/backend/ai/llm";
+import { QUICK } from "@/backend/ai/models";
+import { aiUse } from "@/backend/ai/usage";
 
 /* "Ask first": streams the AI's answer back as server-sent events (Gemini, or Groq when Gemini fails).
    The page sends the same body it would send to Gemini; the server fixes the model and caps the size. */

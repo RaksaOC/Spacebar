@@ -2,14 +2,15 @@
   "name": "y4-study-hub",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3100",
-    "prebuild": "node scripts/offline-list.mjs",
+    "frontend": "node scripts/frontend.mts",
+    "dev": "node scripts/frontend.mts --dev next dev -p 3100",
+    "prebuild": "node scripts/frontend.mts && node scripts/offline-list.mts",
     "build": "next build",
     "start": "next start -p ${PORT:-3100}",
-    "typecheck": "tsc --noEmit",
-    "lab3d": "rm -rf public/lab3d && esbuild src/bundles/lab3d/scenes/*.js --bundle --splitting --format=esm --minify --target=es2020 --outdir=public/lab3d/scenes --chunk-names=chunks/[name]-[hash] && esbuild src/bundles/lab3d/boot.js --minify --target=es2017 --outfile=public/lab3d/boot.js",
-    "battle3d": "esbuild src/bundles/battle3d/film.js src/bundles/battle3d/cards.js src/bundles/battle3d/demo.js --bundle --format=esm --minify --target=es2022 --outdir=public/battle3d",
-    "viewers": "rm -rf public/viewers && esbuild src/bundles/viewers/*.js --bundle --splitting --format=esm --minify --target=es2022 --outdir=public/viewers --chunk-names=chunks/[name]-[hash] && mkdir -p public/viewers/katex/fonts && cp node_modules/katex/dist/katex.min.css public/viewers/katex/ && cp node_modules/katex/dist/fonts/*.woff2 public/viewers/katex/fonts/ && mkdir -p public/viewers/pdf && cp node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs public/viewers/pdf.worker.js && cp -R node_modules/pdfjs-dist/cmaps public/viewers/pdf/cmaps && cp -R node_modules/pdfjs-dist/standard_fonts public/viewers/pdf/fonts && cp -R node_modules/pdfjs-dist/wasm public/viewers/pdf/wasm && rm public/viewers/pdf/wasm/quickjs*"
+    "typecheck": "tsc --noEmit && tsc -p src/frontend && tsc -p src/frontend/tsconfig.sw.json",
+    "lab3d": "rm -rf public/lab3d && esbuild src/frontend/bundles/lab3d/scenes/*.ts --bundle --splitting --format=esm --minify --target=es2020 --outdir=public/lab3d/scenes --chunk-names=chunks/[name]-[hash] && esbuild src/frontend/bundles/lab3d/boot.ts --minify --target=es2017 --outfile=public/lab3d/boot.js",
+    "battle3d": "esbuild src/frontend/bundles/battle3d/film.ts src/frontend/bundles/battle3d/cards.ts src/frontend/bundles/battle3d/demo.ts --bundle --format=esm --minify --target=es2022 --outdir=public/battle3d",
+    "viewers": "rm -rf public/viewers && esbuild src/frontend/bundles/viewers/*.ts --bundle --splitting --format=esm --minify --target=es2022 --outdir=public/viewers --chunk-names=chunks/[name]-[hash] && mkdir -p public/viewers/katex/fonts && cp node_modules/katex/dist/katex.min.css public/viewers/katex/ && cp node_modules/katex/dist/fonts/*.woff2 public/viewers/katex/fonts/ && mkdir -p public/viewers/pdf && cp node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs public/viewers/pdf.worker.js && cp -R node_modules/pdfjs-dist/cmaps public/viewers/pdf/cmaps && cp -R node_modules/pdfjs-dist/standard_fonts public/viewers/pdf/fonts && cp -R node_modules/pdfjs-dist/wasm public/viewers/pdf/wasm && rm public/viewers/pdf/wasm/quickjs*"
   },
   "dependencies": {
     "next": "^16.4.6",
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
+    "@types/three": "^0.188.0",
     "esbuild": "^0.28.2",
     "jszip": "^3.10.2",
     "katex": "^0.19.1",

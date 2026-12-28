@@ -1,10 +1,11 @@
-import { currentUser } from "@/server/auth/auth";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { folders, newId, putNote, type Note } from "@/server/notes/notes";
-import { did, logOf, treeOf } from "@/server/notes/project";
-import { askFirst, reach, rulesOf, under, wayUp } from "@/server/notes/share";
+import { currentUser } from "@/backend/auth/auth";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { folders, newId, putNote } from "@/backend/notes/notes";
+import { did, logOf, treeOf } from "@/backend/notes/project";
+import { askFirst, reach, rulesOf, under, wayUp } from "@/backend/notes/share";
+import type { Note } from "@/models/note";
 
-/* A shared project, for the page at its link (public/features/share/share-project.js). Its notes and files are read and saved through
+/* A shared project, for the page at its link (src/frontend/features/share/share-project.ts). Its notes and files are read and saved through
    app/api/share and app/api/lessons, as "<link>.<note>".
    GET  ?id=<link>        its name and everything in it this person may see       &log   what people did lately, for whoever was let in by name
    POST ?id=<link> { kind: "note" | "canvas" | "tasks" | "sheet", folder }   a new note, for someone who can edit there. The answer has its id */

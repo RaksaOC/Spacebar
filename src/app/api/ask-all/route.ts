@@ -1,9 +1,9 @@
-import { json, refuse } from "@/server/core/guard";
-import { aiReady, streamAI, type Content } from "@/server/ai/llm";
-import { QUICK } from "@/server/ai/models";
-import { aiUse } from "@/server/ai/usage";
+import { json, refuse } from "@/backend/core/guard";
+import { aiReady, streamAI, type Content } from "@/backend/ai/llm";
+import { QUICK } from "@/backend/ai/models";
+import { aiUse } from "@/backend/ai/usage";
 
-/* A question about all of someone's notes and the lessons. The page (public/features/ask/ask-all.js) finds the passages that fit and sends only
+/* A question about all of someone's notes and the lessons. The page (src/frontend/features/ask/ask-all.ts) finds the passages that fit and sends only
    those, numbered; the answer says which ones it used as [1], and the page turns that into a link. */
 export const dynamic = "force-dynamic";
 

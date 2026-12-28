@@ -1,7 +1,7 @@
-import { currentUser, sessionCookies } from "@/server/auth/auth";
-import { getDb } from "@/server/core/db";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { dropAll } from "@/server/files/user-files";
+import { currentUser, sessionCookies } from "@/backend/auth/auth";
+import { getDb } from "@/backend/core/db";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { dropAll } from "@/backend/files/user-files";
 
 /* Delete my account: the user, every session and everything saved (the rows cascade). */
 export const dynamic = "force-dynamic";

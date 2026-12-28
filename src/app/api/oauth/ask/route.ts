@@ -1,6 +1,6 @@
-import { currentUser } from "@/server/auth/auth";
-import { json, originAllowed, limit } from "@/server/core/guard";
-import { answer, newCode, readAsk } from "@/server/auth/oauth";
+import { currentUser } from "@/backend/auth/auth";
+import { json, originAllowed, limit } from "@/backend/core/guard";
+import { answer, newCode, readAsk } from "@/backend/auth/oauth";
 
 /* Behind the page /connect, where a person decides.
    GET  ?<what the agent asked for>            who is asking, where the answer goes, and who is signed in

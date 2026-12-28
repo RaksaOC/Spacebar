@@ -1,5 +1,5 @@
-import { rateLimited } from "@/server/core/guard";
-import { cors, open, ours, useCode, useRefresh } from "@/server/auth/oauth";
+import { rateLimited } from "@/backend/core/guard";
+import { cors, open, ours, useCode, useRefresh } from "@/backend/auth/oauth";
 
 /* A one-time code, or a refresh key, for new keys. */
 export const dynamic = "force-dynamic";

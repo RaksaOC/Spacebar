@@ -1,11 +1,11 @@
-import { currentUser } from "@/server/auth/auth";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { did } from "@/server/notes/project";
-import { getNote, NOTE_ID } from "@/server/notes/notes";
-import { type Reach, reach, readNote } from "@/server/notes/share";
-import { getBook, MAX_BODY, revAt, saveBook } from "@/server/sheets/sheets";
+import { currentUser } from "@/backend/auth/auth";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { did } from "@/backend/notes/project";
+import { getNote, NOTE_ID } from "@/backend/notes/notes";
+import { type Reach, reach, readNote } from "@/backend/notes/share";
+import { getBook, MAX_BODY, revAt, saveBook } from "@/backend/sheets/sheets";
 
-/* A spreadsheet (src/server/sheets/sheets.ts, public/features/sheet).
+/* A spreadsheet (src/backend/sheets/sheets.ts, src/frontend/features/sheet).
    Which one: ?id=<note>, my own, or ?share=<link>, someone's (to change it, the link or the invitation has to allow that).
    GET &rev=<rev I have>     { recs, rev, edit, own }     only what is newer than that; without rev all of it
    POST { recs, rev, c }     changes; the answer has what someone else changed since rev */

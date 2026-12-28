@@ -1,8 +1,8 @@
-import { answer, choices, choose, COUNTS, create, find, join, leave, listen, next, PACE, picks, player, ROUNDS, SEATS, SECONDS, start, target } from "@/server/battle/battle";
-import { currentUser } from "@/server/auth/auth";
-import { json, originAllowed, rateLimited } from "@/server/core/guard";
+import { answer, choices, choose, COUNTS, create, find, join, leave, listen, next, PACE, picks, player, ROUNDS, SEATS, SECONDS, start, target } from "@/backend/battle/battle";
+import { currentUser } from "@/backend/auth/auth";
+import { json, originAllowed, rateLimited } from "@/backend/core/guard";
 
-/* Class battle (src/server/battle/battle.ts).
+/* Class battle (src/backend/battle/battle.ts).
    GET                      your lessons and their chapters to choose from
    GET  ?c=<code>&k=<key>   the game as this player may see it, as it happens (server-sent events); with &check=1, only whether it is still on
    POST { do: "create", mode, lessons: [{ id, ch }], n, secs, name } | { do: "join", c, name }     answers { c, k }; k is this player's own key

@@ -1,5 +1,5 @@
-import { appUrl } from "@/server/auth/auth";
-import { cors, open, resource, SCOPES } from "@/server/auth/oauth";
+import { appUrl } from "@/backend/auth/auth";
+import { cors, open, resource, SCOPES } from "@/backend/auth/oauth";
 
 /* Tells an agent which door leads to /api/mcp (RFC 9728). */
 export const dynamic = "force-dynamic";

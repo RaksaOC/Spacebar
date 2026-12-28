@@ -1,7 +1,7 @@
-import { adminNote, currentAdmin } from "@/server/admin/admin";
-import { getDb } from "@/server/core/db";
-import { json, limit } from "@/server/core/guard";
-import { getLesson, pic } from "@/server/lessons/lesson";
+import { adminNote, currentAdmin } from "@/backend/admin/admin";
+import { getDb } from "@/backend/core/db";
+import { json, limit } from "@/backend/core/guard";
+import { getLesson, pic } from "@/backend/lessons/lesson";
 
 /* One user's note, for the read-only page (/admin/note, the same page a share link opens). Every time a note is opened it is written in the admin log. */
 export const dynamic = "force-dynamic";

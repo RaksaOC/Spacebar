@@ -6,18 +6,21 @@
   "description": "Notes, drawings, slides and lessons, all in one place.",
   "author": "Spacebar",
   "homepage": "https://spacebar.chanraksa.com",
-  "main": "main.js",
+  "main": "build/main.js",
   "scripts": {
-    "start": "electron .",
-    "local": "SPACEBAR_URL=http://localhost:3100 electron .",
-    "pack": "electron-builder --dir --publish never",
-    "dist": "electron-builder --publish never"
+    "build": "tsc && esbuild src/main/main.ts src/pages/preload.ts src/pages/offline.ts --bundle --platform=node --format=cjs --target=node22 --external:electron --external:electron-updater --entry-names=[name] --outdir=build",
+    "start": "npm run build && electron .",
+    "local": "npm run build && SPACEBAR_URL=http://localhost:3100 electron .",
+    "pack": "npm run build && electron-builder --dir --publish never",
+    "dist": "npm run build && electron-builder --publish never"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
   }
 }

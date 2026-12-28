@@ -1,12 +1,13 @@
-import { currentUser } from "@/server/auth/auth";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { openFile, rowOf } from "@/server/files/user-files";
-import { getLesson, type Lesson, linked, MAX_LESSON, MAX_PIC, pic, pics, putLesson, relink, savePic, version, versions } from "@/server/lessons/lesson";
-import { did } from "@/server/notes/project";
-import { NOTE_ID } from "@/server/notes/notes";
-import { type Reach, reach, readNote } from "@/server/notes/share";
+import { currentUser } from "@/backend/auth/auth";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { openFile, rowOf } from "@/backend/files/user-files";
+import { getLesson, linked, MAX_LESSON, MAX_PIC, pic, pics, putLesson, relink, savePic, version, versions } from "@/backend/lessons/lesson";
+import { did } from "@/backend/notes/project";
+import { NOTE_ID } from "@/backend/notes/notes";
+import { type Reach, reach, readNote } from "@/backend/notes/share";
+import type { Lesson } from "@/models/lesson";
 
-/* Lessons: notes of the kind "lesson" keep what is in them here (src/server/lessons/lesson.ts).
+/* Lessons: notes of the kind "lesson" keep what is in them here (src/backend/lessons/lesson.ts).
    Which one: ?id=<note>, one of my own, or ?share=<link>, someone's lesson with a link (to change it, the link has to allow that).
    GET                the lesson, its version (rev) and the names of its pictures      &rev=<rev I have>  only if there is a newer one
    GET &file=         a picture        GET &versions   the ones kept from before        GET &version=<t>   one of them

@@ -1,9 +1,9 @@
-import { json, guestLimit, refuse } from "@/server/core/guard";
-import { aiReady, streamAI, type Content } from "@/server/ai/llm";
-import { ROOM, check, ideas, marks, system, type Make } from "@/server/ai/make";
-import { QUICK, WRITER, WRITER_ALSO } from "@/server/ai/models";
-import { aiUse } from "@/server/ai/usage";
-import { type Json, cut, parse, read } from "@/server/lessons/lesson-answers";
+import { json, guestLimit, refuse } from "@/backend/core/guard";
+import { aiReady, streamAI, type Content } from "@/backend/ai/llm";
+import { ROOM, check, ideas, marks, system, type Make } from "@/backend/ai/make";
+import { QUICK, WRITER, WRITER_ALSO } from "@/backend/ai/models";
+import { aiUse } from "@/backend/ai/usage";
+import { type Json, cut, parse, read } from "@/backend/lessons/lesson-answers";
 
 /* A note taught back (features/teach) or turned into something else (features/make). POST { do, title, html, long } -> JSON:
    teach    the ideas to get across, and what the astronaut says first

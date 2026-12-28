@@ -1,13 +1,13 @@
-import { currentUser } from "@/server/auth/auth";
-import { json, limit, originAllowed } from "@/server/core/guard";
-import { fileName } from "@/server/files/files";
-import { FILE_ID, keepFile, metaOf, openFile } from "@/server/files/user-files";
-import { did } from "@/server/notes/project";
-import { getNote, NOTE_ID } from "@/server/notes/notes";
-import { type Reach, reach, readNote } from "@/server/notes/share";
-import { counts, fileOn, getBoard, keyOf, MAX_BOARD, MAX_SAY, people, REC_ID, resay, saveBoard, say, shownPeople, talk, type Who } from "@/server/tasks/tasks";
+import { currentUser } from "@/backend/auth/auth";
+import { json, limit, originAllowed } from "@/backend/core/guard";
+import { fileName } from "@/backend/files/files";
+import { FILE_ID, keepFile, metaOf, openFile } from "@/backend/files/user-files";
+import { did } from "@/backend/notes/project";
+import { getNote, NOTE_ID } from "@/backend/notes/notes";
+import { type Reach, reach, readNote } from "@/backend/notes/share";
+import { counts, fileOn, getBoard, keyOf, MAX_BOARD, MAX_SAY, people, REC_ID, resay, saveBoard, say, shownPeople, talk, type Who } from "@/backend/tasks/tasks";
 
-/* A page of tasks (src/server/tasks/tasks.ts, public/features/tasks).
+/* A page of tasks (src/backend/tasks/tasks.ts, src/frontend/features/tasks).
    Which one: ?id=<note>, my own, or ?share=<link>, someone's (to change it, the link or the invitation has to allow that).
    GET              { recs, rev, edit, own, me, people, talk: { task: messages } }      &rev=<rev I have>  without recs when there is nothing newer
    GET &task=<id>   what was said and done on one task      GET &file=<id>   a file on the board, as a download

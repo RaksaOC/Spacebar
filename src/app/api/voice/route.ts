@@ -1,6 +1,6 @@
-import { json, guestLimit, refuse } from "@/server/core/guard";
-import { aiReady, speechToText } from "@/server/ai/llm";
-import { aiUse } from "@/server/ai/usage";
+import { json, guestLimit, refuse } from "@/backend/core/guard";
+import { aiReady, speechToText } from "@/backend/ai/llm";
+import { aiUse } from "@/backend/ai/usage";
 
 /* Voice notes: the workspace records in parts of about a minute and sends each one here; the answer is its text.
    The sound is passed on to be transcribed and never stored. */
