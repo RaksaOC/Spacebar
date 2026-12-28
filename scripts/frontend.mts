@@ -9,7 +9,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path";
 
 const ROOT = path.join(import.meta.dirname, ".."), FROM = path.join(ROOT, "src", "frontend"), TO = path.join(ROOT, "public");
-/** The folders that are built here. src/frontend/bundles has its own commands (npm run viewers, lab3d, battle3d). */
+/** The folders that are built here. src/frontend/bundles has its own commands (npm run viewers, lab3d, battle3d, hero3d). */
 const FOLDERS = ["features", "shared"], WORKER = "sw.ts";
 
 /** Where a source file ends up, from public/; null when it only holds types. */

@@ -18,6 +18,7 @@
       "/shared/*": ["./shared/*"],
       "/viewers/*": ["./bundles/viewers/*"],
       "/battle3d/*": ["./bundles/battle3d/*"],
+      "/hero3d/*": ["./bundles/hero3d/*"],
       "@/models/*": ["../models/*"],
       "@/view-models/*": ["./models/*"]
     }
