@@ -11,7 +11,7 @@ import type { Site } from "../src/models.ts";
 
 const HERE = path.join(import.meta.dirname, ".."), ROOT = path.join(HERE, ".."), PUBLIC = path.join(ROOT, "public"), OUT = path.join(HERE, "build", "site"), CACHE = path.join(HERE, ".cache");
 /** Only on the server or the website: sharing, the phone, battles, the admin panel, the landing page, and the parts for search engines and offline browsers. */
-const SKIP = /^(assets\/(og|landing|battle)\/|(share|phone|admin|connect|carry|landing|battle|offline)\.html$|features\/(admin|landing|battle)\/|features\/phone\/phone\.|shared\/core\/carry\.|battle3d\/|hero3d\/|robots\.txt$|sitemap\.xml$|offline\.json$|sw\.js$|site\.webmanifest$|CNAME$|.*\.DS_Store$)/;
+const SKIP = /^(assets\/(og|landing|battle)\/|(share|phone|admin|connect|carry|landing|battle|offline)\.html$|features\/(admin|landing|battle)\/|features\/phone\/phone\.|shared\/core\/carry\.|battle3d\/|hero3d\/|robots\.txt$|sitemap\.xml$|(offline|version)\.json$|sw\.js$|site\.webmanifest$|CNAME$|.*\.DS_Store$)/;
 
 const list = async (dir: string): Promise<string[]> => (await readdir(dir, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => path.relative(dir, path.join(f.parentPath, f.name)).split(path.sep).join("/"));
 const put = async (file: string, what: string | Uint8Array): Promise<void> => { const to = path.join(OUT, file); await mkdir(path.dirname(to), { recursive: true }); await writeFile(to, what); };

@@ -1,11 +1,12 @@
 /* The windows at the top of the app: home first, then a tab for each project that is open. Loaded right after <body>, so the bar is there with the first paint.
    HubTabs.at(id)   this project is on the page now ("home" is the first one, "" none): its tab is made when it has none
+   HubTabs.end(el)  something at the far end of the bar: the Update button (shared/core/update.ts)
    HubTabs.go       set by the notes app: function (id), opens a project without leaving the page
    The open ones are in localStorage "sync:tabs", which stays on this device. Their names and colours come from the projects themselves. */
 (function () {
   "use strict";
   var LS = window.localStorage, KEY = "sync:tabs", root = document.documentElement; if (window.top !== window.self) { root.classList.add("framed"); return; }
-  var now = "", seen = "", menu: HTMLDivElement = null!, bar = document.createElement("nav"), HOME = /^\/(projects(\.html)?)?$/.test(location.pathname); bar.className = "tabs"; bar.setAttribute("aria-label", "Open projects"); document.body.prepend(bar);
+  var now = "", seen = "", end: HTMLElement | undefined, menu: HTMLDivElement = null!, bar = document.createElement("nav"), HOME = /^\/(projects(\.html)?)?$/.test(location.pathname); bar.className = "tabs"; bar.setAttribute("aria-label", "Open projects"); document.body.prepend(bar);
   function read<T = any>(k: string, d: NoInfer<T>) { try { var v = JSON.parse(LS.getItem(k)!); return v == null ? d : v; } catch (e) { return d; } }
   function esc(s: unknown) { return String(s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as Record<string, string>)[c]; }); }
   function svg(d: string) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; }
@@ -24,6 +25,7 @@
       var on = p.id === now; return '<div class="tab' + (on ? " on" : "") + '" data-id="' + esc(p.id) + '" style="--c:' + esc(p.c) + '"><a href="' + esc(link(p.id)) + '" draggable="false" title="' + esc(p.n) + '"' + (on ? ' aria-current="page"' : "") + "><i></i><span>" + esc(p.n) + '</span></a><button type="button" data-x aria-label="Close ' + esc(p.n) + '">' + X + "</button></div>";
     }).join("") + '</div><button type="button" class="tab-p" aria-label="Open a project" title="Open a project" aria-haspopup="menu" aria-expanded="false">' + PLUS + "</button>";
     list = bar.querySelector(".tab-l"); list.scrollLeft = x; var on = list.querySelector(".tab.on"); if (on) { var l = on.offsetLeft - list.offsetLeft; if (l < list.scrollLeft) list.scrollLeft = l; else if (l + on.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollLeft = l + on.offsetWidth - list.clientWidth; }
+    if (end) bar.appendChild(end);
     if (back) { var b = ([] as HTMLElement[]).filter.call(list.children, function (t) { return t.dataset.id === back.dataset.id; })[0]; if (b) (b.firstChild as HTMLElement).focus(); }
     tints();
   }
@@ -73,5 +75,5 @@
   });
   addEventListener("storage", function (e) { if (!e.key || e.key === KEY || e.key === "hub-notes-folders" || e.key === "hub-project-home") paint(); });
   addEventListener("hub-first", paint); addEventListener("pageshow", function (e) { if (e.persisted) { seen = ""; paint(); } });
-  var api = window.HubTabs = { at: at, paint: paint, close: close, open: open } as HubTabsApi; paint();
+  var api = window.HubTabs = { at: at, paint: paint, close: close, open: open, end: function (e: HTMLElement) { end = e; bar.appendChild(e); } } as HubTabsApi; paint();
 })();
