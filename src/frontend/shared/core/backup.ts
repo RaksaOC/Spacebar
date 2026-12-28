@@ -34,7 +34,7 @@ export interface RestoreData {
     var j: RestoreData; try { j = JSON.parse(text); } catch (x) { return say("That isn\u2019t a notes backup file."); }
     if (!j || !/^(spacebar|study-hub)-notes$/.test(j.app) || !Array.isArray(j.notes)) return say("That isn\u2019t a notes backup file.");
     var added = 0, kept = 0, pend: Promise<void>[] = [], keys: string[] = [], full = false; if (window.StudyHubNotes) StudyHubNotes.flush();
-    if (window.HubGuest) { if (!HubGuest.room("notes", j.notes.length)) return; } else if (!StudyHubSync.user() && all().length + j.notes.length > 5) return say("Sign in to restore this backup.");
+    if (window.HubGuest) { if (!HubGuest.room("notes", j.notes.length)) return; } else if (!StudyHubSync.user() && !StudyHubSync.local && all().length + j.notes.length > 5) return say("Sign in to restore this backup.");
     var put = function (k: string, v: { pages?: number[]; n?: string; c?: string; g?: string } | Note | any[]) { if (full) return false; try { LS.setItem(k, JSON.stringify(v)); keys.push(k); return true; } catch (e) { full = true; return false; } };
     j.notes.forEach(function (n) {
       if (!n || typeof n !== "object" || !ID.test(n.id)) return;
@@ -49,7 +49,7 @@ export interface RestoreData {
     if (j.home && typeof j.home.n === "string" && !get(HOMEK, null)) put(HOMEK, { n: j.home.n.slice(0, 60), c: /^#[0-9a-f]{6}$/i.test(j.home.c || "") ? j.home.c : undefined, g: j.home.g ? String(j.home.g) : undefined });
     if (Array.isArray(j.groups)) { var G = get(GROUPK, []); if (!Array.isArray(G)) G = []; j.groups.forEach(function (g) { if (g && ID.test(g.id) && typeof g.n === "string" && !G.some(function (x: any) { return x.id === g.id; })) G.push((({ id: g.id, n: g.n.slice(0, 60), c: /^#[0-9a-f]{6}$/i.test(g.c || "") ? g.c : undefined }))); }); put(GROUPK, G); }
     Promise.all(pend).then(function () {
-      if (StudyHubSync.hook) StudyHubSync.hook.after(keys as any); say(full ? "Your browser is out of room. " + plural(added, "note") + " came back." : "Restored " + plural(added, "note") + (kept ? " (" + kept + " newer here kept)" : ""));
+      if (StudyHubSync.hook) StudyHubSync.hook.after(keys as any); say(full ? "Spacebar is out of room. " + plural(added, "note") + " came back." : "Restored " + plural(added, "note") + (kept ? " (" + kept + " newer here kept)" : ""));
     });
   }
   function pick(say: (t: string) => void) { var i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json"; i.addEventListener("change", function () { var f = i.files![0]; if (f) f.text().then(function (t) { restore(t, say); }); }); i.click(); }

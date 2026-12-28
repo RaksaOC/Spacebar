@@ -42,7 +42,7 @@ NotesApp.part(function (App) {
       if (range) { App.sel()!.removeAllRanges(); App.sel()!.addRange(range); } else if (!App.rangeIn()) App.placeCaret(App.ed as HTMLElement, false);
       App.insertBlockHTML(ms.map(function (m) { return '<div class="emb" data-kind="file" data-file="' + m.id + '"></div>'; }).join(""));
       App.onEdit();
-    }).catch(function () { toast("Your browser wouldn't save that. It may be out of space."); });
+    }).catch(function () { toast("That couldn\u2019t be saved. There may be no space left."); });
   }
   $("#file-att").addEventListener("change", function (e) { attachFiles((e.target as HTMLInputElement).files); (e.target as HTMLInputElement).value = ""; });
   var EMB_STOP = ["keydown", "keyup", "keypress", "beforeinput", "input", "paste", "cut", "copy", "drop", "dragover", "dragenter", "mousedown", "mouseup", "click", "dblclick", "contextmenu", "selectstart", "focusin"];

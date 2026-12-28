@@ -6,6 +6,8 @@ import { app, shell } from "electron";
 export const ROOT = path.join(__dirname, "..");
 export const APP = new URL((!app.isPackaged && process.env.SPACEBAR_URL) || "https://app.spacebar.chanraksa.com").origin;
 export const RELEASES = "https://github.com/RaksaOC/Spacebar/releases/latest";
+/** A run of the checks: it leaves the computer alone (no shortcut, no spacebar:// links, no window in front of someone's work). */
+export const TEST = !app.isPackaged && !!process.env.SPACEBAR_TEST;
 export const MAC = process.platform === "darwin";
 export const QUICK = "CommandOrControl+Shift+Space";
 export const offlinePage = pathToFileURL(path.join(ROOT, "offline.html")).href;

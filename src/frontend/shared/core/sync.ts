@@ -6,6 +6,7 @@
      what changed elsewhere since the last time. The newer copy of a key wins. If another device changed something,
      the page reloads once so it shows it. Spacebar doesn't reload: it listens for changes (note-live.ts) and shows them as they come
      (StudyHubSync.hook), and a note changed in two places at once is put together from both.
+   - In the desktop app without an account (StudyHubSync.local) there is no server at all: desktop/src/main/local.ts answers for it.
    - The first sync after signing in merges: what's only here goes up, what's only in the account comes down.
    - Signing out removes this device's copy (it stays in the account), so the next person here starts clean.
    - A browser gives a site about 5 million characters. A note's old versions repeat its pictures, so each picture is kept once in them
@@ -19,6 +20,7 @@ import type { User } from "@/models/account.ts";
   var SKIP = /^sync:|^hub-focus-run|^hub-web-|gemini-key|token|secret|password/i;
   var API = "/api/", api = window.StudyHubSync = { push: function (k?) { return push(k); }, pull: function () { return pull(); }, user: function () { return user; }, first: function () { return first; }, hook: null,
     slim: function (s) { return slim(s); }, whole: function (s) { return whole(s); }, missed: function (k) { return !!(jget(MISS, {}) as Record<string, unknown>)[k]; } } as StudyHubSyncApi;
+  api.local = false; try { api.local = !!window.top!.spacebarDesktop!.local; } catch (e) { /* a browser, or inside another site */ }
 
   function rd(k: string) { return raw.get.call(LS, k); }
   function jget<T = any>(k: string, d: NoInfer<T>) { try { var v = rd(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
@@ -36,7 +38,7 @@ import type { User } from "@/models/account.ts";
   }
   (function () { var m = jget(MISS, {}), n = Object.keys(m); if (n.some(function (k) { return !OLD.test(k); }) || (n.length && !(Date.now() - m[n[0]] < 864e5))) all = true; })();
   /* the first visit after the site's address changed: bring over what this browser saved at the old one (carry.ts) */
-  if ((location.hostname === "app.spacebar.chanraksa.com" || (window as any).HUB_CARRY) && window.top === window.self && rd("sync:carried") !== "1") addEventListener("load", function () { var c = document.createElement("script"); c.src = "/shared/core/carry.js"; document.head.appendChild(c); });
+  if (!api.local && (location.hostname === "app.spacebar.chanraksa.com" || (window as any).HUB_CARRY) && window.top === window.self && rd("sync:carried") !== "1") addEventListener("load", function () { var c = document.createElement("script"); c.src = "/shared/core/carry.js"; document.head.appendChild(c); });
 
   /* ---------- stamp every write ---------- */
   /* notes: the version the server had when this page started changing one, so two sets of changes can be put together (note-live.ts) */

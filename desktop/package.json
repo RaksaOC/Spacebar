@@ -1,14 +1,14 @@
 {
   "name": "spacebar-desktop",
   "productName": "Spacebar",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Notes, drawings, slides and lessons, all in one place.",
   "author": "Spacebar",
   "homepage": "https://spacebar.chanraksa.com",
   "main": "build/main.js",
   "scripts": {
-    "build": "tsc && esbuild src/main/main.ts src/pages/preload.ts src/pages/offline.ts --bundle --platform=node --format=cjs --target=node22 --external:electron --external:electron-updater --entry-names=[name] --outdir=build",
+    "build": "tsc && esbuild src/main/main.ts src/pages/preload.ts src/pages/offline.ts --bundle --platform=node --format=cjs --target=node22 --external:electron --external:electron-updater --entry-names=[name] --outdir=build && node scripts/site.mts",
     "start": "npm run build && electron .",
     "local": "npm run build && SPACEBAR_URL=http://localhost:3100 electron .",
     "pack": "npm run build && electron-builder --dir --publish never",
@@ -21,6 +21,8 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "mathjax": "3.2.2",
+    "monaco-editor": "0.52.2",
     "typescript": "^7.1.2"
   }
 }

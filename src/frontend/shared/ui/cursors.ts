@@ -13,6 +13,7 @@ export interface TState {
   orbit: () => (string | number)[];
   "night-session": () => (string | number)[];
   frosted: () => (string | number)[];
+  angkor: () => (string | number)[];
   clay: () => (string | number)[];
   "pop-block": () => (string | number)[];
   "neon-terminal": () => (string | number)[];
@@ -44,6 +45,7 @@ export interface TState {
     orbit: function () { return [rocket(0), 4, 4, rocket(1), 4, 4]; },
     "night-session": function () { return [P(ARROW, "#1ed760", "#0b0b0b", 3.8), 5, 4, hand("#1ed760", "#0b0b0b", 3.6), 13, 4]; },
     frosted: function () { var g = grad("#ffffff", "#b9dcff"); return [g + P(SLIM, "url(#g)", "#0a6fe0", 2.4, { a: ' fill-opacity=".9"' }) + '<path d="M7 6.5l11 5.3" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>', 4, 4, g + hand("url(#g)", "#0a6fe0", 2.3), 13, 4]; },
+    angkor: function () { return ['<g transform="translate(4 4) rotate(-45)">' + P("M0 0C1.500 5 6.500 8 6.500 15V21H-6.500V15C-6.500 8-1.500 5 0 0z", "#f0b24a", "#2b1a10", 2.2) + '<path d="M-4 10.500h8M-5.400 14.500h10.800M-6 18.500h12" stroke="#2b1a10" stroke-width="1.300"/>' + P("M-3 21h6v8h-6z", "#a4552c", "#2b1a10", 2) + "</g>", 4, 4, hand("#f0b24a", "#2b1a10", 2.4), 13, 4]; },
     clay: function () { return [P(ARROW, "none", "#6b4a63", 6.2) + P(ARROW, "#f7a8c4", "#fff", 3.6) + '<path d="M8 9.5v8" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".75"/>', 5, 4, P(HAND, "none", "#6b4a63", 5.6) + hand("#f7a8c4", "#fff", 3.2), 13, 4]; },
     "pop-block": function () { return ['<path d="' + ARROW + '" transform="translate(3 3)" fill="#000" stroke="#000" stroke-width="2.5"/>' + P(ARROW, "#ffd23f", "#000", 3.4, { sharp: 1 }), 5, 4, '<path d="' + HAND + '" transform="translate(2.5 2.5)" fill="#000"/>' + hand("#ff6bb5", "#000", 3.2), 13, 4]; },
     "neon-terminal": function () { return [bits(PXA, "#3dff7c", "#04140a"), 1, 1, bits(PXH, "#3dff7c", "#04140a"), 9, 2]; },

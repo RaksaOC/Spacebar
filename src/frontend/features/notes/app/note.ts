@@ -134,7 +134,7 @@ NotesApp.part(function (App) {
     if (!App.cur || App.cur.kind) return; save(); var L = jget(OWN, []), c = el("div"); if (!Array.isArray(L)) L = []; if (L.length >= 30) return toast("You have 30 templates. Remove one first."); c.innerHTML = serialize();
     $$("[data-board]", c).forEach(function (x) { x.setAttribute("data-board", "NEW"); }); $$("[data-checked]", c).forEach(function (x) { x.setAttribute("data-checked", "false"); x.removeAttribute("data-due"); }); $$('.emb[data-kind="file"]', c).forEach(function (x) { x.remove(); });
     var t: any = { id: "own-" + uid(), n: App.cur.title.trim() || "Untitled", html: c.innerHTML || "<p><br></p>" }; if (t.html.length > 4e5) return toast("That note is too big for a template.");
-    if (!jset(OWN, L.concat(t))) return toast("Your browser is out of room."); readTemplates(); toast("Saved as template");
+    if (!jset(OWN, L.concat(t))) return toast("Spacebar is out of room."); readTemplates(); toast("Saved as template");
   }
   function dropTemplates(at: { focus: () => void }) { App.menuAt(at, TPL.filter(function (t) { return t.own; }).map(function (t) { return ["trash", t.n, function () { var was = jget(OWN, []); jset(OWN, was.filter(function (x: Note) { return x.id !== t.id; })); readTemplates(); toast("Template removed", "Undo", function () { jset(OWN, was); readTemplates(); }); }]; })); }
   addEventListener("storage", function (e) { if (e.key === OWN || e.key === null) readTemplates(); }); addEventListener("hub-first", readTemplates); readTemplates();
@@ -150,7 +150,7 @@ NotesApp.part(function (App) {
     if (opt.name != null) { n.title = opt.name; if (t.id === "blank" || t.own || (t.g !== "Start")) { if (t.title && opt.html == null && !/^\s*<h1\b/i.test(html)) n.html = "<h1>" + App.esc(t.title) + "</h1>" + html; n.free = 1; } }
     if (t.id === "canvas") n.kind = "canvas"; if (t.id === "tasks" || t.id === "sheet") n.kind = t.id;
     if (opt.board && n.kind === "canvas") { var bd = uid(); n.boards = {}; n.boards[bd] = opt.board; n.html = '<div class="emb" data-kind="board" data-board="' + bd + '"></div>'; }
-    if (t.id === "deck") { var lk = jget("hub-present", {} as { tpl?: string; dark?: string }) || {}; n.kind = "deck"; if (!jset(DPFX + n.id, opt.deck || HubDeck.fresh(lk.tpl, lk.dark))) { toast("Your browser is out of room. Use fewer or smaller pictures."); return null; } }
+    if (t.id === "deck") { var lk = jget("hub-present", {} as { tpl?: string; dark?: string }) || {}; n.kind = "deck"; if (!jset(DPFX + n.id, opt.deck || HubDeck.fresh(lk.tpl, lk.dark))) { toast("Spacebar is out of room. Use fewer or smaller pictures."); return null; } }
     if (opt.quiet) { App.N[n.id] = n; persist(n); renderSide(); return n; }
     if (fid) U.open[fid] = true;
     U.folder = "all"; U.pinOnly = false; qEl.value = "";
@@ -285,9 +285,11 @@ NotesApp.part(function (App) {
       if (first === "wait") HubStates.wait(b, "page").classList.add("pad"); else b.replaceChildren(HubStates.problem(null, StudyHubSync.again));
       renderSide(); App.paintCrumb(); return;
     }
-    b.innerHTML = '<div class="blank-in"><h2>' + (any ? "Pick a note" : esc(projName(root()))) + "</h2><p>" +
-      (any ? "Choose one from the list, or start a new one." : "Write lecture notes, revision sheets and to-do lists. AI can tidy, fix and quiz you on them.") +
-      '</p><div class="tpl-grid">' + TPL.map(function (t) { return '<button type="button" class="tpl" data-tpl="' + t.id + '">' + ic(t.icon) + "<b>" + esc(t.n) + "</b><small>" + esc(t.d) + "</small></button>"; }).join("") + "</div></div>";
+    var tile = function (t: (typeof TPL)[number], big?: boolean) { return '<button type="button" class="tpl' + (big ? " big" : "") + '" data-tpl="' + esc(t.id) + '"' + (t.d ? ' data-tip="' + esc(t.d) + '"' : "") + ">" + ic(t.icon) + "<b>" + esc(t.n) + "</b></button>"; };
+    /* the kinds of page on top, then what the person made, then the rest by what it is for */
+    b.innerHTML = '<div class="blank-in"><h2>Choose a template</h2><div class="tpl-main">' + TPL.filter(function (t) { return t.g === "Start"; }).map(function (t) { return tile(t, true); }).join("") + "</div>" +
+      ["Yours", "Class", "Study methods", "Plan"].map(function (g) { var L = TPL.filter(function (t) { return t.g === g; }); return L.length ? '<section class="tpl-g"><h3>' + g + '</h3><div class="tpl-grid">' + L.map(function (t) { return tile(t); }).join("") + "</div></section>" : ""; }).join("") + "</div>";
+    b.scrollTop = 0;
     renderSide(); App.paintCrumb();
   }
   $("#blank").addEventListener("click", function (e) { var t = (e.target as HTMLElement).closest("[data-tpl]"); if (t) App.nameNew(t.getAttribute("data-tpl")); });

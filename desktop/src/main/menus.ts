@@ -30,5 +30,6 @@ export function listen(): void {
     if (!tray || !e.senderFrame || !ours(e.senderFrame.url) || typeof t !== "string" || !/^[\d:]{0,8}$/.test(t)) return;
     if (MAC) tray.setTitle(t, { fontType: "monospacedDigit" }); else tray.setToolTip(t ? `Spacebar, ${t} left` : "Spacebar");
   });
+  ipcMain.on("local", (e) => { e.returnValue = state.local && !!e.senderFrame && ours(e.senderFrame.url); });
   ipcMain.on("home", (e) => { if (e.senderFrame && e.senderFrame.url === offlinePage) e.sender.loadURL(`${APP}/projects`); });
 }

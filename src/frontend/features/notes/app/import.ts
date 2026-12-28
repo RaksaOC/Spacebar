@@ -171,7 +171,7 @@ NotesApp.part(function (App) {
       if (!HubGuest.room("notes", notes.length)) return (bz.done)();
       if (zips) { var r0 = notes[0].path.split("/")[0], same = notes.every(function (e) { return e.path.indexOf(r0 + "/") === 0; }); if (same) { top = bare(r0 + ".x"); all.forEach(function (e) { e.path = e.path.indexOf(r0 + "/") === 0 ? e.path.slice(r0.length + 1) : e.path; }); } if (/^(export(block)?-)?[0-9a-f-]{30,}/i.test(top)) top = "Notion"; }
       for (i = 0; i < notes.length; i++) { notes[i].id = uid() + i.toString(36); await name(notes[i], zips); }
-      var F = finder(all), made = 0, first = null, now = Date.now(), home = App.root(), dirs: Record<string, any> = {}, sum = { inline: 0, files: HubGuest.on() ? 0 : 1000, lost: 0, notes: notes };
+      var F = finder(all), made = 0, first = null, now = Date.now(), home = App.root(), dirs: Record<string, any> = {}, sum = { inline: 0, files: HubGuest.on() && !StudyHubSync.local ? 0 : 1000, lost: 0, notes: notes };
       var folder = function (p: string) { if (!zips) return home; if (dirs[p]) return dirs[p]; var f: any = { id: uid() + Object.keys(dirs).length.toString(36), n: (p ? bare(last(p) + ".x") : top || "Imported").slice(0, 60), c: App.nextColor(), parent: p ? folder(up(p)) : home }; App.FOLDERS.push(f); return (dirs[p] = f.id); };
       for (i = 0; i < notes.length; i++) {
         var e = notes[i], html = await make(e, F, zips, sum), n: Note = { id: e.id, title: e.title, html: html, subject: "", folder: folder(up(e.path)), tags: e.tags || [], pinned: false, created: now, updated: now - i, trashed: 0 } as Note;

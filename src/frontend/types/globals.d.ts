@@ -2677,6 +2677,8 @@ declare global {
     user: () => any;
     first: () => string;
     hook: StudyHubSyncApiHook | null;
+    /** The desktop app without an account: everything stays on this computer. */
+    local: boolean;
     slim: (s: string) => string | null;
     whole: (s: string) => string | null;
     missed: (k: string) => boolean;

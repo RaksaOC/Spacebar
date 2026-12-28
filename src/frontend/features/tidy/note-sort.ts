@@ -181,7 +181,7 @@ export interface SOFTState {
       var n = done.length; if (!n) made = null!;
       if (n && !made.full) await film(kept, n, false);
       if (!live) return;
-      show(scene(!n || made.full ? "error" : "done", n ? plural(n, W) + " sorted" : "Nothing was moved", n && !made.full ? "" : "Your browser is out of room") +
+      show(scene(!n || made.full ? "error" : "done", n ? plural(n, W) + " sorted" : "Nothing was moved", n && !made.full ? "" : "Spacebar is out of room") +
         (n ? '<div class="ns-list">' + kept.map(function (g) { return '<section><div class="ns-g">' + glyph(soft(g.color)) + "<b>" + esc(g.folder ? o.path(g.folder) : g.name) + "</b><small>" + g.notes.length + "</small></div>" + g.notes.map(function (x) { return '<button type="button" data-open="' + esc(x.id) + '">' + tile(x.kind) + "<span>" + esc(x.name) + "</span></button>"; }).join("") + "</section>"; }).join("") + "</div>" : "") +
         '<div class="ns-f">' + (n ? '<button type="button" class="btn" data-back>Put back</button>' : "") + '<button type="button" class="btn primary" data-x>Done</button></div>');
       main.querySelector(".btn[data-x]").focus({ preventScroll: true });

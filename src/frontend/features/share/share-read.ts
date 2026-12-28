@@ -83,7 +83,7 @@ export interface IState {
       past.push(JSON.stringify(M)); if (past.length > 100) past.shift(); next = [] as unknown as string;
       M = f.lost.concat(out.map(function (r: any) { var q = P!.T.s.slice(r[0], r[1]), b = P!.T.s.slice(Math.max(0, (r[0] as number) - 24), r[0] as number | undefined), n = 0, i = -1; while ((i = P!.T.s.indexOf(b + q, i + 1)) >= 0 && i < (r[0] as number) - b.length) n++; return { q: q, b: b, n: n, s: r[2] }; })); done(P);
     }
-    function done(P: { a: number; z: number; T: { s: string; at: (number | Node)[][] }; box: DOMRect; text: string } | null) { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) { o.toast("Your browser is out of room."); } quiet = Date.now() + 500; on(); if (P) { var r = o.span(o.strip(), P.a, P.z), s = getSelection(); if (r) { s!.removeAllRanges(); s!.addRange(r); } } state(); }
+    function done(P: { a: number; z: number; T: { s: string; at: (number | Node)[][] }; box: DOMRect; text: string } | null) { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) { o.toast("Spacebar is out of room."); } quiet = Date.now() + 500; on(); if (P) { var r = o.span(o.strip(), P.a, P.z), s = getSelection(); if (r) { s!.removeAllRanges(); s!.addRange(r); } } state(); }
     function step(from: any, to: any) { if (!from.length) return; to.push(JSON.stringify(M)); M = JSON.parse(from.pop()); unbub(); done(picked()); }
 
     /* ---------- the bar ---------- */

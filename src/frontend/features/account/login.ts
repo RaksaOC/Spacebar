@@ -85,7 +85,7 @@ interface SendBox {
   }
 
   /* what this server offers, and whether someone is signed in already */
-  fetch("/api/auth/me", { cache: "no-store" }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (me) {
+  fetch("/api/auth/me?login", { cache: "no-store" }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (me) {
     if (me.google === false) google = false; if (me.mail === false) mail = false;
     if (reset) return fresh(); if (me.user) return desk ? toApp(me.user) : done();
     if (Q.get("new") && mail) signUp(); else signIn();
