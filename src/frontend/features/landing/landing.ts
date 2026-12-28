@@ -342,7 +342,7 @@ export interface Rock {
     var h = $(".hero-h"), W = h.clientWidth, kw = launch.offsetWidth, side = small.matches ? W : (W - kw) / 2 - W * 0.012;
     ["#w1", "#w2"].forEach(function (q) { var w = $(q), t = w.firstElementChild as HTMLElement; t.style.transform = ""; w.style.width = side + "px"; t.style.transform = "scaleX(" + (side / t.offsetWidth).toFixed(4) + ")"; });
     var top = $("#top").getBoundingClientRect(), k = (small.matches ? h : launch).getBoundingClientRect(), b = $("#say").style; b.setProperty("--sx", k.left - top.left + "px"); b.setProperty("--sw", k.width + "px"); b.setProperty("--sb", top.bottom - k.top + 10 + "px"); b.setProperty("--sf", Math.min(34, k.width / 12.7).toFixed(1) + "px"); sky.over(stand(innerWidth, $("#sky").clientHeight).x);
-    if (desk) { var w = innerWidth, H = top.height, at = w <= 720 ? 58 + H * 0.075 : H > w ? H * 0.34 : 62; desk.style.top = at + "px"; desk.style.height = k.top - top.top - 6 - $("#say").offsetHeight - at + "px"; }
+    if (desk) { var w = innerWidth, H = top.height, at = w <= 720 ? 58 + H * 0.075 : H > w ? H * 0.34 : 62; desk.style.top = at + (w > 720 && w >= H ? H * 0.034 : 0) + "px"; desk.style.height = k.top - top.top - 6 - $("#say").offsetHeight - at + "px"; }
   }
   halves(); if (document.fonts) document.fonts.ready.then(halves); addEventListener("resize", halves);
   function press(el: HTMLElement) { el.classList.add("hit"); setTimeout(function () { el.classList.remove("hit"); }, 130); }
