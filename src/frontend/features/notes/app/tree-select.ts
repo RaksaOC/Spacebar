@@ -1,10 +1,13 @@
 /* The list on the left works like the one in VS Code. One click picks and opens, Cmd/Ctrl+click adds, Shift+click takes everything in between.
    Keys, while the list has the focus: arrows (Shift: more at once), Home and End, Left and Right to close and open folders, Enter or F2 to rename,
    Space or Cmd+Down to open, Delete or Cmd+Backspace to the trash, Cmd+A, Cmd+C, Cmd+X, Cmd+V and Cmd+Z, Esc, and typing a name to go to it.
+   Copy and cut use the clipboard of all of Spacebar (shared/core/clipboard.ts), so a paste works in any project, also after a reload or in another tab.
    sidebar.ts draws the list and draws it again after every change: what is picked is kept here by "kind:id" and put back on the new rows. */
 
 import type { Note } from "@/models/note.ts";
 import type { FileMeta } from "@/models/file.ts";
+import type { CanvasDoc } from "@/models/canvas.ts";
+import type { ClipItem } from "@/models/clip.ts";
 
 interface Row { k: string; id: string }
 
@@ -12,9 +15,9 @@ NotesApp.part(function (App) {
   "use strict";
   var $$ = App.$$, U = App.U, toast = App.toast, plural = App.plural, persist = App.persist, small = App.small, tree = App.$("#tree"),
       renderSide = App.renderSide, folderById = App.folderById, folderPath = App.folderPath, MAC = App.MAC;
-  App.moveNodes = moveNodes; App.pickedWith = pickedWith; App.undoable = undoable; App.copyNote = copyNote;
+  App.moveNodes = moveNodes; App.pickedWith = pickedWith; App.undoable = undoable; App.copyNote = copyNote; App.clipKeys = clipKeys; App.canPaste = canPaste; App.pasteInto = pasteInto;
 
-  var picked: string[] = [], anchor = "", at = "", inside = false, clip: { list: Row[]; cut: boolean } = { list: [], cut: false }, undos: (() => void)[] = [];
+  var picked: string[] = [], anchor = "", at = "", inside = false, cutting: { id: string; list: Row[] } = { id: "", list: [] }, undos: (() => void)[] = [];
   function keyOf(r: Element) { return r.getAttribute("data-k") + ":" + r.getAttribute("data-id"); }
   function rowOf(key: string) { return rows().filter(function (r) { return keyOf(r) === key; })[0]; }
   function rows() { return $$(".tr-row", tree); }
@@ -28,8 +31,9 @@ NotesApp.part(function (App) {
   function paint() {
     var R = rows(), have = R.map(keyOf); picked = picked.filter(function (k) { return have.indexOf(k) >= 0 || !!thing(node(k)); });
     var many = picked.filter(function (k) { return have.indexOf(k) >= 0; }).length > 1; tree.classList.toggle("many", many); tree.setAttribute("aria-multiselectable", "true");
+    var h = HubClip.head(), cuts = h && h.cut && h.id === cutting.id ? cutting.list.map(function (c) { return c.k + ":" + c.id; }) : [];
     var tab = have.indexOf(at) >= 0 ? at : ""; R.forEach(function (r, i) {
-      var k = have[i], on = picked.indexOf(k) >= 0; r.classList.toggle("picked", on && many); r.classList.toggle("cut", clip.cut && clip.list.some(function (c) { return c.k + ":" + c.id === k; }));
+      var k = have[i], on = picked.indexOf(k) >= 0; r.classList.toggle("picked", on && many); r.classList.toggle("cut", cuts.indexOf(k) >= 0);
       r.setAttribute("aria-selected", on ? "true" : "false"); if (!tab && r.classList.contains("on")) tab = k;
     }); if (!tab) tab = have[0]; R.forEach(function (r, i) { r.tabIndex = have[i] === tab ? 0 : -1; });
     /* the list was drawn again under the keyboard: the row that had the focus gets it back */
@@ -78,9 +82,9 @@ NotesApp.part(function (App) {
     App.save(); var was = places(), done = false, back = function () { if (done) return; done = true; undos = undos.filter(function (u) { return u !== back; }); putBack(was); }; fn(); App.saveU(); renderSide(); App.paintFoot(); undos.push(back); if (undos.length > 20) undos.shift(); toast(say, "Undo", back);
   }
   function moveNodes(list: Row[], to: string) {
-    to = App.spot(to); var bad = list.some(function (r) { return r.k === "folder" && (r.id === to || App.isInside(to, r.id)); }), L = list.filter(function (r) { return parentOf(r) !== to && !(r.k === "folder" && (r.id === to || App.isInside(to, r.id))); });
+    to = App.spot(to); var from = list[0] ? App.projOf(list[0].k === "folder" ? list[0].id : parentOf(list[0])) : "", bad = list.some(function (r) { return r.k === "folder" && (r.id === to || App.isInside(to, r.id)); }), L = list.filter(function (r) { return parentOf(r) !== to && !(r.k === "folder" && (r.id === to || App.isInside(to, r.id))); });
     if (!L.length) { if (bad) toast("A folder can't go inside itself."); return; } var t = folderById(to);
-    undoable("Moved " + (L.length > 1 ? plural(L.length, "thing") : "\u201c" + nameOf(L[0]).slice(0, 40) + "\u201d") + (t && !t.p ? " to " + t.n : " to the top level"), function () {
+    undoable("Moved " + (L.length > 1 ? plural(L.length, "thing") : "\u201c" + nameOf(L[0]).slice(0, 40) + "\u201d") + " to " + (from !== App.projOf(to) ? App.projName(App.projOf(to)) : t && !t.p ? t.n : "the top level"), function () {
       var F = false; L.forEach(function (r) { var x = thing(r); if (r.k === "folder") { x.parent = to; F = true; } else { x.folder = to; if (r.k === "note") persist(x); else App.fileMeta(x); } }); if (F) App.saveFolders(); if (to) U.open[to] = true;
     });
   }
@@ -111,31 +115,63 @@ NotesApp.part(function (App) {
     return side.then(function () { App.N[c.id] = c; if (!persist(c)) { delete App.N[c.id]; return null; } return c; });
   }
   function under(id: string): number { return Object.keys(App.N).filter(function (k) { return !App.N[k].trashed && (App.N[k].folder === id || App.isInside(App.N[k].folder, id)); }).length; }
-  function copyInto(r: Row, to: string, made: Row[]): Promise<unknown> {
-    if (r.k === "note") return copyNote(r.id, to, freeName(App.N[r.id].title.trim() || "Untitled", to, "note")).then(function (n) { if (n) made.push({ k: "note", id: n.id }); });
-    if (r.k === "file") { var f = App.FILES[r.id]; return App.fileGet(r.id).then(function (x: any) { if (!x || !x.blob) throw new Error("away"); var nm = freeName(f.name, to, "file"); return App.saveBlob(new File([x.blob], nm, { type: f.type }), { folder: to } as Partial<FileMeta>); }).then(function (m: FileMeta) { made.push({ k: "file", id: m.id }); }); }
+  /* made: what is at the top of the copy; every: all that was made, for Undo */
+  function copyInto(r: Row, to: string, made: Row[], every: Row[]): Promise<unknown> {
+    var is = function (k: string, id: string) { made.push({ k: k, id: id }); every.push({ k: k, id: id }); };
+    if (r.k === "note") return copyNote(r.id, to, freeName(App.N[r.id].title.trim() || "Untitled", to, "note")).then(function (n) { if (n) is("note", n.id); });
+    if (r.k === "file") { var f = App.FILES[r.id]; return App.fileGet(r.id).then(function (x: any) { if (!x || !x.blob) throw new Error("away"); var nm = freeName(f.name, to, "file"); return App.saveBlob(new File([x.blob], nm, { type: f.type }), { folder: to } as Partial<FileMeta>); }).then(function (m: FileMeta) { is("file", m.id); }); }
     var o = folderById(r.id)!, F = { id: App.uid(), n: freeName(o.n, to, "folder"), c: o.c, parent: to }, kids: Row[] = App.FOLDERS.filter(function (x) { return x.parent === r.id; }).map(function (x) { return { k: "folder", id: x.id }; });
     Object.keys(App.N).forEach(function (id) { if (!App.N[id].trashed && App.N[id].folder === r.id) kids.push({ k: "note", id: id }); }); Object.keys(App.FILES).forEach(function (id) { var x = App.FILES[id]; if (!x.trashed && !x.att && x.folder === r.id) kids.push({ k: "file", id: id }); });
-    App.FOLDERS.push(F); made.push({ k: "folder", id: F.id }); return kids.reduce(function (p, x) { return p.then(function () { return copyInto(x, F.id, []); }); }, Promise.resolve() as Promise<unknown>);
+    App.FOLDERS.push(F); is("folder", F.id); return kids.reduce(function (p, x) { return p.then(function () { return copyInto(x, F.id, [], every); }); }, Promise.resolve() as Promise<unknown>);
   }
-  function paste(to: string) {
-    var L = clip.list.filter(function (r) { var x = thing(r); return x && !x.trashed; }); if (!L.length) return;
-    if (clip.cut) { clip = { list: [], cut: false }; return moveNodes(L, to); }
+  function copyAll(L: Row[], to: string) {
     if (L.some(function (r) { return r.k === "folder" && (r.id === to || App.isInside(to, r.id)); })) return toast("A folder can't go inside itself.");
     var ns = L.reduce(function (a, r) { return a + (r.k === "note" ? 1 : r.k === "folder" ? under(r.id) : 0); }, 0); if (ns && !HubGuest.room("notes", ns)) return;
-    App.save(); var made: Row[] = [], bad = 0; L.reduce(function (p, r) { return p.then(function () { return copyInto(r, to, made).catch(function () { bad++; }); }); }, Promise.resolve() as Promise<unknown>).then(function () {
-      App.saveFolders(); if (to) U.open[to] = true; App.saveU(); renderSide(); App.paintFoot(); var keys = made.map(function (r) { return r.k + ":" + r.id; }); anchor = keys[0] || ""; if (keys.length) { inside = true; pick(keys, keys[0]); } if (bad) toast(plural(bad, "thing") + " couldn\u2019t be copied: not on this device yet.");
+    App.save(); var made: Row[] = [], every: Row[] = [], bad = 0; L.reduce(function (p, r) { return p.then(function () { return copyInto(r, to, made, every).catch(function () { bad++; }); }); }, Promise.resolve() as Promise<unknown>).then(function () {
+      App.saveFolders(); if (to) U.open[to] = true; App.saveU(); renderSide(); App.paintFoot(); var keys = made.map(function (r) { return r.k + ":" + r.id; }); anchor = keys[0] || ""; if (keys.length) { inside = true; pick(keys, keys[0]); undos.push(function back() { undos = undos.filter(function (u) { return u !== back; }); unmake(every); }); }
+      if (bad) toast(plural(bad, "thing") + " couldn\u2019t be copied: not on this device yet.");
     });
   }
-  function here(): string { var r = node(at); return at && thing(r) ? r.k === "folder" ? r.id : parentOf(r) : App.root(); } /* pasting goes into the folder with the focus, or beside the note */
+  /* Undo of a copy: what it made goes to the trash, its folders go altogether */
+  function unmake(every: Row[]) {
+    var now = Date.now(), open = false; every.forEach(function (r) { var x = thing(r); if (!x || r.k === "folder") return; x.trashed = now; if (r.k === "note") persist(x); else App.fileMeta(x); if (r.k === "note" ? App.cur && App.cur.id === r.id : U.sel === "file:" + r.id) open = true; });
+    App.FOLDERS = App.FOLDERS.filter(function (f) { return !every.some(function (r) { return r.k === "folder" && r.id === f.id; }); }); App.saveFolders(); if (open) { App.closeViewer(); App.cur = null; App.pickNext(); } renderSide(); App.paintFoot();
+  }
+  /* the one that was cut looks faint, in every tab */
+  function hear() { HubClip.get().then(function (c) { cutting = c && c.kind === "list" && c.cut ? { id: c.id, list: c.data } : { id: "", list: [] }; paint(); }); }
+  addEventListener("storage", function (e) { if (e.key === "sync:clip") hear(); });
+  function take(L: Row[], cut: boolean, e?: ClipboardEvent) { if (!L.length) return; App.save(); var h = HubClip.put("list", L, { text: L.map(nameOf).join("\n"), n: L.length, cut: cut, e: e }); cutting = { id: cut ? h.id : "", list: L }; paint(); }
+  /* parts of a canvas, or a slide, make a canvas of their own in the list */
+  function canPaste() { var h = HubClip.head(); return !!h && /^(list|canvas|slides)$/.test(h.kind); }
+  function pasteInto(to: string) {
+    HubClip.get().then(function (c) {
+      if (!c || !canPaste()) return; if (c.kind !== "list") return asCanvas(c, to); to = App.spot(to || "home"); var L = (c.data as Row[]).filter(function (r) { var x = thing(r); return x && !x.trashed; });
+      if (!L.length) { HubClip.clear(); return toast("What you copied is gone."); } if (!c.cut) { L.forEach(function (r) { if (r.k === "folder" && (r.id === to || App.isInside(to, r.id))) to = parentOf(r); }); return copyAll(L, to); } /* onto itself: beside it */ HubClip.clear(); cutting = { id: "", list: [] }; moveNodes(L, to); paint();
+    });
+  }
+  function asCanvas(c: ClipItem, to: string) { var d: CanvasDoc = c.kind === "slides" ? c.data.page.doc : c.data; App.newNote("canvas", { title: "", folder: to || "home", board: { v: 1, grid: "none", bg: d.bg, bgi: d.bgi, items: d.items.filter(function (x) { return !x.pn && !x.hidden; }) } }); }
+  /* Cut, Copy and Paste at the top of a row's menu. Paste goes into the folder, or beside the page or file */
+  function clipKeys(k: string, id: string) {
+    var to = k === "folder" ? id : parentOf({ k: k, id: id }), L = function () { return pickedWith(k, id); };
+    return { caps: [["cut", "Cut", function () { take(L(), true); }], ["copy", "Copy", function () { take(L(), false); }]].concat(canPaste() ? [["paste", "Paste", function () { pasteInto(to); }]] : []) };
+  }
+  function here(): string { var r = node(at); var x = at && thing(r), to = x ? r.k === "folder" ? r.id : parentOf(r) : ""; return x && App.projOf(to) === App.projOf(App.root()) ? to : App.root(); } /* pasting goes into the folder with the focus, or beside the note */
   function chosen() { var r = node(at); return at && thing(r) ? pickedWith(r.k, r.id) : []; }
   function active(e: Event) { return inside && !trash() && !(e.target as HTMLElement).closest("input,textarea,[contenteditable=true]") && !document.querySelector("dialog[open]"); }
   ["copy", "cut"].forEach(function (t) { document.addEventListener(t, function (e) {
-    if (!active(e)) return; var L = chosen(); if (!L.length) return; e.preventDefault(); e.stopImmediatePropagation(); clip = { list: L, cut: t === "cut" }; (e as ClipboardEvent).clipboardData!.setData("text/plain", L.map(nameOf).join("\n")); paint();
+    if (!active(e)) return; var L = chosen(); if (!L.length) return; e.stopImmediatePropagation(); take(L, t === "cut", e as ClipboardEvent);
   }, true); });
   document.addEventListener("paste", function (e) {
-    if (!active(e)) return; e.preventDefault(); e.stopImmediatePropagation(); var fs = e.clipboardData && e.clipboardData.files; if (fs && fs.length) return App.addFiles(fs, here()); paste(here());
+    if (!active(e)) return; e.preventDefault(); e.stopImmediatePropagation(); var fs = e.clipboardData && e.clipboardData.files; if (HubClip.of(e)) return pasteInto(here()); if (fs && fs.length) App.addFiles(fs, here());
   }, true);
+  /* nothing took it, as right after going to another project: it goes at the top of the open one. Pictures from the list go on a canvas that is open */
+  document.addEventListener("paste", function (e) {
+    var h = HubClip.of(e), t = e.target as HTMLElement; if (e.defaultPrevented || !h || h.kind !== "list" || App.PANE || trash() || (t.closest && t.closest("input,textarea,[contenteditable=true]")) || document.querySelector("dialog[open]")) return; e.preventDefault();
+    var cv = App.canvasNow(); if (!cv) return pasteInto(App.root()); HubClip.get().then(function (c) {
+      var F: FileMeta[] = c ? (c.data as Row[]).map(function (r) { return r.k === "file" && !c!.cut ? App.FILES[r.id] : null; }).filter(function (f) { return f && App.fileKind(f.name, f.type) === "image"; }) as FileMeta[] : [];
+      if (!c || F.length !== c.data.length) return pasteInto(App.root()); Promise.all(F.map(function (f) { return App.fileGet(f.id); })).then(function (R: any[]) { cv.images(R.map(function (r, i) { return r && r.blob ? new File([r.blob], F[i].name, { type: r.blob.type || F[i].type }) : null; }).filter(Boolean)); });
+    });
+  });
 
   /* ---------------------------------------------------------------- the keys */
   var typed = "", typedAt = 0;
@@ -153,7 +189,7 @@ NotesApp.part(function (App) {
     else if (e.key === "Delete" || (e.key === "Backspace" && (mod || !MAC))) trashAll(chosen());
     else if (mod && e.key.toLowerCase() === "a") { anchor = L[0]; picked = L.slice(); paint(); }
     else if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) { var u = undos[undos.length - 1]; if (u) { u(); var t = document.querySelector(".toast"); if (t) t.remove(); } }
-    else if (e.key === "Escape" && (picked.length > 1 || clip.cut)) { clip = { list: [], cut: false }; pick([k], k); }
+    else if (e.key === "Escape" && (picked.length > 1 || cutting.id)) { if (cutting.id && (HubClip.head() || {} as { id?: string }).id === cutting.id) HubClip.clear(); cutting = { id: "", list: [] }; pick([k], k); }
     else if (!mod && e.key.length === 1) { /* the letters of a name go to it; the same one again, to the next */
       var now = Date.now(), one = e.key.toLowerCase(); typed = now - typedAt > 700 ? one : typed === one ? one : typed + one; typedAt = now; var from = typed.length === 1 ? i + 1 : i;
       for (var j = 0; j < L.length; j++) { var q = (from + j) % L.length; if (nameOf(node(L[q])).toLowerCase().indexOf(typed) === 0) { anchor = L[q]; pick([L[q]], L[q]); break; } }
@@ -163,13 +199,13 @@ NotesApp.part(function (App) {
   /* several picked: their own menu */
   tree.addEventListener("contextmenu", function (e: MouseEvent) {
     var r = (e.target as HTMLElement).closest(".tr-row") as HTMLElement; if (!r || trash()) return; var k = keyOf(r); at = k; if (picked.length < 2 || picked.indexOf(k) < 0) { anchor = k; if (picked.length) pick([k]); return; }
-    e.preventDefault(); e.stopImmediatePropagation(); var L = pickedWith(node(k).k, node(k).id), ns = L.filter(function (x) { return x.k === "note"; }).map(function (x) { return App.N[x.id]; }), pin = ns.some(function (n) { return !n.pinned; }), root = App.root();
+    e.preventDefault(); e.stopImmediatePropagation(); var L = pickedWith(node(k).k, node(k).id), ns = L.filter(function (x) { return x.k === "note"; }).map(function (x) { return App.N[x.id]; }), fs = L.filter(function (x) { return x.k === "folder"; }).map(function (x) { return folderById(x.id)!; }), pin = ns.some(function (n) { return !n.pinned; }) || fs.some(function (f) { return !f.pin; }), root = App.root();
     var into: any[] = App.FOLDERS.filter(function (f) { return !f.p && App.projOf(f.id) === root && !L.some(function (x) { return x.k === "folder" && (x.id === f.id || App.isInside(f.id, x.id)); }); }).map(function (f) { return ["folder", App.pathText(f.id), function () { moveNodes(L, f.id); }]; }); into.unshift(["upload", "Top level", function () { moveNodes(L, root || "home"); }]);
-    App.menuAt(r, ([plural(L.length, "thing"),
+    App.menuAt(r, ([plural(L.length, "thing"), clipKeys(node(k).k, node(k).id),
       ["folder", "Move to\u2026", function () { App.menuAt(rowOf(k) || tree, ["Move to"].concat(into as any) as any, { right: true, focus: true }); }],
-      ["copy", "Duplicate", function () { clip = { list: L, cut: false }; paste(parentOf(L[0])); }],
-      ns.length ? ["pin", pin ? "Pin to top" : "Unpin", function () { ns.forEach(function (n) { n.pinned = pin; persist(n); }); renderSide(); }] : 0,
+      ["copy", "Duplicate", function () { copyAll(L, parentOf(L[0])); }],
+      ns.length + fs.length ? ["pin", pin ? "Pin to top" : "Unpin", function () { ns.forEach(function (n) { n.pinned = pin; persist(n); }); if (fs.length) { fs.forEach(function (f) { if (pin) f.pin = 1; else delete f.pin; }); App.saveFolders(); } renderSide(); }] : 0,
       null, ["trash", "Delete", function () { trashAll(L); }]] as any[]).filter(function (x) { return x !== 0; }) as any, { right: true });
   }, true);
-  paint();
+  paint(); hear();
 });

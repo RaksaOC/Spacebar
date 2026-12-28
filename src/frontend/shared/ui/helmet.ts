@@ -1,6 +1,6 @@
 /* The mascot: the note helmet of the logo in 3D (WebGL), for the landing page and the home page.
    HubHelmet.model() gives a function that draws it: (size, face, tip, roll, look, wr, lite, eye) -> a canvas, where the shell's radius is a quarter of the size;
-   or null where there is no WebGL (show logo.svg then). With eye ({ x, y, open, mood: 0 open, 1 glad, 2 lost, 3 amazed }) it has a face (amazed: big eyes with pupils that look about, and wr is how far the mouth is open); without, or with mood -1, it writes (wr: 0 to 1; caret: with a cursor). */
+   or null where there is no WebGL (show logo.svg then). With eye ({ x, y, open, mood: 0 open, 1 glad, 2 lost, 3 amazed, 4 can hardly wait }) it has a face (amazed: big eyes with pupils that look about, and wr is how far the mouth is open); without, or with mood -1, it writes (wr: 0 to 1; caret: with a cursor). */
 (function () {
   "use strict";
   var TAU = Math.PI * 2, LEAN = 0.16, clamp = function (v: number, a: number, b: number) { return Math.max(a, Math.min(b, v)); };
@@ -14,8 +14,8 @@
     "float rr(vec2 q,vec2 b,float r){q=abs(q)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}" +
     "float seg(vec2 q,vec2 a,vec2 b){q-=a;b-=a;return length(q-b*clamp(dot(q,b)/dot(b,b),0.,1.));}" +
     "float row(vec2 q,float y,float a,float b,float s){float k=clamp(wr*3.-s,0.,1.);return k<=0.?1.:seg(q,vec2(a,y),vec2(mix(a,b,k),y))-.052;}" +
-    /* the eyes: open, glad (two arcs), lost (one big, one small) or amazed (big and round, with a mouth). eye = where they look, and how far they are open */
-    "float eyes(vec2 q){float d=9.;if(mood>2.5){vec2 f=eye.xy*.45;for(int i=0;i<2;i++){float s=i==0?-1.:1.;vec2 p=q-vec2(s*.25,.085)-f,g=p-eye.xy*.8;p.y/=max(eye.z,.1);float u=length(vec2(g.x,g.y/max(eye.z,.1)));d=min(d,min(max(length(p)-.185,.098-u),length(g-vec2(-.036,.04))-.03));}vec2 r=vec2(.05+.055*wr,.026+.1*wr);return min(d,(length((q-vec2(0.,-.25)-f)/r)-1.)*min(r.x,r.y));}for(int i=0;i<2;i++){float s=i==0?-1.:1.;vec2 p=q-vec2(s*.215,.0)-eye.xy;if(mood>.5&&mood<1.5){p.y+=.06;d=min(d,max(abs(length(p)-.125)-.047,-p.y));}else{float h=mood>1.5?(s<0.?.125:.03):.095;p.y/=max(eye.z,.12);d=min(d,seg(p,vec2(0.,-h),vec2(0.,h))-(mood>1.5&&s<0.?.1:.082));}}return d;}" +
+    /* the eyes: open, glad (two arcs), lost (one big, one small), amazed (big and round, with a mouth) or can hardly wait (the same with its lips pressed in a smile). eye = where they look, and how far they are open */
+    "float eyes(vec2 q){float d=9.;if(mood>2.5){vec2 f=eye.xy*.45;for(int i=0;i<2;i++){float s=i==0?-1.:1.;vec2 p=q-vec2(s*.25,.085)-f,g=p-eye.xy*.8;p.y/=max(eye.z,.1);float u=length(vec2(g.x,g.y/max(eye.z,.1)));d=min(d,min(max(length(p)-.185,.098-u),length(g-vec2(-.036,.04))-.03));}if(mood>3.5){vec2 u=q-vec2(0.,-.14)-f;return min(d,max(abs(length(u)-.13)-.027,u.y+.045));}vec2 r=vec2(.05+.055*wr,.026+.1*wr);return min(d,(length((q-vec2(0.,-.25)-f)/r)-1.)*min(r.x,r.y));}for(int i=0;i<2;i++){float s=i==0?-1.:1.;vec2 p=q-vec2(s*.215,.0)-eye.xy;if(mood>.5&&mood<1.5){p.y+=.06;d=min(d,max(abs(length(p)-.125)-.047,-p.y));}else{float h=mood>1.5?(s<0.?.125:.03):.095;p.y/=max(eye.z,.12);d=min(d,seg(p,vec2(0.,-h),vec2(0.,h))-(mood>1.5&&s<0.?.1:.082));}}return d;}" +
     /* what shiny things reflect: a dark floor, a bright sky, and a big window up on the left */
     "vec3 env(vec3 r){vec3 c=mix(vec3(.05,.10,.22),vec3(.62,.82,1.),smoothstep(-.5,.9,r.y));vec2 w=vec2(dot(r,normalize(vec3(.75,0.,.66)))+.04,r.y-.56);return c+vec3(1.)*(1.-smoothstep(-.03,.05,rr(w,vec2(.26,.17),.07)))*step(0.,r.z)*1.1;}" +
     "void main(){vec3 n=normalize(N),L=normalize(vec3(-.5,.66,.62)),E=normalize(vec3(0.,0.,8.)-W);float ao=1.,gloss=.0,spec=60.,shine=.5;vec3 c=vec3(1.),dk=vec3(0.);float glow=0.;" +

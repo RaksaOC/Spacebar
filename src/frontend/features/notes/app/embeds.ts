@@ -103,7 +103,7 @@ NotesApp.part(function (App) {
     var x = k === "folder" ? folderById(id) : k === "note" ? App.N[id!] : App.FILES[id!]; if (!x) return;
     if (!x.trashed) toProject(k === "folder" ? projOf(id!) : projOf(x.folder));
     folderPath(k === "folder" ? x.parent : x.folder).forEach(function (f) { U.open[f.id] = true; });
-    U.folder = "all"; qEl.value = ""; U.pinOnly = false; saveU();
+    U.folder = "all"; qEl.value = ""; saveU();
     if (small()) app.classList.add("side-open"); else if (!U.side) App.toggleSide();
     renderSide();
     var r = $$(".tr-" + (k === "folder" ? "fold" : k), treeEl).filter(function (e) { return e.getAttribute("data-id") === id; })[0];

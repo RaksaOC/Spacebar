@@ -12,7 +12,7 @@
     if (n.kind === "deck") return deck(n, box);
     var raw = "/api/share?raw&id=" + encodeURIComponent(id), when = document.getElementById("when"), a = document.createElement("a"), t = n.type || ""; when.textContent = size(n.size) + " \u00b7 "; a.textContent = "Download"; a.href = raw; a.download = n.title!; when.appendChild(a);
     var kind = /^image\/(png|jpe?g|gif|webp|avif|bmp)$/.test(t) ? "img" : /^audio\//.test(t) ? "audio" : /^video\//.test(t) ? "video" : t === "application/pdf" ? "pdf" : /^text\/(plain|markdown|csv)|^application\/json$/.test(t) || /\.(txt|md|csv|json|js|ts|py|java|c|cpp|h|css|sql|sh|yml|yaml)$/i.test(n.title!) ? "text" : "";
-    if (!kind || n.size > (kind === "text" ? 2e6 : 120e6)) return void box.replaceChildren(HubStates.empty({ title: "No preview for this file", go: ["Download", function () { a.click(); }] }));
+    if (!kind || n.size > (kind === "text" ? 2e6 : 120e6)) return void box.replaceChildren(HubStates.empty({ art: "search", title: "No preview for this file", go: ["Download", function () { a.click(); }] }));
     fetch(raw, { cache: "no-store" }).then(function (r: Response) { if (!r.ok) throw 0; return kind === "text" ? r.text() : r.blob(); } as any).then(function (b) {
       if (kind === "text") { var p = document.createElement("pre"); p.textContent = b as unknown as (string | null); return void box.replaceChildren(p); }
       if (kind === "pdf") { var h = document.createElement("div"); h.className = "fpdf"; box.replaceChildren(h); return import("/viewers/pdf.js").then(function (v) { return v.mount(h, b, { compact: false, name: n.title, onError: function () { box.replaceChildren(HubStates.error({ title: "This PDF couldn\u2019t be opened" })); } }); }); }

@@ -10,7 +10,9 @@
    HubStates.load(box, o)        all of it together: skeleton, then the content, the empty view or the error view
        o = { wait: kind or element, n, get(), show(data), none(data) -> o for empty() or nothing, title, small }
    HubStates.fetch(url, options) JSON from the server; throws an error with .status for anything that isn't ok, and after 30 s
-   HubStates.dress(root)         the styles, for a shadow root */
+   HubStates.dress(root)         the styles, for a shadow root
+   HubStates.art(name)           one of the pictures (state-art.ts) as HTML; until it is there, or when it can't be loaded, an icon.
+       A view that isn't small gets one by itself; o.art picks another, "" is none */
 
 export interface ShowData {
   agents?: { name: any[]; scope: string; used: string | number | Date; id: any }[];
@@ -45,15 +47,6 @@ export interface HOW_MANYState {
   page: number;
   cards: number;
   file: number;
-}
-export interface LookState {
-  viewBox: string;
-  fill: string;
-  stroke: string;
-  "stroke-width": string;
-  "stroke-linecap": string;
-  "stroke-linejoin": string;
-  "aria-hidden": string;
 }
 
 (function () {
@@ -110,12 +103,16 @@ export interface LookState {
   }
 
   /* ---------- nothing here, and it failed ---------- */
+  var asked = false;
+  function icons(k: string) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[k] + "</svg>"; }
+  function art(name: string) {
+    if (!asked) { asked = true; var s = el("script"); s.src = "/shared/ui/state-art.js"; s.onerror = function () { s.remove(); asked = false; }; document.head.appendChild(s); }
+    return '<hub-art name="' + name + '">' + icons(ICONS[name] ? name : "empty") + "</hub-art>";
+  }
   function view(o: StateWords, icon: string) {
-    var v = el("div", "hs" + (o.small ? " small" : "")), art = document.createElementNS("http://www.w3.org/2000/svg", "svg"), go: any = o.go;
-    var look: any = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "1.7", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" };
-    Object.keys(look).forEach(function (k) { art.setAttribute(k, look[k]); });
-    art.innerHTML = ICONS[o.icon || icon];
-    (add as any)(v, art, el("b", "", o.title));
+    var v = el("div", "hs" + (o.small ? " small" : "")), go: any = o.go, k = o.icon || icon, pic = o.art == null && !o.small ? (k === "empty" ? "first" : k) : o.art;
+    v.innerHTML = pic ? art(pic) : icons(k);
+    v.appendChild(el("b", "", o.title));
     if (o.text) v.appendChild(el("p", "", o.text));
     if (go) {
       var link = typeof go[1] === "string", b = el(link ? "a" : "button", "hs-go", go[0]);
@@ -131,15 +128,15 @@ export interface LookState {
   function why(e: any): StateWords {
     var s = e && e.status;
     if (navigator.onLine === false) return { icon: "offline", title: "You\u2019re offline" };
-    if (s === 401) return { title: "Sign in to see this", go: ["Sign in", "/login?next=" + encodeURIComponent(location.pathname)] };
-    if (s === 403 || s === 404) return { title: "This isn\u2019t here any more" };
-    if (s === 429) return { title: "Too many requests", text: "Wait a minute, then try again." };
+    if (s === 401) return { art: "chat", title: "Sign in to see this", go: ["Sign in", "/login?next=" + encodeURIComponent(location.pathname)] };
+    if (s === 403 || s === 404) return { art: "gone", title: "This isn\u2019t here any more" };
+    if (s === 429) return { art: "quiet", title: "Too many requests", text: "Wait a minute, then try again." };
     if (s >= 500) return { title: "The server had a problem" };
     if (e && e.name === "TimeoutError") return { title: "The server is taking too long" };
     if (e instanceof TypeError) return { icon: "offline", title: "Can\u2019t reach the server" };
     return { title: "That didn\u2019t load" };
   }
-  function problem(e: { status: number; name: string } | TypeError | null | undefined, again: () => void, o?: { text?: string; title?: string; small?: boolean } | { small: boolean; } & { title: string; } | null) {
+  function problem(e: { status: number; name: string } | TypeError | null | undefined, again: () => void, o?: { text?: string; title?: string; small?: boolean; art?: string } | { small: boolean; } & { title: string; } | null) {
     var w = why(e);
     if (!w.go && again) w.go = ["Try again", again];
     return error(Object.assign(w, o));
@@ -180,5 +177,5 @@ export interface LookState {
     root.appendChild(css);
   }
 
-  window.HubStates = { skeleton: skeleton, wait: wait, bar: bar, empty: empty, error: error, problem: problem, why: why, load: load, fetch: get, dress: dress };
+  window.HubStates = { skeleton: skeleton, wait: wait, bar: bar, empty: empty, error: error, problem: problem, why: why, load: load, fetch: get, art: art, dress: dress };
 })();

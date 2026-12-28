@@ -35,4 +35,6 @@ export interface Folder {
   p?: number;
   /** The colour of a project. */
   c?: string;
+  /** 1: at the top of where it is. */
+  pin?: number;
 }

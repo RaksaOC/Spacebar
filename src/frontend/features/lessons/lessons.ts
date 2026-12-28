@@ -27,7 +27,7 @@ import type { LessonChapter, LessonQuestion } from "@/models/lesson.ts";
     if (!A.length && A.missing) return main.replaceChildren(HubStates.problem(null, again));
     if (!A.length && StudyHubSync.first() === "wait") return wait();
     if (!A.length && StudyHubSync.first()) return main.replaceChildren(HubStates.problem(null, function () { wait(); StudyHubSync.again(); }));
-    if (!A.length) return main.replaceChildren(HubStates.empty({ title: "No lessons yet", text: "Turn a PDF into one, write your own, or open one that someone shared with you.", go: ["New lesson", "/notes?new=lesson"] }));
+    if (!A.length) return main.replaceChildren(HubStates.empty({ art: "lessons", title: "No lessons yet", text: "Turn a PDF into one, write your own, or open one that someone shared with you.", go: ["New lesson", "/notes?new=lesson"] }));
     main.innerHTML = G.map(function (g) { return '<details class="group" id="g-' + esc(g.id || "none") + '"' + (get("hub-group-" + g.id) === "closed" ? "" : " open") + '><summary class="group-head"><h2>' + esc(g.name) + "</h2><span>" + g.list.length + (g.list.length === 1 ? " lesson" : " lessons") + '</span></summary><div class="subjects">' + g.list.map(card).join("") + "</div></details>"; }).join("");
     ([] as HTMLElement[]).forEach.call(main.querySelectorAll("details"), function (d) { d.addEventListener("toggle", function () { try { localStorage.setItem("hub-group-" + d.id.replace(/^g-(none)?/, ""), (d as HTMLDialogElement).open ? "open" : "closed"); } catch (e) { /* storage blocked */ } }); }); if (window.HubHome) HubHome.arrange();
     if (A.missing) main.prepend(HubStates.problem(null, again, { small: true, title: A.missing + (A.missing === 1 ? " lesson" : " lessons") + " didn\u2019t load" }));

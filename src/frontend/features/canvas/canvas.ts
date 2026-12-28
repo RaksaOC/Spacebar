@@ -557,7 +557,7 @@ export interface KEYTOOLState {
     /* new words look like the last ones you made, also after a reload. Pages have sizes of their own */
     var TEXTK = "hub-canvas-text"; if (!PG && !ro) try { var tx0 = JSON.parse(localStorage.getItem(TEXTK)!); if (tx0) { style.size = clamp(+tx0.size || 28, 8, 400); style.font = String(tx0.font || "inter"); } } catch (e) {}
     function keepText() { if (!PG && !ro) try { localStorage.setItem(TEXTK, JSON.stringify({ size: style.size, font: style.font })); } catch (e) {} }
-    var undo: CanvasItem[][] = [], redo: CanvasItem[][] = [], imgs: Record<string, number> = {}, clip: { _txt: string } = null!, drag: DragState = null!, pointers: Record<number, Spot> = {}, pinch: PinchState = null!, raf = 0;
+    var undo: CanvasItem[][] = [], redo: CanvasItem[][] = [], imgs: Record<string, number> = {}, clip: { items: CanvasItem[]; id: string; doc: CanvasDoc; n: number } = null!, drag: DragState = null!, pointers: Record<number, Spot> = {}, pinch: PinchState = null!, raf = 0;
     var board = function () { if (PG) return { v: "page", bg: doc.bg || "#ffffff", dark: isDark(doc.bg || "#ffffff") }; if (doc.board === "custom" && doc.bg) return { v: "custom", bg: doc.bg, dark: isDark(doc.bg) }; for (var i = 0; i < BOARDS.length; i++) if (BOARDS[i].v === doc.board) return BOARDS[i]; return BOARDS[0]; };
     var inkDefault = function () { return board().dark ? "#f1f3f5" : "#1e1e1e"; };
     var acc = getComputedStyle(document.documentElement).getPropertyValue("--acc").trim() || "#ff7a45", acc0 = acc;
@@ -1012,6 +1012,22 @@ export interface KEYTOOLState {
       var gs: Record<string, string> = {}, map: Record<string, any> = {}, out = list.map(function (x: { id: string }) { var c = JSON.parse(JSON.stringify(x)); c.id = uid(); c.lock = false; c.hidden = false; map[x.id] = c.id; if (c.grp) c.grp = gs[c.grp] = gs[c.grp] || uid(); if (dx || dy) move(c, dx, dy); return c; });
       out.forEach(function (c: Record<string, { id: string }>) { ["a", "b"].forEach(function (k) { if (c[k]) { if (map[c[k].id]) c[k].id = map[c[k].id]; else delete c[k]; } }); });
       return out;
+    }
+    /* copy, cut and paste, also to another canvas, slide or note: the clipboard is the one of all of Spacebar (shared/core/clipboard.ts) */
+    function takeSel(cut?: boolean) {
+      var L: CanvasItem[] = JSON.parse(JSON.stringify(selItems())); if (!L.length) return; clip = { items: L, id: "", doc: doc, n: 0 };
+      if (window.HubClip) clip.id = HubClip.put("canvas", { items: L, bg: doc.bg }, { text: textOf({ v: 1, items: L }), n: L.length, cut: cut }).id; if (cut) action("del");
+    }
+    function canPut() { var h = window.HubClip && HubClip.head(); return h ? /^(canvas|slides)$/.test(h.kind) : !!clip; }
+    /* at: where its corner goes. Without it: a little beside the last one on the same canvas, at the same place on another slide, else in the middle of the screen */
+    function putClip(at?: Spot) {
+      (window.HubClip ? HubClip.get() : Promise.resolve(null)).then(function (c) {
+        if (!root.isConnected || ro) return; if (c && !/^(canvas|slides)$/.test(c.kind)) return; var L: CanvasItem[] = c ? (c.kind === "slides" ? c.data.page.doc.items : c.data.items) : clip && clip.items; if (!L) return;
+        L = L.filter(function (x) { return !x.hidden && (!!PG || !x.pn); }); var b = unionBox(L), dx = 0, dy = 0; if (!b) return;
+        if (at) { dx = at.x - b.x; dy = at.y - b.y; } else if (clip && clip.doc === doc && (!c || c.id === clip.id)) { clip.n++; dx = dy = 24 * clip.n; }
+        else if (!PG || b.x < 0 || b.y < 0 || b.x + b.w > PG.w || b.y + b.h > PG.h) { var m = PG ? { x: PG.w / 2, y: PG.h / 2 } : toWorld(W / 2, H / 2); dx = m.x - b.x - b.w / 2; dy = m.y - b.y - b.h / 2; }
+        var copies = cloneItems(L, dx, dy); doc.items = doc.items.concat(copies); sel = copies.map(function (x: { id: any }) { return x.id; }); setTool("select"); commit(); paintProps(); draw();
+      });
     }
     function addImages(files: FileList | File[], at?: CanvasItem | null, into?: string) {
       ([] as File[]).forEach.call(files || [], function (f, k) {
@@ -2095,7 +2111,7 @@ export interface KEYTOOLState {
       if (list.length) {
         if (!ro) h.push(row("cut", "", "Cut", M + "X"));
         h.push(row("copy", "copy", "Copy", M + "C"), row("save", "download", "Download\u2026"));
-        if (!ro && clip) h.push(row("paste", "", "Paste", M + "V"));
+        if (!ro && canPut()) h.push(row("paste", "", "Paste", M + "V"));
         if (!ro) {
           h.push(row("dup", "dupl", "Duplicate", M + "D"), row("del", "trash", "Delete", "Del"), "<hr>");
           if (one && one.type === "chart") h.push(row("data", "table", "Edit data")); if (one && !locked && /^(math|diagram|callout|code)$/.test(one.type)) h.push(row("editit", "pick", "Edit", "Enter"));
@@ -2106,7 +2122,7 @@ export interface KEYTOOLState {
           h.push("<hr>", row("lock", locked ? "unlock" : "lock", locked ? "Unlock" : "Lock"));
         }
       } else {
-        if (!ro && clip) h.push(row("paste", "", "Paste", M + "V"));
+        if (!ro && canPut()) h.push(row("paste", "", "Paste", M + "V"));
         if (doc.items.length) h.push(row("all", "", "Select all", M + "A"));
         h.push(row("fit", "fit", "Zoom to fit"), row("layers", "layers", layersOpen ? "Hide layers" : "Show layers"));
       }
@@ -2116,8 +2132,8 @@ export interface KEYTOOLState {
         pp.onclick = function (ev) {
           var b = (ev.target! as HTMLElement).closest("[data-cx]"); if (!b) return;
           var k = b.getAttribute("data-cx"); closePop();
-          if (k === "copy" || k === "cut") { clip = JSON.parse(JSON.stringify(selItems())); if (k === "cut") action("del"); }
-          else if (k === "paste" && clip) { var copies = cloneItems(clip, 0, 0), cb = unionBox(copies); if (cb) copies.forEach(function (c: CanvasItem) { move(c, wp.x - cb!.x, wp.y - cb!.y); }); doc.items = doc.items.concat(copies); sel = copies.map(function (c: { id: any }) { return c.id; }); commit(); paintProps(); }
+          if (k === "copy" || k === "cut") takeSel(k === "cut");
+          else if (k === "paste") putClip(wp);
           else if (k === "dup" || k === "del" || k === "lock" || k === "group" || k === "ungroup") action(k);
           else if (k === "front" || k === "back" || k === "fwd" || k === "bwd") layer(k);
           else if (k === "align") action("align", at); else if (k === "save") savePop(at, true, "at");
@@ -2177,8 +2193,8 @@ export interface KEYTOOLState {
       if (mod && k === "a") { e.preventDefault(); sel = doc.items.map(function (x: any) { return x.id; }); setTool("select"); return; }
       if (mod && k === "d") { e.preventDefault(); action("dup"); return; }
       if (mod && k === "g") { e.preventDefault(); action(e.shiftKey ? "ungroup" : "group"); return; }
-      if (mod && k === "c") { if (sel.length) { clip = JSON.parse(JSON.stringify(selItems())); e.preventDefault(); } return; }
-      if (mod && k === "x") { if (sel.length) { clip = JSON.parse(JSON.stringify(selItems())); action("del"); e.preventDefault(); } return; }
+      if (mod && k === "c") { if (sel.length) { e.preventDefault(); takeSel(); } return; }
+      if (mod && k === "x") { if (sel.length) { e.preventDefault(); takeSel(true); } return; }
       if (mod && e.key === "]") { e.preventDefault(); layer("front"); return; }
       if (mod && e.key === "[") { e.preventDefault(); layer("back"); return; }
       if (mod) return;
@@ -2209,16 +2225,19 @@ export interface KEYTOOLState {
       if (ro || editing || !root.isConnected) return;
       if ((e.target! as HTMLElement).closest && (e.target! as HTMLElement).closest("input,textarea") && e.target !== cv) return;
       var dt = e.clipboardData; if (!dt) return;
+      var ours = window.HubClip ? HubClip.of(e) : null; if (ours && ours.kind === "list") return; /* folders and pages aren't for a canvas: they go in the project */
+      if (ours && canPut()) { e.preventDefault(); putClip(); return; }
       var files = ([] as File[]).filter.call(dt.files || [], function (f) { return /^image\//.test(f.type); });
       if (files.length) { e.preventDefault(); addImages(files); return; }
       var txt = dt.getData("text/plain");
-      if (clip && (!txt || txt === clip._txt)) {
-        e.preventDefault();
-        var copies = cloneItems(clip, 24, 24);
-        clip = JSON.parse(JSON.stringify(copies));
-        doc.items = doc.items.concat(copies); sel = copies.map(function (c: { id: any }) { return c.id; }); commit(); paintProps(); return;
-      }
+      if (clip && !clip.id && !txt) { e.preventDefault(); putClip(); return; }
+      var T = txt && /\t/.test(txt) && /<table[\s>]/i.test(dt.getData("text/html")) ? new DOMParser().parseFromString(dt.getData("text/html"), "text/html").querySelector<HTMLTableElement>("table") : null; if (T) { e.preventDefault(); putCells(T); return; }
       if (txt && txt.trim()) { e.preventDefault(); putText(txt, toWorld(W / 2, H / 2) as CanvasItem); }
+    }
+    /* cells of a spreadsheet or of a table in a note: a table here */
+    function putCells(T: HTMLTableElement) {
+      var R = ([] as HTMLTableRowElement[]).slice.call(T.rows, 0, 60).map(function (r) { return ([] as HTMLTableCellElement[]).slice.call(r.cells, 0, 20).map(function (c) { return c.textContent!.replace(/\s+/g, " ").trim(); }); }), n = Math.max.apply(null, R.map(function (r) { return r.length; }));
+      var it = newTable(R.length, n, PG ? { x: PG.w / 2, y: PG.h / 2 } : toWorld(W / 2, H / 2)) as any; R.forEach(function (r, i) { r.forEach(function (c, j) { it.cells[i][j] = c; }); }); it.head = !!T.querySelector("th"); doc.items.push(it); sel = [it.id]; setTool("select"); commit(); paintProps(); draw();
     }
     /* words from somewhere else, with their middle at p. Long lines wrap, at a width that is easy to read and fits the screen */
     function putText(txt: string, p: CanvasItem) {
@@ -2266,6 +2285,7 @@ export interface KEYTOOLState {
         var c = document.createElement("canvas"), k = w / PG!.w, g = c.getContext("2d"), was: any = [doc, editing, cellEd]; c.width = Math.round(w); c.height = Math.round(PG!.h * k); g!.scale(k, k); doc = d; editing = cellEd = null!; still = true;
         try { d.items.forEach(fitText); syncLinks(); backdrop(g); d.items.forEach(function (it: any) { if (!it.hidden) drawItem(g, it); }); } finally { doc = was[0]; editing = was[1]; cellEd = was[2]; still = false; } return c;
       },
+      images: function (files: File[]) { addImages(files); },
       put: function (list: any, first: any) { list.forEach(function (it: any) { it.id = it.id || uid(); }); doc.items = doc.items.concat(list); sel = list.map(function (x: any) { return x.id; }); setTool("select"); commit(); paintProps(); },
       redraw: function () { base = snap(); draw(); paintBar(); }, fit: fit, focus: function () { cv.focus({ preventScroll: true }); },
       exportPng: exportPng,
