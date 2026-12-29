@@ -2011,6 +2011,18 @@ declare global {
     on: () => void;
   }
   var LandSound: LandSoundApi;
+  /** The space behind the front page (landing-space.ts). */
+  interface LandSpaceApi {
+    /** 0 to 1: how hard the stars rush past. */
+    warp: (k: number) => void;
+    /** Something in front hides all of it: it rests. */
+    cover: (v: boolean) => void;
+    /** One falls. */
+    fall: () => void;
+  }
+  var LandSpace: LandSpaceApi;
+  /** What "So much more" on the front page shows (landing-more.ts). */
+  var LandMore: { templates: string[][]; gears: () => ArrayBuffer };
   var LessonAsk: string[][];
   interface LessonBarApi {
     make: any;
