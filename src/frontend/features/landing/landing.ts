@@ -71,6 +71,7 @@ export interface BState {
   by: string;
 }
 export interface Mascot {
+  busy?: boolean;
   host: HTMLElement;
   c: HTMLCanvasElement;
   g: CanvasRenderingContext2D;
@@ -133,7 +134,7 @@ export interface Mascot {
   function layout() {
     const w = root.clientWidth, z = Math.min(1.25, w / 1440), room = innerHeight / z - 72, set = (k: string, v: number) => root.style.setProperty(k, v.toFixed(4));
     if (small.matches) { set("--dz", w / 700); set("--pz1", 1); set("--oz", 1); set("--tz", 1); return; }
-    const f = clamp(room / 828, 0.7, 1), head = 156 * f; set("--tz", f); set("--dz", z * clamp((room + 120) / 1010, 0.7, 1)); set("--pz1", z * clamp((room - 216 - head) / 690, 0.54, 1)); set("--oz", z * clamp((room - 112 - head) / 824, 0.54, 1));
+    const f = clamp(room / 828, 0.7, 1), head = 156 * f; set("--tz", f); set("--dz", z * clamp((room + 120) / 1010, 0.7, 1)); set("--pz1", z * clamp((room - 216 - head) / 690, 0.54, 1)); set("--oz", z * clamp((room - 112 - head) / 574, 0.54, 1));
   }
   layout(); addEventListener("resize", layout);
 
@@ -151,13 +152,13 @@ export interface Mascot {
   function paint(m: Mascot, now: number, dt: number) {
     const b = m.c.getBoundingClientRect(), px = Math.round(b.width * clamp((devicePixelRatio || 1) * 1.5, 1.5, 2)); if (!px) return; if (m.c.width !== px) m.c.width = m.c.height = px;
     let tx: number, ty: number;
-    if (now - mouse.at < 2500) { tx = clamp((mouse.x - b.left - b.width / 2) / (innerWidth * 0.4), -1, 1); ty = clamp((mouse.y - b.top - b.height / 2) / (innerHeight * 0.5), -1, 1); }
+    if (now - mouse.at < 2500 && !m.busy) { tx = clamp((mouse.x - b.left - b.width / 2) / (innerWidth * 0.4), -1, 1); ty = clamp((mouse.y - b.top - b.height / 2) / (innerHeight * 0.5), -1, 1); }
     else { const l = m.look(); tx = l[0]; ty = l[1]; if (l[2]) m.wow = Math.max(m.wow, l[2]); }
     const k = 1 - Math.exp(-dt * 6); m.x += (tx - m.x) * k; m.y += (ty - m.y) * k; m.wow = Math.max(0, m.wow - dt * 0.7); m.mouth += (clamp(0.35 + m.wow * 0.65, 0, 1) - m.mouth) * (1 - Math.exp(-dt * 9)); m.turn += (m.goal - m.turn) * (1 - Math.exp(-dt * 4));
     m.blink -= dt; if (m.blink < -0.16) m.blink = 1.8 + Math.random() * 3.6;
     const lid = m.blink < 0 ? 1 - Math.sin(clamp(-m.blink / 0.16, 0, 1) * Math.PI) : 1;
     const im = model(px, m.turn + m.x * 0.5, HubHelmet.REST, HubHelmet.LEAN + Math.sin(now / 1500 + m.seed) * 0.03, clamp(m.y * 0.26, -0.28, 0.2), m.mouth, isLight(), { x: clamp(m.x * 0.09, -0.09, 0.1), y: clamp(-m.y * 0.085, -0.085, 0.085), open: (0.96 + m.wow * 0.12) * Math.max(0.08, lid), mood: 3, caret: 0 });
-    if (!im) return; m.g.clearRect(0, 0, px, px); m.g.drawImage(im, 0, Math.sin(now / 1100 + m.seed) * px * 0.008 - Math.sin(Math.min(1, m.wow) * Math.PI) * px * 0.03, px, px); m.host.classList.add("alive");
+    if (!im) return; const bob = Math.sin(now / 1100 + m.seed) * 0.008 - Math.sin(Math.min(1, m.wow) * Math.PI) * 0.03; m.g.clearRect(0, 0, px, px); m.g.drawImage(im, 0, bob * px, px, px); m.host.style.setProperty("--bob", (bob * m.c.offsetWidth).toFixed(2) + "px"); m.host.classList.add("alive");
   }
 
   let day: Record<string, { look: number[][]; wow: number[] }> = {}, mac: import("/hero3d/mac.ts").Laptop | null = null;
@@ -166,7 +167,8 @@ export interface Mascot {
     const d = day[isLight() ? "light" : "dark"], t = mac ? mac.time() : -1; if (!d || t < 0) return [0.75, -0.5, mac && mac.open() > 0 ? 0.8 : 0];
     let i = d.look.findIndex((l) => l[0] > t); i = i < 1 ? d.look.length - 1 : i - 1; return [0.45 + d.look[i][1] * 0.55, -0.75 + d.look[i][2] * 0.5, d.wow.some((w) => t >= w && t < w + 0.5) ? 1 : 0];
   });
-  mascot("learn", () => { const w = guide.wow; guide.wow = 0; return [guide.x, guide.y, w]; });
+  const learner = mascot("learn", () => { const w = guide.wow; guide.wow = 0; return [guide.x, guide.y, w]; });
+  const you = mascot("you", () => [0.85, -0.1, 0]);
   mascot("end", () => [0.8, 0.15, 0]);
   const drawn = mascot("draw", () => [-0.5, 0.1, 0]);
   if (drawn) { drawn.live = false; drawn.c.style.opacity = "0"; }
@@ -415,7 +417,101 @@ export interface Mascot {
     tools.addEventListener("click", (e) => { const b = (e.target as HTMLElement).closest("button"); if (!b) return; if (b.dataset.c) { pen = b.dataset.c; all("[data-c]", tools).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); hear("pop"); } else { lines = []; draw(); hear("paper"); } });
   })();
 
-  const cards = all(".ob"), feed = $<SVGPathElement>("#feedline"), face = $('[data-face="learn"]');
+  const lab = $("#lab"), leaf = $("#leaf"), les = $("#les"), lesson = (() => {
+    const NAME: Record<string, string> = { read: "Read", try: "Try", check: "Check", exam: "Exam", battle: "Battle your class" }, G = 9.81;
+    const dock = $("#les-d"), nums = $("#les-n"), svg = $<SVGSVGElement>("#ls-t"), grab = $("#grab"), stage = grab.parentElement!, part = (c: string) => $<SVGElement>("." + c, svg), radios = all<HTMLInputElement>('[name="ls-c"]', lab), picks = all<HTMLInputElement>('[name="ls-g"]', lab), field = $<SVGSVGElement>("#ls-g"), sides = all(".gm-p", lab);
+    let w = { m: 62, x: 40, y: 440, hx: 734, hy: 338, r: 84, k: 14 }, v = 9, a = 45, flying = 0, turn = 0, tally = 0, bout = 0, health = [6000, 6000], now = "try";
+    const range = () => v * v * Math.sin(2 * a * Math.PI / 180) / G, top = () => Math.pow(v * Math.sin(a * Math.PI / 180), 2) / 2 / G;
+    const at = (k: number) => [w.x + range() * w.m * k, w.y - 4 * top() * w.m * k * (1 - k)];
+    const arc = (k: number) => { const e = at(k), c = range() * w.m / 2; return "M" + w.x + " " + w.y + "Q" + (w.x + c * k) + " " + (w.y - 2 * top() * w.m * k) + " " + e[0] + " " + e[1]; };
+    const ball = (p: number[]) => { part("ball").setAttribute("transform", "translate(" + p[0] + " " + p[1] + ")"); };
+    const watch = (p: number[]) => { guide.x = clamp((p[0] - w.hx) / (w.m * 6), -1, 1); guide.y = clamp((p[1] - w.hy) / (w.m * 4), -1, 1); };
+
+    function aim(nv: number, na: number) {
+      v = clamp(nv, 5, 11.5); a = clamp(na, 12, 75); const t = a * Math.PI / 180, l = v * w.k, x = w.x + Math.cos(t) * l, y = w.y - Math.sin(t) * l, h = (d: number) => "L" + (x - Math.cos(t + d) * w.k * 1.3) + " " + (y + Math.sin(t + d) * w.k * 1.3);
+      part("pre").setAttribute("d", arc(1)); part("aim").setAttribute("d", "M" + w.x + " " + w.y + "L" + x + " " + y + h(0.6) + "M" + x + " " + y + h(-0.6));
+      const d = all("dd", nums), said = [Math.round(a) + "°", v.toFixed(1) + " m/s", range().toFixed(1) + " m"]; d.forEach((e, i) => { e.textContent = said[i]; }); grab.setAttribute("aria-valuenow", String(Math.round(a))); grab.setAttribute("aria-valuetext", said.join(", "));
+    }
+    function rest() { flying++; if (learner) learner.busy = false; part("run").setAttribute("d", ""); part("aim").style.opacity = "1"; part("ball").style.opacity = "1"; ball([w.x, w.y]); aim(v, a); }
+    function fling(o?: { auto: number }) {
+      rest(); const me = flying, t0 = performance.now(), long = 2 * v * Math.sin(a * Math.PI / 180) / G * 1000; part("aim").style.opacity = "0"; hear("fling", o); if (learner) learner.busy = true;
+      return new Promise<void>((ok) => {
+        const end = (hit: boolean) => { if (learner) { learner.busy = false; if (hit) spin(learner); } if (hit) part("ball").style.opacity = "0"; else hear("thump", { ...o, gain: 0.5 }); setTimeout(() => { if (me === flying) rest(); ok(); }, hit ? 1100 : 800); };
+        requestAnimationFrame(function step(t) {
+          if (me !== flying) return ok(); const k = clamp((t - t0) / long, 0, 1), p = at(k); ball(p); watch(p); part("run").setAttribute("d", arc(k));
+          if (Math.hypot(p[0] - w.hx, p[1] - w.hy) < w.r) end(true); else if (k === 1) end(false); else requestAnimationFrame(step);
+        });
+      });
+    }
+    function fit() {
+      const s = small.matches; w = s ? { m: 34, x: 30, y: 384, hx: 411, hy: 328, r: 48, k: 8.5 } : { m: 62, x: 40, y: 440, hx: 734, hy: 338, r: 84, k: 14 }; [svg, field].forEach((e) => e.setAttribute("viewBox", s ? "0 0 520 400" : "0 0 900 456"));
+      part("tk").setAttribute("d", Array.from({ length: 7 }, (_, i) => "M" + (w.x + i * 2 * w.m) + " " + w.y + "v9").join("")); rest();
+    }
+    function count(o?: { auto: number }) {
+      const me = ++tally, pips = all("#ls-o li"), bar = $("i", $("#ls-b")); let right = 0;
+      const put = () => { const n = right / 6 * 100; $("#ls-x").textContent = Math.round(n) + "%"; bar.style.width = n + "%"; $("#ls-y").style.opacity = n >= 60 ? "1" : "0"; };
+      if (still) return; pips.forEach((p) => p.classList.add("off")); put();
+      pips.forEach((p, i) => setTimeout(() => { if (me !== tally) return; p.classList.remove("off"); if (!p.classList.contains("no")) right++; put(); hear(i === 5 ? "done" : "pop", o); if (i === 5 && learner) learner.wow = 1; }, 450 + i * 300));
+    }
+    function score() { sides.forEach((s, i) => { all("b", s)[1].textContent = health[i].toLocaleString("en"); s.style.setProperty("--hp", health[i] / 60 + "%"); }); }
+    function clear() { bout++; if (learner) learner.busy = false; $("path", field).setAttribute("d", ""); $<SVGElement>("circle", field).style.opacity = "0"; }
+    function duel(o?: { auto: number }) {
+      clear(); const me = bout, win = picks.find((p) => p.checked)!.parentElement!.classList.contains("ok"), l = small.matches ? 75 : 130, from = win ? l : w.hx, to = win ? w.hx : l, up = small.matches ? 170 : 260, shot = $<SVGElement>("circle", field), trail = $<SVGElement>("path", field), t0 = performance.now(), hurt = win ? learner : you, host = $('[data-face="' + (win ? "learn" : "you") + '"]');
+      hear(win ? "right" : "drop", o); hear("fling", o); trail.style.setProperty("--c", win ? "#ff8fa8" : "#54a9ff"); if (learner) learner.busy = true; guide.x = -0.9; guide.y = -0.3;
+      const land = () => {
+        const i = win ? 1 : 0; health[i] = Math.max(0, health[i] - 600); score(); hear("thump", { ...o, gain: 0.7 }); if (hurt) spin(hurt); shot.style.opacity = "0"; trail.setAttribute("d", ""); if (learner) learner.busy = false;
+        if (!still) host.animate([{ transform: "none" }, { transform: "translateX(" + (win ? 22 : -22) + "px) rotate(" + (win ? 9 : -9) + "deg)" }, { transform: "none" }], { duration: 520, easing: light });
+        if (!still) $(".hat", host).animate([{ transform: "none", easing: "cubic-bezier(.2,.7,.4,1)" }, { transform: "translate(" + (win ? 26 : -26) + "%,-95%) rotate(" + (win ? 200 : -200) + "deg)", offset: 0.45, easing: "cubic-bezier(.6,0,.8,.4)" }, { transform: "translateY(6%) rotate(" + (win ? 360 : -360) + "deg)", offset: 0.88 }, { transform: "rotate(" + (win ? 360 : -360) + "deg)" }], { duration: 1000 });
+      };
+      if (still) return land();
+      requestAnimationFrame(function step(t) {
+        if (me !== bout) return; const k = clamp((t - t0 - 150) / 800, 0, 1), c = (from + to) / 2, x = from + (to - from) * k, y = w.hy - 2 * up * k * (1 - k);
+        shot.style.opacity = k ? "1" : "0"; shot.setAttribute("transform", "translate(" + x + " " + y + ")"); trail.setAttribute("d", "M" + from + " " + w.hy + "Q" + (from + (c - from) * k) + " " + (w.hy - up * k) + " " + x + " " + y);
+        if (k < 1) requestAnimationFrame(step); else land();
+      });
+    }
+    function pick(k: string, o?: { auto: number }) {
+      now = k; rest(); clear(); tally++; leaf.dataset.on = k; $("#les-h").textContent = NAME[k]; nums.hidden = k !== "try"; all("button", dock).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === k)));
+      all("[data-s]", lab).forEach((s) => { s.hidden = s.dataset.s !== k; if (!s.hidden && !still) s.animate([{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: light }); });
+      guide.x = k === "try" ? -0.7 : -0.85; guide.y = k === "try" ? 0.2 : -0.25;
+      if (k === "read" && !still) all<SVGCircleElement>("#ls-r circle").forEach((c) => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 500 + Number(c.dataset.i) * 230, fill: "backwards" }));
+      if (k === "exam") count(o); if (k === "battle") { health = [6000, 6000]; score(); picks.forEach((p) => { p.checked = false; }); if (learner) learner.wow = 0.8; if (you) you.wow = 0.8; }
+    }
+    function judge(o?: { auto: number }) {
+      const row = radios.find((r) => r.checked)!.parentElement!, ok = row.classList.contains("ok"); hear(ok ? "right" : "drop", o); if (ok && learner) spin(learner);
+      if (!still) row.animate(ok ? [{ transform: "scale(1)" }, { transform: "scale(1.025)" }, { transform: "none" }] : [{ transform: "none" }, { transform: "translateX(-9px)" }, { transform: "translateX(8px)" }, { transform: "translateX(-4px)" }, { transform: "none" }], { duration: 320, easing: "ease-out" });
+    }
+
+    const N = 6, px = (i: number) => 34 + i / N * 520, py = (i: number) => 226 - 4 * 196 * (i / N) * (1 - i / N), dot = (x: number, y: number, r: number, c: string, i: number) => '<circle class="' + c + '" data-i="' + i + '" cx="' + x + '" cy="' + y + '" r="' + r + '"/>';
+    $("#ls-r").innerHTML = '<path d="M6 246V10M6 246H580"/><path d="M' + px(0) + " " + py(0) + "Q" + px(3) + " " + (226 - 392) + " " + px(N) + " " + py(N) + '"/>' + Array.from({ length: N + 1 }, (_, i) => dot(px(i), py(i), 10, "", i) + dot(px(i), 246, 6, "h", i) + (i <= N / 2 ? dot(6, py(i), 6, "v", i) : "")).join("");
+
+    dock.addEventListener("click", (e) => { const b = (e.target as HTMLElement).closest("button"); if (!b) return; pick(b.dataset.k!); hear("flick", { gain: 0.8 }); });
+    ["pointerdown", "keydown"].forEach((n) => lab.addEventListener(n, () => { turn++; }, true));
+    radios.forEach((r) => r.addEventListener("change", () => judge())); picks.forEach((p) => p.addEventListener("change", () => duel()));
+    let held = false;
+    const point = (e: PointerEvent) => { const b = svg.getBoundingClientRect(), s = svg.viewBox.baseVal.width / b.width, x = (e.clientX - b.left) * s - w.x, y = w.y - (e.clientY - b.top) * s; aim(Math.hypot(x, y) / w.k, Math.atan2(Math.max(y, 0), Math.max(x, 1)) * 180 / Math.PI); };
+    stage.addEventListener("pointerdown", (e) => { if (e.button) return; held = true; stage.setPointerCapture(e.pointerId); rest(); point(e); });
+    stage.addEventListener("pointermove", (e) => { if (held) point(e); });
+    stage.addEventListener("pointerup", () => { if (!held) return; held = false; fling(); }); stage.addEventListener("pointercancel", () => { held = false; });
+    grab.addEventListener("keydown", (e) => {
+      const d = ({ ArrowUp: [0, 2], ArrowDown: [0, -2], ArrowRight: [0.3, 0], ArrowLeft: [-0.3, 0] } as Record<string, number[]>)[e.key];
+      if (d) { e.preventDefault(); rest(); aim(v + d[0], a + d[1]); } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fling(); }
+    });
+    small.addEventListener("change", fit); fit();
+    seen($("#learn"), (on) => { if (!on) turn++; });
+
+    async function play() {
+      const me = ++turn, on = async (p: number | Promise<void>) => { await (typeof p === "number" ? wait(p) : p); if (me !== turn) throw play; };
+      try {
+        pick("read", SELF); await on(4200);
+        pick("try", SELF); aim(9, 45); await on(700); await on(fling(SELF));
+        for (let i = 1; i <= 24; i++) { const k = ease(i / 24); aim(9 + 1.6 * k, 45 + 7 * k); await on(25); }
+        await on(250); await on(fling(SELF)); pick("check", SELF); await on(1900); radios[1].checked = true; judge(SELF); await on(1900);
+        pick("exam", SELF); await on(4000); pick("battle", SELF); await on(1700); picks[1].checked = true; duel(SELF); await on(3300); radios[1].checked = false; pick("try", SELF);
+      } catch (e) { if (e !== play) throw e; if (now === "check") return; radios.forEach((r) => { r.checked = false; }); }
+    }
+    return { play };
+  })();
   const acts: Record<string, () => void> = {
     draw() {
       things.forEach((b, i) => show(b, i * 70, "translateY(18px)", 450)); pencil.style.opacity = "1"; late.forEach((p) => { p.style.opacity = "1"; p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: p.closest(".me") ? 2100 : 350, fill: "backwards" }); }); hear("draw", SELF);
@@ -426,13 +522,9 @@ export interface Mascot {
       });
     },
     present() { show(deck, 0, "translateY(40px)"); show(phone, 180, "translateY(70px)"); play(); },
-    learn() {
-      show(face, 0, "scale(.9)"); show(cards[0], 150, "translateX(-60px)"); const n = feed.getTotalLength(), flat = small.matches; feed.animate([{ strokeDasharray: "0 " + n }, { strokeDasharray: n + " 0" }], { duration: 500, delay: 600, fill: "backwards" });
-      if (flat) return;
-      cards.slice(1).forEach((p, i) => {
-        const x = p.offsetLeft + p.offsetWidth / 2, y = p.offsetTop + p.offsetHeight / 2; setTimeout(() => { guide.x = clamp((x - 664) / 420, -1, 1); guide.y = clamp((y - 400) / 320, -1, 1); guide.wow = i === 4 ? 1 : 0.35; hear("pop", SELF); }, 850 + i * 420);
-        show(p, 950 + i * 420, "translate(" + (664 - x) * 0.35 + "px," + (400 - y) * 0.35 + "px) scale(.5)", 800);
-      }); setTimeout(() => { guide.x = 0.2; guide.y = 0; }, 4200);
+    lab() {
+      leaf.classList.remove("wait"); leaf.dataset.on = ""; leaf.animate([{ transform: "translateY(-620px) rotate(9deg)", opacity: 0 }, { transform: "translateY(-300px) rotate(6deg)", opacity: 1, offset: 0.35 }, { transform: "none" }], { duration: 700, easing: "cubic-bezier(.4,0,.5,1)" }); setTimeout(() => hear("paper", SELF), 640);
+      show(les, 520); setTimeout(lesson.play, 620);
     }
   };
 
@@ -461,7 +553,7 @@ export interface Mascot {
     const top = all(".hero h1 span"), side = all(".hero-t>:not(h1)"), view = $(".hero-v");
     if (still) { wake(true); const all_ = () => faces.forEach((m) => paint(m, performance.now(), 1)); all_(); paints.push(all_); addEventListener("resize", all_); $("#boot").remove(); return; }
     if (root.classList.contains("first")) await warm();
-    const plain = [...all(".pane,.tiles li,.fin>.face,.fin-t,.sub,.mid"), ...(small.matches ? cards.slice(1) : [])]; [...plain, ...things, ...titles, deck, phone, face, ...cards].forEach((e) => e.classList.add("wait")); [...inks, ...late, pencil].forEach((p) => { p.style.opacity = "0"; });
+    const plain = [...all(".pane,.tiles li,.fin>.face,.fin-t,.sub,.mid")]; [...plain, ...things, ...titles, deck, phone, leaf, les].forEach((e) => e.classList.add("wait")); [...inks, ...late, pencil].forEach((p) => { p.style.opacity = "0"; });
     $("#boot").classList.add("gone"); setTimeout(() => { root.classList.remove("first"); $("#boot").remove(); }, 600);
     const arrive = new IntersectionObserver((l) => { let i = 0; l.forEach((e) => { if (!e.isIntersecting) return; arrive.unobserve(e.target); show(e.target as HTMLElement, i++ * 90); }); }, { rootMargin: "0px 0px -12% 0px" }); plain.forEach((e) => arrive.observe(e));
     const rise = new IntersectionObserver((l) => l.forEach((e) => { if (!e.isIntersecting) return; rise.unobserve(e.target); e.target.classList.remove("wait"); grow(all("i", e.target)); }), { rootMargin: "0px 0px -18% 0px" }); titles.forEach((t) => rise.observe(t));
