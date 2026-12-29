@@ -340,6 +340,10 @@ export interface FromPageOptions {
   pw?: number;
   bg?: string;
   onStep?: (i: number, n: number) => void;
+  side?: number;
+  marks?: (i: number, n: number) => { s: string; at: "l" | "c" | "r"; top: boolean }[];
+  over?: (i: number, n: number) => string;
+  under?: (i: number) => string;
 }
 
 export interface OpenArgs {
@@ -1872,6 +1876,8 @@ declare global {
   var HubNews: HubNewsApi;
   interface HubPdfApi {
     cuts: any;
+    breaker: (doc: Document, H: number) => { atoms: number[][]; breaks: { y: number; col: boolean }[]; next: (y: number, h: number, most: number, fresh?: boolean) => number };
+    pages: (doc: Document, o: FromPageOptions) => Promise<{ n: number; draw: (i: number, scale: number) => Promise<{ canvas: HTMLCanvasElement }> }>;
     fromPage: (doc: Document, o: FromPageOptions) => Promise<Blob>;
     fromSheets: (list: { canvas: HTMLCanvasElement }[], o: { title: string; pw?: number; onStep?: (i: number, n: number) => void }) => Promise<Blob>;
     styles: (doc: Document) => Promise<string>;

@@ -31,6 +31,7 @@ export interface ToolContext {
   stageOn(a0?: any): HTMLElement;
   stageOff(): void;
   text?: () => Promise<any>;
+  look?: () => Promise<import("../features/files/docx-look.ts").WordLook>;
   _snd?: AudioBuffer;
   _dim?: number[];
   _th?: HTMLCanvasElement;

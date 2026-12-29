@@ -69,20 +69,55 @@ import mammoth from "mammoth/mammoth.browser.js";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
 
+const MATH_MARK = /\ue000(\d+)\ue001/g, NARY: Record<string, string> = { "∑": "\\sum", "∏": "\\prod", "∫": "\\int", "∬": "\\iint", "∭": "\\iiint", "∮": "\\oint", "⋃": "\\bigcup", "⋂": "\\bigcap" }, HATS: Record<string, string> = { "\u0302": "\\hat", "\u0303": "\\tilde", "\u0304": "\\bar", "\u0305": "\\overline", "\u0307": "\\dot", "\u0308": "\\ddot", "\u20d7": "\\vec" };
+/** a Word equation as TeX */
+export function texOf(n: Element): string {
+  const kid = (e: Element, k: string) => [...e.children].find((c) => c.localName === k), all = (e: Element) => [...e.children].map(texOf).join(""), g = (k: string, e = n) => { const c = kid(e, k); return c ? all(c) : ""; }, prop = (k: string) => { const p = kid(n, n.localName + "Pr"), c = p && kid(p, k); return c ? c.getAttribute("m:val") ?? "" : null; }, fence = (c: string) => (c ? c.replace(/[{}]/g, "\\$&") : ".");
+  switch (n.localName) {
+    case "r": { const p = kid(n, "rPr"), plain = p && (kid(p, "nor") || [...p.children].some((c) => c.localName === "sty" && c.getAttribute("m:val") === "p")), t = [...n.children].filter((c) => c.localName === "t").map((c) => c.textContent).join("").normalize("NFKC").replace(/[\\{}%&#$_^~]/g, (c) => (c === "\\" ? "\\backslash " : c === "^" || c === "~" ? `\\text{\\${c}{}}` : "\\" + c)); return plain && /[a-z]{2}/i.test(t) ? `\\text{${t}}` : t; }
+    case "f": return prop("type") === "lin" ? `${g("num")}/${g("den")}` : `\\frac{${g("num")}}{${g("den")}}`;
+    case "sSup": return `{${g("e")}}^{${g("sup")}}`;
+    case "sSub": return `{${g("e")}}_{${g("sub")}}`;
+    case "sSubSup": return `{${g("e")}}_{${g("sub")}}^{${g("sup")}}`;
+    case "sPre": return `{}_{${g("sub")}}^{${g("sup")}}{${g("e")}}`;
+    case "rad": return g("deg") ? `\\sqrt[${g("deg")}]{${g("e")}}` : `\\sqrt{${g("e")}}`;
+    case "nary": { const c = prop("chr") || "∫"; return `${NARY[c] || c}${g("sub") ? `_{${g("sub")}}` : ""}${g("sup") ? `^{${g("sup")}}` : ""}{${g("e")}}`; }
+    case "d": return `\\left${fence(prop("begChr") ?? "(")}${[...n.children].filter((c) => c.localName === "e").map(all).join(prop("sepChr") || "|")}\\right${fence(prop("endChr") ?? ")")}`;
+    case "func": { const f = g("fName"), k = /^\\text\{(sin|cos|tan|cot|sec|csc|log|ln|lim|exp|min|max|det|sinh|cosh|tanh)\}(.*)$/s.exec(f) || /^\{\\text\{(lim|max|min|log)\}\}(.*)$/s.exec(f); return `${k ? "\\" + k[1] + k[2] : f}{${g("e")}}`; }
+    case "limLow": return /lim|max|min/.test(g("e")) ? `{${g("e")}}_{${g("lim")}}` : `\\underset{${g("lim")}}{${g("e")}}`;
+    case "limUpp": return `\\overset{${g("lim")}}{${g("e")}}`;
+    case "acc": return `${HATS[prop("chr") || "\u0302"] || "\\hat"}{${g("e")}}`;
+    case "bar": return `${prop("pos") === "top" ? "\\overline" : "\\underline"}{${g("e")}}`;
+    case "m": return `\\begin{matrix}${[...n.children].filter((c) => c.localName === "mr").map((r) => [...r.children].map(all).join(" & ")).join(" \\\\ ")}\\end{matrix}`;
+    case "eqArr": return `\\begin{aligned}${[...n.children].filter((c) => c.localName === "e").map(all).join(" \\\\ ")}\\end{aligned}`;
+  }
+  return /Pr$/.test(n.localName) ? "" : all(n);
+}
 /* Word: .docx to HTML (the notes sanitiser cleans it before it is shown) */
 export async function docx(buf: ArrayBuffer) {
-  const r = await mammoth.convertToHtml({ arrayBuffer: buf });
-  return r.value;
+  const eq: string[] = []; let from = buf;
+  try {
+    const zip = await JSZip.loadAsync(buf), f = zip.file("word/document.xml"), x = f ? await f.async("string") : "";
+    if (/<m:oMath\b|<mc:Choice\b/.test(x)) {
+      const d = new DOMParser().parseFromString(x, "application/xml"), W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", span = (e: Element, block: boolean) => { const t = texOf(e).trim(), r = d.createElementNS(W, "w:r"), w = d.createElementNS(W, "w:t"); w.textContent = `\ue000${eq.push(t ? `<span class="math"${block ? ' data-block="1"' : ""} data-tex="${t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}"></span>` : "") - 1}\ue001`; r.appendChild(w); return r; };
+      for (const p of [...d.getElementsByTagName("m:oMathPara")]) p.replaceWith(...[...p.children].filter((c) => c.localName === "oMath").map((c) => span(c, true)));
+      for (const m of [...d.getElementsByTagName("m:oMath")]) m.replaceWith(span(m, false));
+      for (const a of [...d.getElementsByTagName("mc:AlternateContent")]) { const box = a.getElementsByTagName("mc:Choice")[0]?.getElementsByTagName("w:txbxContent")[0]; let p: Element | null = a; while (p && p.localName !== "p") p = p.parentElement; if (!box || !p || a.getElementsByTagName("mc:Fallback")[0]?.getElementsByTagName("w:t").length) continue; let at: Element = p; const M = (p as any).__at as Element | undefined; if (M) at = M; for (const q of [...box.children]) { at.after(q); at = q; } (p as any).__at = at; }
+      if (!d.querySelector("parsererror")) { zip.file("word/document.xml", new XMLSerializer().serializeToString(d)); from = await zip.generateAsync({ type: "arraybuffer" }); }
+    }
+  } catch (e) { console.warn(e); eq.length = 0; from = buf; }
+  const r = await mammoth.convertToHtml({ arrayBuffer: from }, { styleMap: ["u => u"] });
+  return eq.length ? r.value.replace(MATH_MARK, (_: string, i: string) => eq[+i]) : r.value;
 }
 
 /* Spreadsheets: xlsx, xls, ods, csv, numbers. Returns [{ name, html }] with the first 2000 rows of each sheet */
 export function sheets(buf: any) {
-  const wb = XLSX.read(buf, { type: "array", cellDates: true, sheetRows: 2000 });
+  const wb = XLSX.read(buf, { type: "array", cellDates: true, dateNF: "yyyy-mm-dd", sheetRows: 2000 });
   return wb.SheetNames.map((n) => ({ name: n, html: XLSX.utils.sheet_to_html(wb.Sheets[n], { header: "", footer: "" }) }));
 }
 
 /* The same, as plain rows for the tools of a file */
-export function rowsOf(buf: ArrayBuffer) { const wb = XLSX.read(buf, { type: "array", cellDates: true }); return wb.SheetNames.map((n) => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: "", blankrows: false }) })); }
+export function rowsOf(buf: ArrayBuffer) { const wb = XLSX.read(buf, { type: "array", cellDates: true, dateNF: "yyyy-mm-dd" }); for (const n of wb.SheetNames) for (const c of Object.values(wb.Sheets[n]) as any[]) if (c && c.t === "e") { c.v = c.w || "#ERROR!"; c.t = "s"; } return wb.SheetNames.map((n) => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: "", blankrows: false }) })); }
 
 /* PowerPoint: the text and pictures of each slide, in order */
 export async function slides(buf: ArrayBuffer) {
