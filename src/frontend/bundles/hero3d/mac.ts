@@ -40,7 +40,7 @@ export function start(canvas: HTMLCanvasElement, o: { film: string; still: boole
   /* as near as it can be with all of it, lid open, inside the canvas */
   const box = new THREE.Box3();
   function fit(): void {
-    const bw = canvas.clientWidth, bh = canvas.clientHeight; if (!bw || !bh) return; gl.setPixelRatio(Math.min(2, devicePixelRatio || 1)); gl.setSize(bw, bh, false); cam.aspect = bw / bh; cam.updateProjectionMatrix();
+    const bw = canvas.clientWidth, bh = canvas.clientHeight; if (!bw || !bh) return; gl.setPixelRatio(Math.max(2, Math.min(2.75, (devicePixelRatio || 1) * 1.6))); gl.setSize(bw, bh, false); cam.aspect = bw / bh; cam.updateProjectionMatrix();
     const at = lid.rotation.x, ry = pose.rotation.y, rx = pose.rotation.x; lid.rotation.x = OPEN; pose.position.y = 0; pose.rotation.set(0, o.turn, 0); pose.updateMatrixWorld(true); box.setFromObject(mac); const c = box.getCenter(new THREE.Vector3()), P: THREE.Vector3[] = [];
     mac.traverse((x) => { const g = (x as THREE.Mesh).geometry; if (!g || (x as THREE.InstancedMesh).isInstancedMesh) return; g.computeBoundingBox(); const q = g.boundingBox!; for (let i = 0; i < 8; i++) P.push(new THREE.Vector3(i & 1 ? q.max.x : q.min.x, i & 2 ? q.max.y : q.min.y, i & 4 ? q.max.z : q.min.z).applyMatrix4(x.matrixWorld)); });
     let d = 60; for (let n = 0; n < 9; n++) { /* measure, step back or forward, and put what is seen in the middle */
