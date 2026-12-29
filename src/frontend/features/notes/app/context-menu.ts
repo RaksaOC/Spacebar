@@ -26,9 +26,9 @@ NotesApp.part(function (App) {
     if (p) { var h = p.offsetHeight, top = y + 2; if (top + h > innerHeight - 8) top = y - h - 2 >= 8 ? y - h - 2 : Math.max(8, innerHeight - h - 8); p.style.top = top + "px"; var w = p.offsetWidth; p.style.left = Math.max(8, Math.min(x + 2, innerWidth - w - 8)) + "px"; }
     return p;
   }
-  function slashItem(id: string) { var s0 = SLASH.filter(function (x) { return x[0] === id; })[0]; return s0 ? [s0[2] && s0[2].length > 2 ? s0[2] : (id === "h1" || id === "h2" ? "heading" : s0[2]), s0[1], function () { (App.ed as HTMLElement).focus(); s0[4](); onEdit(); }] : null; }
+  function slashItem(id: string) { var s0 = SLASH.filter(function (x) { return x[0] === id; })[0]; return s0 ? [s0[2] && s0[2].length > 2 ? s0[2] : (id === "h1" || id === "h2" ? "heading" : s0[2]), s0[1], function () { (App.ed as HTMLElement).focus({ preventScroll: true }); s0[4](); onEdit(); }] : null; }
   function pasteNow() {
-    (App.ed as HTMLElement).focus();
+    (App.ed as HTMLElement).focus({ preventScroll: true });
     var go = function (html: string, text: string) { try { var dt = new DataTransfer(); if (html) dt.setData("text/html", html); dt.setData("text/plain", text || ""); App.ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); } catch (x) { document.execCommand("insertText", false, text || ""); onEdit(); } };
     if (!navigator.clipboard) return toast("Use " + MOD + "V to paste here.");
     if (navigator.clipboard.read) navigator.clipboard.read().then(function (items) {
@@ -140,10 +140,10 @@ NotesApp.part(function (App) {
       var link = t.closest<HTMLAnchorElement>("a[href]"), cell = t.closest("td,th"), items = !ro && !has && SPELL && SPELL.hit(e.clientX, e.clientY) || []; if (items.length) items.push(null);
       if (link) items.push(["ext", "Open link", function () { window.open(link!.href, "_blank", "noopener"); }], ["copy", "Copy link", function () { navigator.clipboard && navigator.clipboard.writeText(link!.href).then(function () { toast("Link copied"); }); }]);
       if (link && !ro) items.push(["link", "Edit link", function () { var rg = document.createRange(); rg.selectNodeContents(link!); sel()!.removeAllRanges(); sel()!.addRange(rg); openLink(); }], ["x", "Remove link", function () { var rg = document.createRange(); rg.selectNodeContents(link!); sel()!.removeAllRanges(); sel()!.addRange(rg); exec("unlink"); }], null);
-      if (has && !ro) items.push(["cut", "Cut", function () { (App.ed as HTMLElement).focus(); document.execCommand("cut"); onEdit(); }, MOD + "X"]);
+      if (has && !ro) items.push(["cut", "Cut", function () { (App.ed as HTMLElement).focus({ preventScroll: true }); document.execCommand("cut"); onEdit(); }, MOD + "X"]);
       if (has) items.push(["copy", "Copy", function () { document.execCommand("copy"); }, MOD + "C"]);
       if (!ro) items.push(["paste", "Paste", pasteNow, MOD + "V"]);
-      items.push(["selall", "Select all", function () { (App.ed as HTMLElement).focus(); var rg = document.createRange(); rg.selectNodeContents(App.ed); sel()!.removeAllRanges(); sel()!.addRange(rg); }, MOD + "A"]);
+      items.push(["selall", "Select all", function () { (App.ed as HTMLElement).focus({ preventScroll: true }); var rg = document.createRange(); rg.selectNodeContents(App.ed); sel()!.removeAllRanges(); sel()!.addRange(rg); }, MOD + "A"]);
       if (ro) return ctxAt(e, items);
       if (has) {
         items.push(null, "Format",
@@ -161,7 +161,7 @@ NotesApp.part(function (App) {
         ["text", "h1", "h2", "ul", "check"].forEach(function (id) { var it = slashItem(id); if (it) items.push(it); });
         items.push(null, "Insert");
         ["table", "math", "diagram", "image", "hr"].forEach(function (id) { var it = slashItem(id); if (it) items.push(it); });
-        items.splice(items.length - 2, 0, ["canvas", "Canvas", function () { (App.ed as HTMLElement).focus(); insertBoard(); }]);
+        items.splice(items.length - 2, 0, ["canvas", "Canvas", function () { (App.ed as HTMLElement).focus({ preventScroll: true }); insertBoard(); }]);
       }
       return ctxAt(e, items);
     }

@@ -66,10 +66,10 @@ NotesApp.part(function (App) {
     var sh = m && m.startContainer.parentElement!.closest("[data-shut]"); if (sh) sh.removeAttribute("data-shut");
     if (m && scroll) { var rr = m.getBoundingClientRect(), sr = scroller.getBoundingClientRect(); if (rr.top < sr.top + 70 || rr.bottom > sr.bottom - 30) scroller.scrollTop += rr.top - sr.top - sr.height / 3; }
   }
-  function replaceAt(m: Range, rep: string) { (App.ed as HTMLElement).focus(); sel()!.removeAllRanges(); sel()!.addRange(m); if (rep) document.execCommand("insertText", false, rep); else document.execCommand("delete", false, null!); }
+  function replaceAt(m: Range, rep: string) { (App.ed as HTMLElement).focus({ preventScroll: true }); sel()!.removeAllRanges(); sel()!.addRange(m); if (rep) document.execCommand("insertText", false, rep); else document.execCommand("delete", false, null!); }
   findEl.addEventListener("input", function (e) { if ((e.target as HTMLElement).id === "f-q") runFind(); });
   findEl.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { closeFind(); (App.ed as HTMLElement).focus(); return; }
+    if (e.key === "Escape") { closeFind(); (App.ed as HTMLElement).focus({ preventScroll: true }); return; }
     if (e.key === "Enter" && (e.target as HTMLElement).id === "f-q") { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
     if (e.key === "Enter" && (e.target as HTMLElement).id === "f-r") { e.preventDefault(); findAct("one"); }
   });
@@ -79,7 +79,7 @@ NotesApp.part(function (App) {
     if (a === "next") step(1); if (a === "prev") step(-1);
     if (a === "case") { F.cs = !F.cs; runFind(); }
     if (a === "word") { F.ww = !F.ww; runFind(); }
-    if (a === "close") { closeFind(); (App.ed as HTMLElement).focus(); }
+    if (a === "close") { closeFind(); (App.ed as HTMLElement).focus({ preventScroll: true }); }
     var rep = (($("#f-r") || {}) as HTMLInputElement).value || "";
     if (a === "one" && F.ms[F.i]) { replaceAt(F.ms[F.i], rep); onEdit(); runFind(true); $("#f-r").focus(); }
     if (a === "all" && F.ms.length) { var n = F.ms.length; for (var i = F.ms.length - 1; i >= 0; i--) replaceAt(F.ms[i], rep); onEdit(); runFind(); toast("Replaced " + plural(n, "match").replace("matchs", "matches")); }

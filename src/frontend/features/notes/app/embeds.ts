@@ -38,7 +38,7 @@ NotesApp.part(function (App) {
     var noteId = App.cur.id;
     Promise.all(rest.filter(function (f) { return f.size <= MAX_FILE; }).map(function (f) { return saveBlob(f, { att: true, note: noteId } as FileMeta); })).then(function (ms) {
       if (!App.cur || App.cur.id !== noteId) return;
-      (App.ed as HTMLElement).focus();
+      (App.ed as HTMLElement).focus({ preventScroll: true });
       if (range) { App.sel()!.removeAllRanges(); App.sel()!.addRange(range); } else if (!App.rangeIn()) App.placeCaret(App.ed as HTMLElement, false);
       App.insertBlockHTML(ms.map(function (m) { return '<div class="emb" data-kind="file" data-file="' + m.id + '"></div>'; }).join(""));
       App.onEdit();

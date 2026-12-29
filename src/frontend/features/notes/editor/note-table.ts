@@ -170,6 +170,39 @@ export interface FCState {
     function equalRows() { act(function () { var h = 0; ([] as HTMLTableRowElement[]).forEach.call(T.rows, function (r) { r.removeAttribute("data-rh"); r.style.height = ""; }); ([] as HTMLTableRowElement[]).forEach.call(T.rows, function (r) { h = Math.max(h, Math.round(r.getBoundingClientRect().height / zoom())); }); ([] as HTMLTableRowElement[]).forEach.call(T.rows, function (r) { r.setAttribute("data-rh", h); r.style.height = h + "px"; }); }); }
     function wipe() { act(function () { cellsNow.forEach(function (x: any) { x.innerHTML = "<br>"; }); }); }
     var cellsNow: unknown[] = [];
+    function drop() {
+      act(function () {
+        var nx = T.nextElementSibling, pv = T.previousElementSibling, ok = function (x: HTMLElement | null) { return !!x && /^(P|H[1-3]|UL|OL|BLOCKQUOTE)$/.test(x.tagName); }, to = ok(nx) ? nx : ok(pv) ? pv : null;
+        if (!to) { to = document.createElement("p"); to.innerHTML = "<br>"; T.after(to); } T.remove(); A.caret(to, to !== pv);
+      }); A.closeBar();
+    }
+    function whole() { var g = T && pick && grid(T); return !!g && !pick.r0 && !pick.c0 && pick.r1 === g.R - 1 && pick.c1 === g.C - 1; }
+    function bareOf(x: Node) { return !x.textContent!.replace(/[\u200b\s]/g, "") && !(x as HTMLElement).querySelector("img,.math,.emb"); }
+    function near(n: Node, q: string) { var x = (n.nodeType === 1 ? n : n.parentElement) as HTMLElement | null, f = x && x.closest(q) as HTMLElement | null; return f && f !== A.ed() && A.ed().contains(f) && !f.closest(".emb,.ai-sug") ? f : null; }
+    function beside(r: Range, back: boolean) {
+      var p = near(r.startContainer, "p"), t = p && (back ? p.previousElementSibling : p.nextElementSibling); if (!p || !t || t.tagName !== "TABLE") return false;
+      var gap = document.createRange(); gap.selectNodeContents(p); if (back) gap.setEnd(r.startContainer, r.startOffset); else gap.setStart(r.startContainer, r.startOffset); if (!bareOf(gap.cloneContents())) return false;
+      T = t; var g = grid(T); setPick({ r: 0, c: 0, rs: 1, cs: 1 }, { r: g.R - 1, c: g.C - 1, rs: 1, cs: 1 }); place(); showBar(); return true;
+    }
+    function across(r: Range) {
+      var a = near(r.startContainer, "table") as HTMLTableElement | null, b = near(r.endContainer, "table") as HTMLTableElement | null; if (a === b || ([] as HTMLElement[]).some.call(A.ed().querySelectorAll("[data-shut]"), function (x) { return r.intersectsNode(x); })) return false;
+      var edge = document.createRange(), hasA = !!a, hasB = !!b;
+      if (a) { edge.setStart(r.startContainer, r.startOffset); edge.setEndAfter(a); hasA = edge.toString().trim() !== "" || near(r.startContainer, "td,th") !== a.rows[a.rows.length - 1].cells[a.rows[a.rows.length - 1].cells.length - 1]; }
+      if (b) { edge.setStartBefore(b); edge.setEnd(r.endContainer, r.endOffset); hasB = edge.toString().trim() !== "" || near(r.endContainer, "td,th") !== b.rows[0].cells[0]; }
+      A.change(function () {
+        var q = r.cloneRange(), from = a ? null : near(r.startContainer, "p,h1,h2,h3,li,blockquote"), to = b ? null : near(r.endContainer, "p,h1,h2,h3,li,blockquote");
+        if (a) q.setStartAfter(a); if (b) q.setEndBefore(b); q.deleteContents(); if (hasA) a!.remove(); if (hasB) b!.remove();
+        [from, to].forEach(function (x) { if (x && x.isConnected && bareOf(x)) x.innerHTML = "<br>"; });
+        if (from && from.isConnected) { if (bareOf(from)) A.caret(from, true); else { q.setStart(r.startContainer, r.startOffset); q.collapse(true); getSelection()!.removeAllRanges(); getSelection()!.addRange(q); } }
+        else if (to && to.isConnected) A.caret(to, true); else { var p = document.createElement("p"); p.innerHTML = "<br>"; q.insertNode(p); A.caret(p, true); }
+        clear(); if (T && !T.isConnected) { T = null; hide(); }
+      }); A.closeBar(); return true;
+    }
+    A.paper.addEventListener("keydown", function (e) {
+      if (e.defaultPrevented || pick || ro() || !/^(Backspace|Delete)$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !A.ed().contains(e.target as Node) || (e.target as HTMLElement).closest("input,textarea,.emb")) return;
+      var s = getSelection()!; if (!s.rangeCount) return; var r = s.getRangeAt(0); if (!A.ed().contains(r.commonAncestorContainer)) return;
+      if (r.collapsed ? beside(r, e.key === "Backspace") : across(r)) e.preventDefault();
+    });
     function tsv(list?: any) { var p = region(), g = grid(T), out = []; for (var r = p.r0; r <= p.r1; r++) { var row = []; for (var c = p.c0; c <= p.c1; c++) { var x = g.m[r][c], q = x && g.at.get(x); row.push(x && q.r === r && q.c === c ? x.innerText.replace(/\s*\n\s*/g, " ").trim() : ""); } out.push(row); } return out; }
     function copy(all: boolean) { var a = all ? null : tsv(), h; if (all) { var c = T.cloneNode(true) as HTMLElement; A.bare(c); h = c.outerHTML; pick = { r0: 0, c0: 0, r1: grid(T).R - 1, c1: grid(T).C - 1 }; a = tsv(); pick = null!; } else h = "<table><tbody>" + a!.map(function (r) { return "<tr>" + r.map(function (x) { return "<td>" + A.esc(x) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>"; var t = a!.map(function (r) { return r.join("\t"); }).join("\n"); if (navigator.clipboard && window.ClipboardItem) navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([h], { type: "text/html" }), "text/plain": new Blob([t], { type: "text/plain" }) })]).then(function () { A.toast("Copied"); }, function () {}); }
     var rowMenu = function (r: number) { var p = pick || { r0: r, r1: r }, n = p.r1 - p.r0 + 1; return [["up", "Add a row above", function () { act(function () { addRow(T, p.r0); }); }], ["down", "Add a row below", function () { act(function () { addRow(T, p.r1 + 1); }); }], p.r0 > 0 ? ["up", "Move up", function () { step(p.r0, p.r0 - 1, 0); }] : null, p.r1 < grid(T).R - 1 ? ["down", "Move down", function () { step(p.r0, p.r1 + 2, 0); }] : null, null, ["clear", "Clear", function () { wipe(); }], ["trash", n > 1 ? "Delete " + n + " rows" : "Delete row", function () { act(function () { for (var i = p.r1; i >= p.r0 && T.isConnected; i--) delRow(T, i); }); }]].filter(function (x, i, a) { return x || a[i - 1]; }); };
@@ -179,7 +212,7 @@ export interface FCState {
       var p = region(); cellsNow = target();
       return [["up", "Add a row above", function () { act(function () { addRow(T, p.r0); }); }], ["down", "Add a row below", function () { act(function () { addRow(T, p.r1 + 1); }); }], ["left", "Add a column before", function () { act(function () { addCol(T, p.c0); }); }], ["right", "Add a column after", function () { act(function () { addCol(T, p.c1 + 1); }); }], null, "Size",
         ["wide", "Columns the same width", equalCols], ["wide", "Columns to fit the text", fitCols], ["spacing", "Rows the same height", equalRows], null,
-        ["copy", "Copy the table", function () { clear(); copy(true); }]].concat(A.asSheet ? [["wide", "Open as a spreadsheet", function () { clear(); var c = T.cloneNode(true) as HTMLElement; A.bare(c); A.asSheet(c.outerHTML); }]] : [], [["clear", "Clear the cells", wipe], ["trash", "Delete rows", function () { act(function () { for (var i = p.r1; i >= p.r0 && T.isConnected; i--) delRow(T, i); }); }], ["trash", "Delete columns", function () { act(function () { for (var i = p.c1; i >= p.c0 && T.isConnected; i--) delCol(T, i); }); }], ["trash", "Delete the table", function () { act(function () { var nx = T.nextElementSibling; T.remove(); if (nx) A.caret(nx as HTMLElement, true); }); }]]);
+        ["copy", "Copy the table", function () { clear(); copy(true); }]].concat(A.asSheet ? [["wide", "Open as a spreadsheet", function () { clear(); var c = T.cloneNode(true) as HTMLElement; A.bare(c); A.asSheet(c.outerHTML); }]] : [], [["clear", "Clear the cells", wipe], ["trash", "Delete rows", function () { act(function () { for (var i = p.r1; i >= p.r0 && T.isConnected; i--) delRow(T, i); }); }], ["trash", "Delete columns", function () { act(function () { for (var i = p.c1; i >= p.c0 && T.isConnected; i--) delCol(T, i); }); }], ["trash", "Delete the table", drop]]);
     }
     /* ---------- the bar on top ---------- */
     function showBar() {
@@ -193,7 +226,7 @@ export interface FCState {
         if (k === "al") { var nx = al === "center" ? "right" : al === "right" ? "" : "center"; keep(function () { list.forEach(function (x: any) { x.style.textAlign = nx; if (!x.getAttribute("style")) x.removeAttribute("style"); ([] as HTMLElement[]).forEach.call(x.children, function (y) { if (y.style && y.style.textAlign) y.style.textAlign = ""; }); }); }); }
         if (k === "va") { var nv = va === "top" ? "middle" : va === "middle" ? "bottom" : ""; keep(function () { list.forEach(function (x: any) { if (nv) x.setAttribute("data-va", nv); else x.removeAttribute("data-va"); }); }); }
         if (k === "lines") { var cur = T.getAttribute("data-lines") || ""; A.menu(b, [["", "All lines"], ["rows", "Between rows"], ["outer", "Around the outside"], ["bold", "Thick lines"], ["none", "No lines"]].map(function (x) { return ["", x[1], function () { keep(function () { if (x[0]) T.setAttribute("data-lines", x[0]); else T.removeAttribute("data-lines"); }); }, cur === x[0] ? "\u2713" : ""]; }), bar); }
-        if (k === "merge") merge(); if (k === "split") unmerge(list); if (k === "head") header(); if (k === "more") A.menu(b, more(), bar); if (k === "del") act(function () { var nx = T.nextElementSibling; T.remove(); if (nx) A.caret(nx as HTMLElement, true); });
+        if (k === "merge") merge(); if (k === "split") unmerge(list); if (k === "head") header(); if (k === "more") A.menu(b, more(), bar); if (k === "del") drop();
       });
       bar = A.bar(T, box, bar);
     }
@@ -261,9 +294,10 @@ export interface FCState {
     el.addR.addEventListener("click", function () { act(function () { addRow(T, T.rows.length); }); }); el.addC.addEventListener("click", function () { act(function () { addCol(T, grid(T).C); }); });
     /* keys while cells are picked */
     document.addEventListener("keydown", function (e) {
+      if (pick && !(T && T.isConnected)) { clear(); T = null; hide(); A.closeBar(); }
       if (!pick || !T || /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName)) return; var mod = e.metaKey || e.ctrlKey, k = e.key;
-      if (k === "Escape") { clear(); A.closeBar(); e.stopPropagation(); } else if (k === "Backspace" || k === "Delete") { e.preventDefault(); e.stopPropagation(); cellsNow = cells(); wipe(); }
-      else if (mod && (k === "c" || k === "x")) { e.preventDefault(); e.stopPropagation(); copy(false); if (k === "x") { cellsNow = cells(); wipe(); } } else if (!mod && k.length === 1) clear();
+      if (k === "Escape") { clear(); A.closeBar(); e.stopPropagation(); } else if (k === "Backspace" || k === "Delete") { e.preventDefault(); e.stopPropagation(); if (whole()) drop(); else { cellsNow = cells(); wipe(); } }
+      else if (mod && (k === "c" || k === "x")) { e.preventDefault(); e.stopPropagation(); copy(false); if (k === "x") { if (whole()) drop(); else { cellsNow = cells(); wipe(); } } } else if (!mod && (k.length === 1 || /^(Arrow|Page|Home|End|Enter|Tab)/.test(k))) { clear(); if (!caretCell()) A.closeBar(); }
     }, true);
     if (window.ResizeObserver) new ResizeObserver(soon).observe(A.paper);
     return {

@@ -1204,6 +1204,7 @@ declare global {
     stay: (fn: () => void, list?: HTMLCollection | HTMLElement[]) => void;
     textSize: (v: number, stay?: boolean | undefined) => void;
     toggleChecklist: () => void;
+    turn: (kind: string, one?: boolean) => void;
     topBlock: (n: Node | null) => Node | null;
     TEXT_COLORS: string[][];
     HL_COLORS: string[][];
@@ -1283,6 +1284,7 @@ declare global {
     pops: HTMLDivElement[];
     SLASH: any[][];
     slash: { node: Node; start: number; end: number; q: string; items: any[][]; i: number; head?: string } | null;
+    slashOff: { node: Node; start: number } | null;
     toggleSide: () => void;
     dirty: boolean;
     layoutMine: boolean;
