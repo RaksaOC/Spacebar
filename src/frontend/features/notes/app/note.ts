@@ -178,7 +178,7 @@ NotesApp.part(function (App) {
   }
   function openNote(id: any, fresh?: string | boolean, opt?: { task?: string; edit?: boolean; at?: string }) {
     App.sugClose(); App.closeSteps(); App.manyEnd(); App.lastSpot = null; if (!App.cur || App.cur.id !== id) { App.DOM.u = []; App.DOM.r = []; App.DOM.now = null; App.DOM.busy = false; } if (App.IMG) App.IMG.pick(null); if (App.TBL) App.TBL.clear();
-    if (App.cur && App.cur.id !== id) leaveCurrent();
+    if (App.tileShow && (!App.cur || App.cur.id !== id)) App.tileShow("note"); if (App.cur && App.cur.id !== id) leaveCurrent();
     var n = App.N[id as string]; if (!n) return showBlank();
     if (App.PANE && id !== App.PANE) { App.PANE = id; try { (parent as any).StudyHubNotes.paneTo(window, id); } catch (x) {} }
     App.cur = n; U.sel = id; if (!n.trashed) { toProject(projOf(n.folder)); lastIn(id); } saveU(); App.dirty = false; App.firstEdit = true;

@@ -55,7 +55,7 @@ NotesApp.part(function (App) {
 
   function aiResult(a: string, id: string) {
     var m = msgOf(id); if (!m) return; var L = m.last;
-    if (a === "stop") { if (AI.ctrl) AI.ctrl.abort(); return; }
+    if (a === "stop") return App.aiStop();
     if (a === "show") { if (!App.cur || App.cur.trashed) return toast("Open a note first."); if (App.SUG && App.SUG.m === m) { if (!App.SUG.box) App.SUG.el.scrollIntoView({ block: "center", behavior: "smooth" }); } else sugOpen(m); if (small() && App.SUG && App.SUG.m === m) { if (App.SUG.box) boardAi(false, true); else togglePane("ai", false); } return repaintMsg(m); }
     if (a === "discard") { if (App.SUG && App.SUG.m === m) sugClose(); AI.msgs = AI.msgs!.filter(function (x) { return x !== m; }); renderChat(); return; }
     if (a === "mappng") { MindMap.png(mapOf(m), isDark()).then(function (b) { var l = document.createElement("a"); l.href = URL.createObjectURL(b as Blob | MediaSource); l.download = slug(mapOf(m!).t) + ".png"; l.click(); setTimeout(function () { URL.revokeObjectURL(l.href); }, 5e3); }, function () { toast("That didn't work. Try adding it as a canvas."); }); return; }

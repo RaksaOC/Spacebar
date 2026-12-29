@@ -581,6 +581,7 @@ export interface MountOptions3 {
   toast: (msg: string, action?: string, fn?: () => void) => void;
   on: () => { sp: boolean; gr: boolean };
   native: () => boolean;
+  id: () => string;
   replace: (r: any, x: any) => void;
   menu: (rect: any, items: string[]) => void;
 }
@@ -1049,6 +1050,7 @@ declare global {
   var AnnTools: AnnToolsApi;
   interface AppApi {
     aiEnd: (m: AiMessage, ctrl: AbortController | null, e?: { name: string; message: string }) => void;
+    aiStop: () => void;
     aiFetch: (m: AiMessage, ctrl: { signal: AbortSignal } | AbortController | null, url: string, body: AiFetchBody | BodyState) => Promise<any>;
     aiMsg: (last: AiMsgLast, extra?: { rec?: any; photo?: unknown; thumb?: unknown }) => AppApiAiMsg;
     aiRun: (action: string, opt?: AiAsk) => void;
@@ -1462,6 +1464,18 @@ declare global {
     paneNames: () => void;
     panes: () => Pane[];
     setSplit: (on: boolean) => void;
+    splitAway: () => void;
+    splitBack: () => void;
+    tileUp: () => void;
+    tileOn: () => boolean;
+    tileHas: (id: string) => boolean;
+    tileHint: (x: number | null, y?: number) => void;
+    tileDrag: (e: PointerEvent, id: string, name: string, sort?: { rows: number; begin: () => void; move: (e: PointerEvent) => void; rest: () => void; drop: () => void; end: () => void } | null) => void;
+    snapMenu: (id: string, b: HTMLElement) => void;
+    untile: (id: string) => void;
+    tileShow: (id: string) => void;
+    tileMin: (id: string) => void;
+    tileMax: (id: string) => void;
     filesReady: boolean;
     mapNote: (m: { title: string; html: string; dark: boolean }) => void;
     openSteps: (block: HTMLElement, tex?: string | null) => void;
@@ -1842,6 +1856,7 @@ declare global {
     mathml: (t: string | null, b: boolean) => any;
   }
   var HubMath: HubMathApi;
+  var MathCalc: { answer: (tex: string) => { show: string; full: string } | null } | undefined;
   interface HubMusicApi {
     open: (a0?: HTMLSpanElement) => void;
     playing: () => boolean;

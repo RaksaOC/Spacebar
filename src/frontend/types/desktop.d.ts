@@ -9,7 +9,11 @@ interface SpacebarDesktop {
   home(): void;
   /** A newer app. A desktop app before 1.2 doesn't have it. */
   update?: { now(): Promise<DesktopUpdate>; on(heard: (what: DesktopUpdate) => void): void; go(): void };
+  /** The split view can show real web pages. A desktop app before 1.4 doesn't have it. */
+  web?: { on(heard: (page: number, url: string) => void): void };
 }
+/** Electron's <webview>, only in the desktop app. */
+interface WebPage extends HTMLElement { src: string; getURL(): string; loadURL(u: string): Promise<void>; reload(): void; canGoBack(): boolean; goBack(): void; setZoomFactor(z: number): void; getWebContentsId(): number }
 interface Window {
   spacebarDesktop?: SpacebarDesktop;
 }

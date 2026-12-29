@@ -18,6 +18,7 @@ export interface TState {
   words: (on: boolean, auto?: boolean) => void;
   auto?: boolean; /* its words came by themselves, for this page only */
   no?: (() => void) | null; /* says why there is no page to go back to */
+  real?: WebPage | null;
   copy?: boolean; /* what is shown is our copy of the page */
   only?: boolean; /* the site lets no other page show it, so there is only the copy */
 }
@@ -34,7 +35,7 @@ NotesApp.part(((function (App) {
       uid = App.uid;
   /* for the other files */
   App.addPane = addPane; App.openSide = openSide; App.paneGone = paneGone; App.paneLook = paneLook; App.paneNames = paneNames; App.panes = panes;
-  App.setSplit = setSplit;
+  App.setSplit = setSplit; App.splitAway = splitAway; App.splitBack = splitBack;
 
   /* ================================================================ split view: a column of panels beside the note
      (Spacebar pages and files), all in one scroll, with + at the bottom to add another */
@@ -61,13 +62,13 @@ NotesApp.part(((function (App) {
   function openSide(kind: string, id: string) {
     var P = panes(), hit = null;
     if (kind === "file" || kind === "note") hit = P.filter(function (x: Pane) { return x.t === kind && x.id === id; })[0];
-    if (!hit) { hit = { k: uid(), t: kind } as Pane; if (id) hit.id = id; P.push(hit); }
+    if (hit) App.tileShow(hit.k!); if (!hit) { hit = { k: uid(), t: kind } as Pane; if (id) hit.id = id; P.push(hit); }
     U.sideTab = "split"; setSplit(true);
     var c = $('#split .sp-card[data-k="' + hit.k + '"]'); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   /* a note, canvas, presentation or lesson in a panel. at: the key of the empty panel to fill, or true for a new one */
   function addPane(id: string | undefined, at?: string | boolean, fresh?: boolean) {
-    var P = panes(), it = P.filter(function (x: Pane) { return x.k === at && x.t === "drop"; })[0] || (P.length === 1 && P[0].t === "drop" ? P[0] : null); if (!it) { it = (({ k: uid() }) as Pane); P.push(it); } it.t = "note"; it.id = id; if (fresh) freshPane = it.k;
+    var P = panes(), it = P.filter(function (x: Pane) { return x.k === at && x.t === "drop"; })[0] || (P.length === 1 && P[0].t === "drop" ? P[0] : null); if (!it) { it = (({ k: uid() }) as Pane); P.push(it); } it.t = "note"; it.id = id; App.tileShow(it.k!); if (fresh) freshPane = it.k;
     U.sideTab = "split"; if (U.split) { saveLayout(); renderPanes(); syncTabs(); } else setSplit(true); var c = $('#split .sp-card[data-k="' + it.k + '"]'); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   var freshPane = "";
@@ -92,8 +93,12 @@ NotesApp.part(((function (App) {
     });
     d.addEventListener("close", function () { d.remove(); }); document.body.appendChild(d); d.showModal(); q.focus();
   }
+  function splitAway() { var tab = U.sideTab, ai = !$("#ai").hidden && (U.aiView || "dock") === "dock"; setSplit(false); U.away = ai ? 2 : 1; U.sideTab = tab; if (ai) App.togglePane("ai", false); saveLayout(); }
+  function splitBack() { var tab = U.sideTab, ai = U.away === 2; setSplit(true); if (ai) App.togglePane("ai", true); U.sideTab = tab; saveLayout(); syncTabs(); }
+  var thin = App.small(); addEventListener("resize", function () { var now = App.small(); if (now === thin || App.PANE) return; thin = now; if (now && U.split) splitAway(); else if (!now && U.away) splitBack(); });
   function setSplit(on: boolean) {
-    if (on && !U.split) U.sideTab = "split"; if (bigPanel) bigPanel(); U.split = !!on;
+    if (on && !U.split) U.sideTab = "split"; if (bigPanel) bigPanel(); U.split = !!on; U.away = 0;
+    if (on && panes().length && panes().every(function (x: Pane) { return x.m; }) && $("#split") && $("#split").hidden) panes().forEach(function (x: Pane) { delete x.m; });
     if (on && !panes().length) panes().push({ k: uid(), t: "drop" });
     saveLayout();
     var pane = $("#split");
@@ -102,12 +107,13 @@ NotesApp.part(((function (App) {
       pane.innerHTML = '<div class="rz rz-split" aria-hidden="true"></div><header class="sp-top"><b>' + ic("split") + 'Split view</b><div class="sp-tabs" role="tablist"><button type="button" role="tab" data-sp="tab-split">' + ic("split") + 'Split view</button><button type="button" role="tab" data-sp="tab-ai">' + ic("spark") + 'AI</button></div><span class="sp"></span>' +
         '<button type="button" class="ib" data-sp="aimenu" aria-label="Chat menu" data-tip="Chat">' + ic("more") + '</button>' +
         '<button type="button" class="ib" data-sp="addtop" aria-label="Add a panel" data-tip="Add a panel">' + ic("plus") + '</button>' +
+        '<button type="button" class="ib sp-aiwin" data-win="min" aria-label="Minimize" data-tip="Minimize">' + ic("minus") + '</button><button type="button" class="ib sp-aiwin" data-win="max" aria-label="Maximize" data-tip="Maximize">' + ic("winMax") + '</button>' +
         '<button type="button" class="ib" data-sp="close" aria-label="Close split view" data-tip="Close">' + ic("x") + '</button></header>' +
         '<div class="sp-body"><div class="sp-pin" hidden></div><div class="rz-pin" hidden aria-hidden="true"></div><div class="sp-scroll"><div class="sp-list"></div><button type="button" class="sp-add" data-sp="add">' + ic("plus") + '<span>Add a panel</span></button></div></div>';
       $("#main").after(pane);
       pane.addEventListener("click", function (e) {
         if (Date.now() - sorted < 250) return; /* the click that ends a drag */
-        var hd = (e.target as HTMLElement).closest(".sp-ch"); if (hd && !(e.target as HTMLElement).closest("button")) { if (hd.closest(".sp-full")) return; var fb0 = $(".sp-fold", hd); if (fb0) fb0.click(); return; }
+        var hd = (e.target as HTMLElement).closest(".sp-ch"); if (hd && !(e.target as HTMLElement).closest("button")) { if (hd.closest(".sp-full,.tile")) return; var fb0 = $(".sp-fold", hd); if (fb0) fb0.click(); return; }
         var b = (e.target as HTMLElement).closest("[data-sp]"); if (!b) return;
         var a = b.getAttribute("data-sp"), card = b.closest(".sp-card"), P = panes(), it = ((card && P.filter(function (x: any) { return x.k === card!.getAttribute("data-k"); })[0]) as Folder);
         if (a === "tab-split" || a === "tab-ai") return sideTab(a.slice(4)); if (a === "aimenu") return aiChatMenu(b);
@@ -150,7 +156,7 @@ NotesApp.part(((function (App) {
       $(".rz-split", pane).addEventListener("pointerdown", function (e) {
         if (e.button !== 0) return;
         e.preventDefault(); var rz = e.currentTarget as HTMLElement; rz.setPointerCapture(e.pointerId); document.body.classList.add("resizing"); pane.classList.add("sp-drag");
-        var right = pane.getBoundingClientRect().right, w0 = pane.offsetWidth, mainMin = 380;
+        var right = pane.getBoundingClientRect().right, w0 = pane.offsetWidth, mainMin = 420;
         var maxW = function () { return Math.max(320, right - ($("#main").getBoundingClientRect().left) - mainMin); };
         var done = false;
         var mv = function (ev: PointerEvent) {
@@ -177,25 +183,24 @@ NotesApp.part(((function (App) {
     if (pane) { pane.hidden = !on; if (on) renderPanes(); }
     app.classList.toggle("split-on", !!on); syncTabs();
   }
-  /* drag a panel by its title to put the panels in another order. They fold while you drag, so a long one is easy to move past; Esc leaves the order as it was */
   var sorted = 0;
   function spSort(e: PointerEvent) {
     var hd = (e.target as HTMLElement).closest(".sp-list .sp-ch"); if (!hd || (bigPanel as any) || e.button || e.pointerType === "touch" || (e.target as HTMLElement).closest("button")) return;
-    var pane = $("#split"), list = $(".sp-list", pane), card = hd.parentNode as HTMLElement, y0 = e.clientY, rows: HTMLElement[] = null!, from = 0, to = 0, step = 0, base = 0, go = false;
-    var begin = function () {
-      go = true; pane.classList.add("sp-sort", "sp-drag"); document.body.classList.add("sorting"); card.classList.add("lift"); rows = $$(".sp-card", list); from = to = rows.indexOf(card); var a = card.getBoundingClientRect(), b = (rows[from + 1] || rows[from - 1] || card).getBoundingClientRect(); step = rows.length > 1 ? Math.abs(b.top - a.top) : a.height; base = a.top + a.height / 2;
-    };
-    var mv = function (ev: PointerEvent) {
-      if (!go) { if (Math.abs(ev.clientY - y0) < 6) return; if ($$(".sp-card", list).length < 2) return end(); begin(); } ev.preventDefault();
-      var lo = -from * step, hi = (rows.length - 1 - from) * step, d = clamp(ev.clientY - base, lo - 14, hi + 14); to = clamp(from + Math.round(d / step), 0, rows.length - 1); card.style.transform = "translateY(" + d + "px)";
-      rows.forEach(function (c, i) { if (c !== card) c.style.transform = i > from && i <= to ? "translateY(" + -step + "px)" : i < from && i >= to ? "translateY(" + step + "px)" : ""; });
-    };
-    var end = function () { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", end); removeEventListener("keydown", key, true); if (!go) return; pane.classList.remove("sp-sort", "sp-drag"); document.body.classList.remove("sorting"); card.classList.remove("lift"); rows.forEach(function (c) { c.style.transform = ""; }); };
-    var up = function () { var did = go; end(); if (!did) return; sorted = Date.now(); spPlace(card.getAttribute("data-k")!, to); };
-    var key = function (ev: KeyboardEvent) { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); end(); } };
-    addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", end); addEventListener("keydown", key, true);
+    var pane = $("#split"), list = $(".sp-list", pane), card = hd.parentNode as HTMLElement, rows: HTMLElement[] = $$(".sp-card:not(.tile)", list), from = rows.indexOf(card), to = from, step = 0, base = 0, k = card.getAttribute("data-k")!;
+    var rest = function () { to = from; rows.forEach(function (c) { c.style.transform = ""; }); };
+    App.tileDrag(e, k, ($("b", hd) as HTMLElement).textContent || "", from < 0 ? null : {
+      rows: rows.length, rest: rest,
+      begin: function () { pane.classList.add("sp-sort", "sp-drag"); card.classList.add("lift"); var a = card.getBoundingClientRect(), b = (rows[from + 1] || rows[from - 1] || card).getBoundingClientRect(); step = Math.abs(b.top - a.top); base = a.top + a.height / 2; },
+      move: function (ev: PointerEvent) {
+        var lo = -from * step, hi = (rows.length - 1 - from) * step, d = clamp(ev.clientY - base, lo - 14, hi + 14); to = clamp(from + Math.round(d / step), 0, rows.length - 1); card.style.transform = "translateY(" + d + "px)";
+        rows.forEach(function (c, i) { if (c !== card) c.style.transform = i > from && i <= to ? "translateY(" + -step + "px)" : i < from && i >= to ? "translateY(" + step + "px)" : ""; });
+      },
+      end: function () { pane.classList.remove("sp-sort", "sp-drag"); card.classList.remove("lift"); var n = to; rest(); to = n; },
+      drop: function () { sorted = Date.now(); spPlace(k, to); }
+    });
   }
-  function spPlace(k: string, to: number) { if (bigPanel) bigPanel(); var P = panes(), pin = P.filter(function (x: Pane) { return x.p; }), L = P.filter(function (x: Pane) { return !x.p; }), it = L.filter(function (x: any) { return x.k === k; })[0]; if (!it || L.indexOf(it) === to) return; L.splice(L.indexOf(it), 1); L.splice(to, 0, it); [].splice.apply(P, [0, P.length].concat(pin, L) as any); saveLayout(); renderPanes(); var c = $('#split .sp-card[data-k="' + k + '"]'); if (c) c.scrollIntoView({ block: "nearest" }); }
+  function inList() { return panes().filter(function (x: Pane) { return !x.p && !App.tileHas(x.k!); }); }
+  function spPlace(k: string, to: number) { if (bigPanel) bigPanel(); var P = panes(), L = inList(), rest = P.filter(function (x: Pane) { return L.indexOf(x) < 0; }), it = L.filter(function (x: any) { return x.k === k; })[0]; if (!it || L.indexOf(it) === to) return; L.splice(L.indexOf(it), 1); L.splice(to, 0, it); [].splice.apply(P, [0, P.length].concat(rest, L) as any); saveLayout(); renderPanes(); var c = $('#split .sp-card[data-k="' + k + '"]'); if (c) c.scrollIntoView({ block: "nearest" }); }
   /* a panel, large in the middle with the rest faded. It stays where it is in the page (only its style changes), so a site or a PDF doesn't load again */
   var bigPanel: (() => void) = null!;
   function spFull(card: any, it: Folder) {
@@ -217,11 +222,12 @@ NotesApp.part(((function (App) {
   }
   /* the ... of a panel */
   function spMenu(it: Folder, card: HTMLElement | null) {
-    var pin: (string | (() => void))[] | (string | (() => void))[][] = [it.p ? "x" : "pin", it.p ? "Unpin" : "Pin to the top", function () { spPin(it, !it.p); }], fr = $("iframe", card), L = panes().filter(function (x: Pane) { return !x.p; }), at = L.indexOf(it as unknown as Pane), full = card!.classList.contains("sp-full") ? ["expand", "Leave full screen", function () { if (bigPanel) bigPanel(); }] : ["expand", "Full screen", function () { spFull(card, it); }];
-    pin = [pin]; if (at > 0) pin.push(["up", "Move up", function () { spPlace((it as any).k, at - 1); }]); if (at >= 0 && at < L.length - 1) pin.push(["down", "Move down", function () { spPlace((it as any).k, at + 1); }]);
+    var pin: (string | (() => void))[] | (string | (() => void))[][] = [it.p ? "x" : "pin", it.p ? "Unpin" : "Pin to the top", function () { spPin(it, !it.p); }], fr = $("iframe", card), L = inList(), at = L.indexOf(it as unknown as Pane), tiled = App.tileHas((it as any).k), full = card!.classList.contains("sp-full") ? ["expand", "Leave full screen", function () { if (bigPanel) bigPanel(); }] : ["expand", "Full screen", function () { spFull(card, it); }];
+    pin = tiled ? [] : [pin]; if (App.tileOn()) { (pin as any[]).push(["split", "Snap", function () { if (bigPanel) bigPanel(); if (it.p) spPin(it, false); App.snapMenu((it as any).k, $('[data-sp="more"]', card)); }]); if (tiled) (pin as any[]).push(["down", "Back to the column", function () { App.untile((it as any).k); }]); }
+    if (at > 0) pin.push(["up", "Move up", function () { spPlace((it as any).k, at - 1); }]); if (at >= 0 && at < L.length - 1) pin.push(["down", "Move down", function () { spPlace((it as any).k, at + 1); }]);
     if ((it as any).t === "file") return (pin as any[]).concat([null, full, ["folderOpen", "Show in files", function () { revealFile(it.id); }]]);
     if ((it as any).t === "note") return (pin as any[]).concat([null, full, ["notes", "Open on the left", function () { var id = it.id, P = panes(); if (card!._kill) { card!._kill(); card!._kill = null!; } P.splice(P.indexOf(it as unknown as Pane), 1); saveLayout(); renderPanes(); loadAll(); if (App.N[id]) openNote(id); if (!P.length) setSplit(false); }]]);
-    if ((it as any).t === "web") return (pin as any[]).concat([null, full, ["plus", "New tab", function () { card!._newTab!(); }], ["history", "History", function () { card!._hist!(); }], ["search", "Search suggestions", function () { return NoteWeb.hints(!NoteWeb.hints()); }, "", NoteWeb.hints()]], (it as any).url ? [["grid", "Start page", function () { card!._home!(); }]].concat(card!._copied!() || liveSites().indexOf(siteOf((it as any).url)) >= 0 ? [["globe", card!._copied!() ? "Show the live page" : "Show the page to drag from", function () { card!._live!(); }]] as any : [], [["ext", "Open in a new tab", function () { window.open((it as any).url, "_blank", "noopener"); }], ["copy", "Copy the link", function () { if (navigator.clipboard) navigator.clipboard.writeText((it as any).url).then(function () { toast("Copied"); }); }]]) : []);
+    if ((it as any).t === "web") return (pin as any[]).concat([null, full, ["plus", "New tab", function () { card!._newTab!(); }], ["history", "History", function () { card!._hist!(); }], ["search", "Search suggestions", function () { return NoteWeb.hints(!NoteWeb.hints()); }, "", NoteWeb.hints()]], (it as any).url ? [["grid", "Start page", function () { card!._home!(); }]].concat(!REAL && (card!._copied!() || liveSites().indexOf(siteOf((it as any).url)) >= 0) ? [["globe", card!._copied!() ? "Show the live page" : "Show the page to drag from", function () { card!._live!(); }]] as any : [], [["ext", "Open in a new tab", function () { window.open((it as any).url, "_blank", "noopener"); }], ["copy", "Copy the link", function () { if (navigator.clipboard) navigator.clipboard.writeText((it as any).url).then(function () { toast("Copied"); }); }]]) : []);
     return (pin as any[]).concat([null, full, ["copy", "Copy the text", function () { if (navigator.clipboard) navigator.clipboard.writeText((it as any).text || "").then(function () { toast("Copied"); }); }],
       ["notes", "Save as a note", function () { var body = String((it as any).text || ""); if (newNote("blank")) setTimeout(function () { if (!App.cur) return; var lines = body.split("\n"); (($("#title")) as HTMLInputElement).value = ((it as any).name || lines[0] || "Pasted text").slice(0, 80); $("#title").dispatchEvent(new Event("input", { bubbles: true })); (App.ed as HTMLElement).innerHTML = body.split(/\n{2,}/).map(function (p) { return "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>"; }).join("") || "<p><br></p>"; onEdit(); toast("Saved as a note"); }, 80); }]]);
   }
@@ -232,12 +238,14 @@ NotesApp.part(((function (App) {
 
   /* ---------- a small browser in a panel. Some sites refuse to be shown inside another page: the server looks at that first (api/frame) */
   var WEB = [["https://www.google.com/webhp?igu=1", "Google"], ["https://en.wikipedia.org/wiki/Main_Page", "Wikipedia"], ["https://www.desmos.com/calculator", "Desmos"], ["https://www.geogebra.org/calculator", "GeoGebra"], ["https://excalidraw.com/", "Excalidraw"], ["https://docs.python.org/3/", "Python docs"]];
+  var REAL = !!(window.spacebarDesktop && spacebarDesktop.web);
+  if (REAL) { WEB[0][0] = "https://www.google.com/"; WEB.unshift(["https://chatgpt.com/", "ChatGPT"]); spacebarDesktop.web!.on(function (page, url) { $$("#split .sp-card").some(function (c) { return !!c._opened && c._opened(page, url); }); }); }
   function webAddr(t: string) {
-    t = String(t || "").trim(); if (!t) return ""; if (/^(https?:\/\/)?(www\.)?google\.com\/?$/i.test(t)) return WEB[0][0]; if (/^https?:\/\//i.test(t)) { try { return new URL(t).href; } catch (x) { return ""; } }
+    t = String(t || "").trim(); if (!t) return ""; if (/^(https?:\/\/)?(www\.)?google\.com\/?$/i.test(t)) return WEB[REAL ? 1 : 0][0]; if (/^https?:\/\//i.test(t)) { try { return new URL(t).href; } catch (x) { return ""; } }
     if (/^(localhost|127\.0\.0\.1)(:\d+)?([\/?#]|$)/i.test(t)) return "http://" + t; if (!/\s/.test(t) && /^[^\s\/?#@]+\.[a-z\u0080-\uffff]{2,}(:\d+)?([\/?#]|$)/i.test(t)) { try { return new URL("https://" + t).href; } catch (x) {} }
     return webFind(t);
   }
-  function webFind(q: string) { return "https://www.google.com/search?igu=1&q=" + encodeURIComponent(q); }
+  function webFind(q: string) { return "https://www.google.com/search?" + (REAL ? "" : "igu=1&") + "q=" + encodeURIComponent(q); }
   function webSays(u: string) { try { var x = new URL(u), q = /(^|\.)google\./.test(x.hostname) && x.searchParams.get("q"); return { q: q || "", bar: q || (/igu=1/.test(x.search) ? "" : x.host.replace(/^www\./, "") + (x.pathname === "/" ? "" : x.pathname) + x.search), name: q || x.hostname.replace(/^www\./, "") }; } catch (e) { return { q: "", bar: "", name: "Browser" }; } }
   /* the pictures of the page in front, in a row under the address: a browser never lets a picture be dragged out of another site's page into ours, but these are ours to drag.
      The row comes by itself when a page has pictures; the button puts it away, and that is remembered */
@@ -256,7 +264,7 @@ NotesApp.part(((function (App) {
     row.addEventListener("dragstart", function (e) { var i = e.target as HTMLImageElement, dt = e.dataTransfer!, u = i.getAttribute("data-u"); if (!u) return; picOut = true; dt.effectAllowed = "copy"; dt.setData("text/uri-list", u); dt.setData("text/plain", u); dt.setData("text/html", '<img src="' + esc(u) + '" alt="' + esc(i.alt) + '">'); });
     var put = function (t: EventTarget | null) { var u = (t as HTMLElement).getAttribute && (t as HTMLElement).getAttribute("data-u"); if (!u) return; if (!App.cur || App.cur.trashed || !App.ed.isConnected) return toast("Open a note first."); App.webPic(u, App.noteSpot()); };
     row.addEventListener("click", function (e) { put(e.target); }); row.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); put(e.target); } });
-    return { show: function (u: string) { if (u !== url) show(u); }, flip: function () { var now = row.hidden; try { App.LS.setItem(PICS_OFF, now ? "1" : "0"); } catch (e) {} show(url, !!now); } };
+    return { show: function (u: string) { if (u === url) return; if (REAL) { url = u; turn++; paint([]); } else show(u); }, flip: function () { var now = row.hidden; try { App.LS.setItem(PICS_OFF, now ? "1" : "0"); } catch (e) {} show(url, !!now); } };
   }
   /* sites whose own page is wanted instead of our copy of it */
   var LIVE = "hub-web-live";
@@ -276,16 +284,29 @@ NotesApp.part(((function (App) {
     strip.setAttribute("role", "tablist"); $(".sp-nav", card).before(strip);
     var keep = function () { var a = T[at]; it.tabs = T.map(function (t) { return t.d; }); it.at = at; it.url = a ? a.d.url : ""; it.z = a ? a.d.z : undefined; saveLayout(); };
     /* a smaller page also gets more room, so a site can show its wide layout in a narrow panel */
-    var scale = function () { var t = T[at], z = (t.d.z || 100) / 100, f = $("iframe", t.box); $(".sp-zoom .z", card).textContent = Math.round(z * 100) + "%"; $(".sp-zoom", card).hidden = !t.d.url; var rd = $(".sp-read", t.box); if (rd) rd.style.fontSize = 16 * z + "px"; if (f) { f.style.width = f.style.height = 100 / z + "%"; f.style.transform = z === 1 ? "" : "scale(" + z + ")"; } };
+    var scale = function () { var t = T[at], z = (t.d.z || 100) / 100, f = $("iframe", t.box); $(".sp-zoom .z", card).textContent = Math.round(z * 100) + "%"; $(".sp-zoom", card).hidden = !t.d.url; var rd = $(".sp-read", t.box); if (rd) rd.style.fontSize = 16 * z + "px"; if (t.real) try { t.real.setZoomFactor(z); } catch (e) {} if (f) { f.style.width = f.style.height = 100 / z + "%"; f.style.transform = z === 1 ? "" : "scale(" + z + ")"; } };
     var zoom = function (d: number) { var t = T[at], z = t.d.z || 100, n = d ? ZS.filter(function (x) { return d > 0 ? x > z : x < z; }) : [100]; if (!n.length) return; t.d.z = d < 0 ? n[n.length - 1] : n[0]; if (t.d.z === 100) delete t.d.z; scale(); keep(); };
+    var canBack = function (t: TState) { try { return !!t.real && t.real.isConnected && t.real.canGoBack(); } catch (e) { return false; } };
     var name = function (t: TState) { return t.d.url ? webSays(t.d.url).name : t.hist ? "History" : "New tab"; };
     var tabs = function () { var h = T.map(function (t, i) { return '<div class="sp-tb' + (i === at ? " on" : "") + (t.busy ? " busy" : "") + '" role="tab" tabindex="0" aria-selected="' + (i === at) + '" data-tab="' + i + '" data-tip="' + esc(name(t)) + '"><span>' + esc(name(t)) + '</span><button type="button" data-shut="' + i + '" aria-label="Close this tab">' + ic("x") + "</button></div>"; }).join("") + '<button type="button" class="ib" data-web="new" aria-label="New tab" data-tip="New tab">' + ic("plus") + "</button>"; if (h !== strip._h) strip.innerHTML = strip._h = h; /* the same strip stays: a click that takes the focus off the address must still land */ };
-    var head = function () { var t = T[at]; if (!t) return; if (document.activeElement !== bar) (bar as HTMLInputElement).value = webSays(t.d.url!).bar; nm.textContent = T.length > 1 || !t.d.url ? "Browser" : name(t); (bk as HTMLInputElement).disabled = !t.past.length && t.loads < 2 && !t.hist; card.classList.toggle("sp-busy", t.busy); var tx = $('[data-web="text"]', card) as HTMLButtonElement; tx.disabled = !t.d.url; tx.setAttribute("aria-pressed", t.text ? "true" : "false"); tx.classList.toggle("on", !!t.text); pics.show(t.d.url || ""); scale(); tabs(); };
+    var head = function () { var t = T[at]; if (!t) return; if (document.activeElement !== bar) (bar as HTMLInputElement).value = webSays(t.d.url!).bar; nm.textContent = T.length > 1 || !t.d.url ? "Browser" : name(t); (bk as HTMLInputElement).disabled = !t.past.length && t.loads < 2 && !t.hist && !canBack(t); card.classList.toggle("sp-busy", t.busy); var tx = $('[data-web="text"]', card) as HTMLButtonElement; tx.disabled = !t.d.url; tx.setAttribute("aria-pressed", t.text ? "true" : "false"); tx.classList.toggle("on", !!t.text); pics.show(t.d.url || ""); scale(); tabs(); };
     var front = function (i: number) { at = clamp(i, 0, T.length - 1); T.forEach(function (t, k) { t.box.hidden = k !== at; }); if (!T[at].fresh) { T[at].fresh = true; T[at].go(T[at].d.url || "", true); } head(); keep(); };
     var open = function (u: string, z?: number | undefined) {
       var t: TState = { d: { url: u || "", z: z }, past: [], loads: 0, busy: false, fresh: false, box: el("div", "sp-one") } as unknown as TState, box = t.box, turn = 0; box.hidden = true; wrap.appendChild(box); T.push(t);
       var paint = function () { if (T[at] === t) head(); else tabs(); };
       var say = function (h: string, b: string, u?: number, i?: string) { box.innerHTML = '<div class="sp-say">' + ic(i || "globe") + "<b>" + esc(h) + "</b><span>" + esc(b) + "</span>" + (u ? '<button type="button" class="btn primary" data-web="out">Open in a new tab</button>' : "") + "</div>"; };
+      var real = function (u: string, log: boolean) {
+        var bad = function (h: string, b: string) { good(); t.busy = false; var d = el("div", "sp-bad"); d.innerHTML = '<div class="sp-say">' + ic("globe") + "<b>" + esc(h) + "</b><span>" + esc(b) + "</span></div>"; box.appendChild(d); paint(); }, good = function () { var d = $(".sp-bad", box); if (d) d.remove(); };
+        u = u.replace(/([?&])igu=1(&|$)/, "$1").replace(/[?&]$/, ""); good(); if (document.activeElement === bar) bar.blur(); t.d.url = u; t.busy = true; keep();
+        if (t.real && t.real.isConnected) { var w = t.real; try { if (w.getURL() === u) w.reload(); else w.loadURL(u).catch(function () {}); } catch (e) { w.src = u; } return paint(); }
+        var f = t.real = document.createElement("webview") as unknown as WebPage; f.className = "sp-frame"; f.setAttribute("partition", "persist:web"); f.setAttribute("allowpopups", ""); f.setAttribute("aria-label", "Web page"); f.src = u;
+        var moved = function (to: string) { if (t.real !== f || !/^https?:/.test(to)) return; var same = to === t.d.url; t.d.url = to; keep(); paint(); if (log) NoteWeb.visit(to); log = true; if (t.text && !same) t.words(true); };
+        f.addEventListener("did-start-loading", function () { good(); t.busy = true; paint(); }); f.addEventListener("did-stop-loading", function () { t.busy = false; paint(); }); f.addEventListener("dom-ready", function () { scale(); });
+        f.addEventListener("did-navigate", function (e) { moved((e as any).url); }); f.addEventListener("did-navigate-in-page", function (e) { if ((e as any).isMainFrame) moved((e as any).url); });
+        f.addEventListener("did-fail-load", function (e) { var x = e as any; if (!x.isMainFrame || x.errorCode === -3) return; if (!navigator.onLine) bad("You\u2019re offline", "Pages need the internet."); else if (x.errorCode === -105) bad("That address can\u2019t be found", "Check the spelling."); else bad("This page didn\u2019t open", x.errorDescription || "Try again."); });
+        f.addEventListener("render-process-gone", function () { bad("This page stopped", "Reload it."); });
+        box.replaceChildren(f); paint();
+      };
       var show = function (src: string) { var f = document.createElement("iframe"); f.className = "sp-frame"; f.title = "Web page"; f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-presentation"); f.allow = "fullscreen; clipboard-write; encrypted-media; picture-in-picture"; f.src = src; t.loads = 0; f.addEventListener("load", function () { t.loads++; t.busy = false; paint(); }); box.replaceChildren(f); paint(); if (t.text) t.words(true); };
       /* our copy of a page (App.copyPage), so words and pictures can be dragged out of it. Scripts are off in it, so links and searches come through here.
          bad: it can't be used (it needs its scripts to look right, or the browser keeps its clicks from us) */
@@ -317,6 +338,7 @@ NotesApp.part(((function (App) {
         t.copy = false; t.no = null; if (t.auto) t.text = t.auto = false; var my = ++turn, log = !back || t.log; t.log = t.hist = false; if (u === "history") { if (t.d.url) t.past.push(t.d.url); t.hist = true; t.d.url = ""; t.loads = 0; t.busy = false; NoteWeb.page(box, { ic: ic, esc: esc, says: webSays, toast: toast, menu: menuAt }); keep(); return paint(); }
         if (!u) { t.d.url = ""; t.loads = 0; t.busy = false; box.innerHTML = '<div class="sp-home">' + WEB.map(function (w) { return '<button type="button" data-url="' + esc(w[0]) + '"><i>' + esc(w[1][0]) + "</i><span>" + esc(w[1]) + "</span></button>"; }).join("") + "</div>"; keep(); return paint(); }
         var x = new URL(u), local = /^(localhost|127\.0\.0\.1)$/.test(x.hostname); if (x.host === location.host) { var own = x.searchParams.get("note"); if (own && App.N[own] && T.length < 2) { it.t = "note"; it.id = own; delete it.url; delete it.tabs; saveLayout(); return renderPanes(); } t.busy = false; paint(); return say("Spacebar is already open", "Add a note or lesson with the + below.", 0, "notes"); }
+        if (REAL) return real(u, log);
         if (x.protocol === "http:" && !local && location.protocol === "https:") { x.protocol = "https:"; u = x.href; } if (!back && t.d.url && t.d.url !== u) t.past.push(t.d.url); t.d.url = u; t.loads = 0; t.busy = true; keep(); paint(); if (log && x.host !== location.host) NoteWeb.visit(u);
         var yt = window.HubPlayer && HubPlayer.yt(u); if (yt) return show("https://www.youtube-nocookie.com/embed/" + encodeURIComponent(yt.id) + (yt.t ? "?start=" + parseInt(yt.t, 10) : "")); if (local) return show(u);
         var ours = liveSites().indexOf(x.hostname) >= 0 || webSays(u).q ? Promise.resolve(null) : App.copyPage(u).catch(function () { return null; });
@@ -336,7 +358,7 @@ NotesApp.part(((function (App) {
     var shut = function (i: number) { var t = T.splice(i, 1)[0]; t.box.remove(); if (!T.length) open(""); front(i < at ? at - 1 : Math.min(at, T.length - 1)); }, fresh = function (u?: string | undefined) { if (T.length >= 12) return toast("That's a lot of tabs. Close one first."); var n = open(u || ""); T[n].log = !!u; front(n); if (!u) bar.focus({ preventScroll: true }); };
     card.addEventListener("click", function (e) {
       var x = (e.target as HTMLElement).closest("[data-shut]"), g = (e.target as HTMLElement).closest("[data-tab]"), t = (e.target as HTMLElement).closest("[data-url]"), b = (e.target as HTMLElement).closest("[data-web]"), c = T[at]; if (x) return shut(+x.getAttribute("data-shut")!); if (g) return front(+g.getAttribute("data-tab")!); if (t) return e.metaKey || e.ctrlKey ? fresh(t.getAttribute("data-url")!) : c.go(t.getAttribute("data-url")!); if (!b) return;
-      var w = b.getAttribute("data-web"); if (w === "new") fresh(); if (w === "back") { if (c.hist) return c.go(c.past.pop() || "", true); if (c.loads > 1) c.go(c.d.url!, true); else c.go(c.past.pop() || "", true); } if (w === "again") c.go((c.hist ? "history" : c.d.url)!, true); if (w === "out-") zoom(-1); if (w === "in+") zoom(1); if (w === "z1") zoom(0); if (w === "pics") pics.flip(); if (w === "text") c.words(!c.text); if (w === "out") window.open(c.d.url, "_blank", "noopener");
+      var w = b.getAttribute("data-web"); if (w === "new") fresh(); if (w === "back") { if (c.hist) return c.go(c.past.pop() || "", true); if (canBack(c)) return c.real!.goBack(); if (c.loads > 1) c.go(c.d.url!, true); else c.go(c.past.pop() || "", true); } if (w === "again") c.go((c.hist ? "history" : c.d.url)!, true); if (w === "out-") zoom(-1); if (w === "in+") zoom(1); if (w === "z1") zoom(0); if (w === "pics") pics.flip(); if (w === "text") c.words(!c.text); if (w === "out") window.open(c.d.url, "_blank", "noopener");
     });
     strip.addEventListener("auxclick", function (e) { var g = (e.target! as HTMLElement).closest("[data-tab]"); if (g && e.button === 1) { e.preventDefault(); shut(+g.getAttribute("data-tab")!); } });
     strip.addEventListener("keydown", function (e) { var g = (e.target! as HTMLElement).closest("[data-tab]"); if (!g || e.target !== g) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); front(+g.getAttribute("data-tab")!); } if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); front(at + (e.key === "ArrowRight" ? 1 : -1)); var n = $('[data-tab="' + at + '"]', strip); if (n) n.focus(); } if (e.key === "Delete") { e.preventDefault(); shut(+g.getAttribute("data-tab")!); } });
@@ -344,7 +366,7 @@ NotesApp.part(((function (App) {
       ic: ic, esc: esc, addr: webAddr, find: webFind, says: webSays, sites: WEB, now: function () { return webSays(T[at].d.url!).bar; }, tabs: function () { return T.map(function (t, i) { return { i: i, url: t.d.url, name: name(t) }; }).filter(function (x) { return x.i !== at; }); },
       go: function (u: string, more: any) { if (more) fresh(u); else T[at].go(u); }, front: front, reset: function (sel: any) { (bar as HTMLInputElement).value = webSays(T[at].d.url!).bar; if (sel) (bar as HTMLInputElement).select(); else head(); }
     });
-    card._home = function () { var c = T[at]; if (c.d.url) c.past.push(c.d.url); c.go(""); }; card._newTab = fresh; card._copied = function () { return !!T[at].copy && !T[at].only; };
+    card._home = function () { var c = T[at]; if (c.d.url) c.past.push(c.d.url); c.go(""); }; card._newTab = fresh; card._opened = function (page, url) { return T.some(function (t) { try { if (!t.real || t.real.getWebContentsId() !== page) return false; } catch (e) { return false; } fresh(url); return true; }); }; card._copied = function () { return !!T[at].copy && !T[at].only; };
     card._live = function () { var c = T[at], h = siteOf(c.d.url || ""), l = liveSites(), i = l.indexOf(h); if (!h) return; if (i >= 0) l.splice(i, 1); else l.push(h); try { App.LS.setItem(LIVE, JSON.stringify(l.slice(-100))); } catch (e) {} c.go(c.d.url!, true); }; card._hist = function () { T[at].go("history"); };
     var had = Array.isArray(it.tabs) ? it.tabs.filter(function (x) { return x && typeof x.url === "string"; }).slice(0, 12) : []; if (!had.length) had = [{ url: it.url || "", z: it.z }];
     had.forEach(function (x) { open((/^https?:/.test(x.url!) ? x.url : "")!, x.z); }); front(+it.at! || 0);
@@ -360,7 +382,7 @@ NotesApp.part(((function (App) {
       if (card && card.getAttribute("data-sig") !== sig) { if (card._kill) card._kill(); card.remove(); card = null!; }
       if (!card) {
         card = el("div", "sp-card spt-" + it.t); card.setAttribute("data-k", it.k); card.setAttribute("data-sig", sig);
-        var tools = (it.t === "drop" ? "" : '<button type="button" class="ib" data-sp="more" aria-label="Panel menu" aria-haspopup="menu">' + ic("more") + "</button>") + '<button type="button" class="ib sp-unpin" data-sp="pin" aria-label="Unpin" data-tip="Unpin">' + ic("pin") + '</button><button type="button" class="ib sp-small" data-sp="small" aria-label="Close full screen" data-tip="Close full screen">' + ic("x") + '</button><button type="button" class="ib" data-sp="x" aria-label="Close this panel" data-tip="Close">' + ic("x") + "</button>";
+        var tools = (it.t === "drop" ? "" : '<button type="button" class="ib" data-sp="more" aria-label="Panel menu" aria-haspopup="menu">' + ic("more") + "</button>") + '<button type="button" class="ib sp-plus" data-sp="addtop" aria-label="Add a panel" data-tip="Add a panel">' + ic("plus") + '</button><button type="button" class="ib sp-win" data-win="min" aria-label="Minimize" data-tip="Minimize">' + ic("minus") + '</button><button type="button" class="ib sp-win" data-win="max" aria-label="Maximize" data-tip="Maximize">' + ic("winMax") + '</button><button type="button" class="ib sp-unpin" data-sp="pin" aria-label="Unpin" data-tip="Unpin">' + ic("pin") + '</button><button type="button" class="ib sp-small" data-sp="small" aria-label="Close full screen" data-tip="Close full screen">' + ic("x") + '</button><button type="button" class="ib" data-sp="x" aria-label="Close this panel" data-tip="Close">' + ic("x") + "</button>";
         var chev = '<button type="button" class="ib sp-fold" data-sp="fold" aria-label="Collapse or expand" data-tip="Collapse">' + ic("chev") + "</button>";
         if (it.t === "note") {
           var nn = App.N[it.id]; card.innerHTML = '<div class="sp-ch">' + chev + ic(nn ? kindIcon(nn) : "notes") + '<b class="sp-tn"></b><span class="sp"></span>' + tools + '</div><div class="sp-cb"><iframe class="sp-frame" aria-label="Note" allow="fullscreen; clipboard-write; clipboard-read; microphone" src="notes?pane=' + encodeURIComponent(it.id) + (freshPane === it.k ? "&fresh=1" : "") + '"></iframe></div>'; if (freshPane === it.k) freshPane = "";
@@ -396,7 +418,7 @@ NotesApp.part(((function (App) {
     paneNames(); if (bigPanel && !$(".sp-full", pane)) bigPanel();
     var pinned = P.filter(function (x: Pane) { return x.p; })[0]; pinBox.hidden = !pinned; pinBox.classList.toggle("shut", !!(pinned && pinned.c)); $(".rz-pin", pane).hidden = !pinned || !!pinned.c; pinBox.style.flexBasis = (U.pinH || 50) + "%";
     $$(".sp-card", pane).forEach(function (c) { if (!keep[c.getAttribute("data-k")!]) { if (c._kill) c._kill(); c.remove(); } });
-    if (scrollEnd) { var last = list.lastElementChild; if (last) last.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    App.tileUp(); if (scrollEnd) { var last = list.lastElementChild; if (last) last.scrollIntoView({ behavior: "smooth", block: "start" }); }
   }
   App.filesReady = false;
   /* paste into split view: files and pictures become file panels, text opens in a notepad panel.

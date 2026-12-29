@@ -41,20 +41,35 @@ NotesApp.part(function (App) {
   function gone(box: ParentNode | null) { while (box && box !== App.ed && !box.firstElementChild && !box.textContent!.trim()) { var p = box.parentNode; (box as HTMLElement).remove(); box = p; } }
   function put(L: Node[] | null, spot: HTMLElement | null, after: boolean) { if (after) L!.slice().reverse().forEach(function (x) { spot!.after(x); }); else L!.forEach(function (x) { spot!.before(x); }); }
   function moveTo(d: number) {
-    var L = units(); if (!L) return; var up = d < 0, box = L[0].parentNode as HTMLElement, near = function (a: HTMLElement, z: HTMLElement) { return up ? a.previousElementSibling : z.nextElementSibling; }, nb = near(L[0], L[L.length - 1]);
-    var title = up && nb && box.matches('[data-kind="fold"]') && nb === box.firstElementChild, list = /^[UO]L$/.test(box.tagName); if (nb && !title) return go(function () { if (up) (L![L!.length - 1]).after(nb!); else (L![0]).before(nb!); });
+    if (shift(d)) return; var L = units(); if (!L) return; var up = d < 0, box = L[0].parentNode as HTMLElement, near = function (a: HTMLElement, z: HTMLElement) { return up ? a.previousElementSibling : z.nextElementSibling; }, nb = near(L[0], L[L.length - 1]);
+    var title = up && nb && box.matches('[data-kind="fold"]') && nb === box.firstElementChild, list = /^[UO]L$/.test(box.tagName); if (nb && !title) return go(function () { if (list || (L![0]).tagName === "TR") { if (up) (L![L!.length - 1]).after(nb!); else (L![0]).before(nb!); return; } lift(up); L = units() || L; pass(L as HTMLElement[], near(L![0], L![L!.length - 1]) as HTMLElement, up); });
     if (box === App.ed || (L[0]).tagName === "TR") return; var up1 = list && (box.parentNode as HTMLElement).tagName === "LI" ? box.parentNode : null; if (up1) return go(function () { put(L, up1 as HTMLElement, !up); gone(box); }); if (!list) return go(function () { put(L, box, !up); gone(box); });
     var n2 = near(box, box); if (!n2) return; if (box.children.length === L.length) return go(function () { if (up) box.after(n2!); else box.before(n2!); });
     go(function () { if (n2!.tagName === box.tagName && n2!.className === box.className) { if (up) n2!.append.apply(n2, L!); else n2!.prepend.apply(n2, L!); return; } var l2 = box.cloneNode(false) as HTMLElement; l2.removeAttribute("start"); l2.append.apply(l2, L!); if (up) n2!.before(l2); else n2!.after(l2); });
     function go(fn: () => void) { change(function () { keepSel(fn); }); (L![0]).scrollIntoView({ block: "nearest" }); }
   }
+  function pathIn(l: Line, n: Node) { var i = l.findIndex(function (x) { return x.contains(n); }), p: number[] = []; if (i < 0) return null; while (n !== l[i]) { p.unshift(([] as ChildNode[]).indexOf.call(n.parentNode!.childNodes, n as ChildNode)); n = n.parentNode!; } return function (m: Line) { return p.reduce(function (y: Node, j) { return y.childNodes[j]; }, m[i]); }; }
   function copyTo(d: number) {
+    var q = picked(); if (q && q.L.length === 1 && q.last && (q.a > 0 || q.z < q.last)) {
+      var b0 = q.L[0], a0 = q.a, z0 = q.z, R = rangeIn()!, n0 = R.startContainer, o0 = R.startOffset, n1 = R.endContainer, o1 = R.endOffset;
+      return change(function () {
+        var S = cut(b0), mine = S.slice(a0, z0 + 1), twin = mine.map(function (l) { return l.map(function (x) { return x.cloneNode(true) as ChildNode; }); }), use = d > 0 ? twin : mine, g = pathIn(mine[0], n0), h = pathIn(mine[mine.length - 1], n1); S.splice.apply(S, ([z0 + 1, 0] as any[]).concat(twin) as any); sew(b0, S);
+        if (!g || !h) return caret(b0, d > 0 ? z0 + 1 : a0); var r = document.createRange(); r.setStart(g(use[0]), o0); r.setEnd(h(use[use.length - 1]), o1); sel()!.removeAllRanges(); sel()!.addRange(r);
+      });
+    }
     var L = units(), r = rangeIn(); if (!L || L.some(function (x) { return x.matches(".emb,.ai-sug") || x.querySelector(".emb"); })) return;
     var way = function (n: any) { var i = L!.findIndex(function (x) { return x.contains(n); }), p = []; if (i < 0) return null; while (n !== L![i]) { p.unshift(([] as ChildNode[]).indexOf.call(n.parentNode.childNodes, n)); n = n.parentNode; } return [i, p]; }, a = way(r!.startContainer), z = way(r!.endContainer), ao = r!.startOffset, zo = r!.endOffset;
     change(function () { var N = L!.map(function (x) { return x.cloneNode(true); }); keepSel(function () { put(N, L![L!.length - 1], true); }); if (d > 0 && a && z) { var to = function (w: any[]) { return w[1].reduce(function (n: HTMLElement, i: any) { return n.childNodes[i]; }, N[w[0] as number]); }, q = document.createRange(); q.setStart(to(a), ao); q.setEnd(to(z), zo); sel()!.removeAllRanges(); sel()!.addRange(q); } });
     var b = App.curBlock(); if (b) b.scrollIntoView({ block: "nearest" });
   }
   function drop() {
+    var q = picked(); if (q && (q.a > 0 || q.z < q.last)) {
+      var b = q.L, a0 = q.a, z0 = q.z, end = b.length - 1;
+      return change(function () {
+        b.forEach(function (x, i) { var S = cut(x), rest = S.filter(function (_, j) { return i === 0 && j < a0 || i === end && j > z0; }); if (rest.length) sew(x, rest); else x.remove(); });
+        if (b[end].isConnected && z0 < q!.last) caret(b[end], end ? 0 : a0); else caret(b[0], count(b[0]) - 1);
+      });
+    }
     var L = units(); if (!L) return; change(function () {
       var next: ParentNode | null = (L![L!.length - 1]).nextElementSibling || (L![0]).previousElementSibling, box = L![0].parentNode; if (L!.length === 1 && (L![0]).tagName === "LI") { var K = ([] as HTMLElement[]).filter.call((L![0]).children, function (x) { return /^[UO]L$/.test(x.tagName); }), first = K[0] && K[0].firstElementChild; K.forEach(function (k) { while (k.firstElementChild) (L![0]).before(k.firstElementChild); }); next = first || next; }
       if (!next) { next = box; while (next !== App.ed && !(next! as HTMLElement).nextElementSibling && !(next! as HTMLElement).previousElementSibling) next = next!.parentNode; next = next === App.ed ? null : (next! as HTMLElement).nextElementSibling || (next! as HTMLElement).previousElementSibling; } L!.forEach(function (x) { x.remove(); }); gone(box);
@@ -63,16 +78,113 @@ NotesApp.part(function (App) {
   }
   function newLine(above: boolean) {
     var r = rangeIn(), b = App.curBlock(), u = r && unit(r.startContainer); if (!u || !b || b.closest("td,th,pre") || b.matches('[data-kind="fold"] > :first-child')) return false;
+    if (count(b) > 1) { var at = rowOf(b, r!.startContainer, r!.startOffset) + (above ? 0 : 1); change(function () { var S = cut(b!); S.splice(at, 0, []); sew(b!, S); caret(b!, at); }); return true; }
     change(function () { var li = (u! as HTMLElement).tagName === "LI", n = el(li ? "li" : "p", "", "<br>"); if (li && (u!.parentNode! as HTMLElement).classList.contains("checklist")) n.setAttribute("data-checked", "false"); if (above) (u! as HTMLElement).before(n); else (u! as HTMLElement).after(n); placeCaret(n, true); }); return true;
   }
   function lineRange(b: HTMLElement) { var r = document.createRange(); r.selectNodeContents(b); var k = b.tagName === "LI" && ([] as HTMLElement[]).filter.call(b.children, function (x) { return /^[UO]L$/.test(x.tagName); })[0]; if (k) r.setEndBefore(k); return r; }
+  type Line = ChildNode[];
+  function brs(x: ParentNode) { return ([] as HTMLElement[]).filter.call(x.querySelectorAll("br"), function (y) { return !y.closest(".math"); }); }
+  function bare(x: Node) { return !x.textContent!.replace(/[\u200b\r\n\t ]/g, "") && !(x as HTMLElement).querySelector("img,br,.math,.emb"); }
+  function upTo(b: HTMLElement, n: Node, o: number) { var r = document.createRange(); r.setStart(b, 0); r.setEnd(n, o); return r.cloneContents(); }
+  function afterBr(f: DocumentFragment) { var L = brs(f), l = L[L.length - 1]; if (!l) return bare(f); var r = document.createRange(); r.setStartAfter(l); r.setEnd(f, f.childNodes.length); return bare(r.cloneContents()); }
+  function count(b: HTMLElement) { var f = lineRange(b).cloneContents(), n = brs(f).length; return n ? n + (afterBr(f) ? 0 : 1) : 1; }
+  function rowOf(b: HTMLElement, n: Node, o: number) { return Math.min(count(b) - 1, brs(upTo(b, n, o)).length); }
+  function lineAt(b: HTMLElement, i: number) { var r = lineRange(b), L = brs(b); if (i > 0 && L[i - 1]) r.setStartAfter(L[i - 1]); if (L[i] && r.comparePoint(L[i].parentNode!, ([] as ChildNode[]).indexOf.call(L[i].parentNode!.childNodes, L[i] as ChildNode)) <= 0) r.setEndBefore(L[i]); return r; }
+  function nested(b: HTMLElement) { return ([] as HTMLElement[]).filter.call(b.children, function (x) { return /^[UO]L$/.test(x.tagName); })[0] || null; }
+  function cut(b: HTMLElement): Line[] {
+    var stop = nested(b), S: Line[] = [[]];
+    brs(lineRange(b).cloneContents()).forEach(function (_, i) { var x = brs(b)[i]; while (x.parentNode !== b) { var p = x.parentNode as HTMLElement, tail = p.cloneNode(false) as HTMLElement; while (x.nextSibling) tail.appendChild(x.nextSibling); p.after(x); if (tail.firstChild) x.after(tail); if (!p.firstChild) p.remove(); } });
+    for (var n = b.firstChild; n && n !== stop; n = n.nextSibling) if ((n as HTMLElement).tagName === "BR") S.push([]); else S[S.length - 1].push(n);
+    if (S.length > 1 && S[S.length - 1].every(function (x) { return x.nodeType === 3 && !(x as Text).data.replace(/[\u200b\r\n\t ]/g, ""); })) S.pop(); return S;
+  }
+  function sew(b: HTMLElement, S: Line[]) {
+    var stop = nested(b); while (b.firstChild && b.firstChild !== stop) b.firstChild.remove();
+    S.forEach(function (l, i) { l.forEach(function (x) { b.insertBefore(x, stop); }); if (i < S.length - 1 || !l.some(function (x) { return x.nodeType === 1 || (x as Text).data; })) b.insertBefore(el("br"), stop); });
+  }
+  function caret(b: HTMLElement, i: number) { var r = lineAt(b, i); sel()!.collapse(r.startContainer, r.startOffset); }
+  function keepAt(fn: () => void) { var r = rangeIn()!, k: any[] = [r.startContainer, r.startOffset, r.endContainer, r.endOffset], text = function (n: Node) { return n.nodeType === 3; }; fn(); if (!text(k[0]) || !text(k[2]) || !k[0].isConnected || !k[2].isConnected) return false; var q = document.createRange(); q.setStart(k[0], k[1]); q.setEnd(k[2], k[3]); sel()!.removeAllRanges(); sel()!.addRange(q); return true; }
+  function picked() {
+    var r = rangeIn(); if (!r || r.startContainer === App.ed || r.endContainer === App.ed) return null; var A = solid(r.startContainer), B = solid(r.endContainer), text = /^(P|H[1-6]|LI|TD|TH)$/; if (!text.test(A.tagName) || !text.test(B.tagName)) return null;
+    var a = rowOf(A, r.startContainer, r.startOffset), z = rowOf(B, r.endContainer, r.endOffset);
+    if (!r.collapsed && (A !== B || z > a) && afterBr(upTo(B, r.endContainer, r.endOffset))) { if (z > 0) z--; else if (B.previousElementSibling && B.previousElementSibling.tagName === "P") { B = B.previousElementSibling as HTMLElement; z = count(B) - 1; } }
+    var L = [A], x: HTMLElement | null = A; if (A !== B) { if (A.tagName !== "P") return null; while (x && x !== B) { x = x.nextElementSibling as HTMLElement | null; if (!x || x.tagName !== "P") return null; L.push(x); } }
+    return { L: L, a: a, z: z, last: count(B) - 1 };
+  }
+  function shift(d: number) {
+    var p = picked(); if (!p) return false; var up = d < 0, L = p.L.slice(), A = L[0], B = L[L.length - 1], edge = up ? p.a === 0 : p.z === p.last, whole = p.a === 0 && p.z === p.last, off = 0;
+    if (edge) {
+      var nb = (up ? A.previousElementSibling : B.nextElementSibling) as HTMLElement | null;
+      if (A.tagName !== "P" || !nb || nb.tagName !== "P" || L.concat(nb).every(function (x) { return count(x) === 1; })) return false;
+      if (whole && count(nb) === 1) return false; if (up) { L.unshift(nb); off = count(nb); } else L.push(nb);
+    }
+    var x0 = off + p.a, y0 = p.z + off; for (var i = 0; i < p.L.length - 1; i++) y0 += count(p.L[i]);
+    change(function () {
+      var kept = keepAt(function () {
+        var S = L.map(cut), flat = ([] as Line[]).concat.apply([], S), one: Line[]; if (up) { one = flat.splice(x0 - 1, 1); flat.splice(y0, 0, one[0]); } else { one = flat.splice(y0 + 1, 1); flat.splice(x0, 0, one[0]); }
+        var at = 0; L.forEach(function (b, j) { sew(b, flat.slice(at, at += S[j].length)); });
+      });
+      if (!kept) { var m = x0 + d, j = 0; while (j < L.length - 1 && m >= count(L[j])) m -= count(L[j++]); caret(L[j], m); }
+    });
+    var c = App.curBlock(); if (c) c.scrollIntoView({ block: "nearest" }); return true;
+  }
+  function lift(up: boolean) {
+    var p = picked(); if (!p || p.L.length > 1 || p.L[0].tagName !== "P" || !p.last || p.a === 0 && p.z === p.last || (up ? p.a > 0 : p.z < p.last)) return;
+    var b = p.L[0], n = b.cloneNode(false) as HTMLElement, a = p.a, z = p.z, was = keepAt(function () { var S = cut(b), mine = S.splice(a, z - a + 1); sew(b, S); sew(n, mine); if (up) b.before(n); else b.after(n); }); if (!was) caret(n, 0);
+  }
+  function sameList(a: Element | null, b: Element | null) { return !!a && !!b && a !== b && /^[UO]L$/.test(a.tagName) && a.tagName === b.tagName && a.className === b.className; }
+  function first(l: HTMLElement) { return parseInt(l.getAttribute("start")!, 10) || 1; }
+  function pass(L: HTMLElement[], nb: HTMLElement, up: boolean) {
+    var out = (up ? L[L.length - 1].nextElementSibling : L[0].previousElementSibling) as HTMLElement | null, n: HTMLElement;
+    if (/^[UO]L$/.test(nb.tagName)) {
+      var li = (up ? nb.lastElementChild : nb.firstElementChild) as HTMLElement, from = first(nb), len = nb.children.length; n = nb;
+      if (len > 1) { n = nb.cloneNode(false) as HTMLElement; n.appendChild(li); if (up) nb.after(n); else nb.before(n); if (nb.tagName === "OL") { (up ? n : nb).setAttribute("start", String(from + (up ? len - 1 : 1))); } }
+      if (up) L[L.length - 1].after(n); else L[0].before(n);
+      if (sameList(n, out)) { if (up) { if (n.tagName === "OL") { var s = first(n); if (s > 1) out!.setAttribute("start", String(s)); else out!.removeAttribute("start"); } out!.prepend.apply(out, ([] as Element[]).slice.call(n.children)); } else out!.append.apply(out, ([] as Element[]).slice.call(n.children)); n.remove(); }
+      return;
+    }
+    n = nb; if (nb.tagName === "P" && count(nb) > 1) { n = nb.cloneNode(false) as HTMLElement; var S = cut(nb), one = up ? S.pop()! : S.shift()!; sew(nb, S); sew(n, [one]); }
+    if (up) L[L.length - 1].after(n); else L[0].before(n);
+  }
   function pickLine() {
-    var r = rangeIn(), b = App.curBlock(); if (!r || !b) return; var pre = preOf(r); if (pre) { var x = span(pre); return selectIn(pre, x.ls, Math.min(x.t.length, x.le + 1)); }
-    var l = lineRange(b), eb = App.blockOf(r.endContainer) || b, full = !r.collapsed && r.toString() === l.toString() || eb !== b; if (full) { var w = document.createTreeWalker(App.ed, 1); w.currentNode = eb; var n; while ((n = w.nextNode())) if ((n as HTMLElement).matches("p,h1,h2,h3,li,td,th") && !eb.contains(n)) break; if (n) { var z = lineRange(n as HTMLElement); l.setStart(r.startContainer, r.startOffset); l.setEnd(z.endContainer, z.endOffset); } } sel()!.removeAllRanges(); sel()!.addRange(l);
+    var r = rangeIn(), pre = r && preOf(r); if (!r) return; if (pre) { var x = span(pre); return selectIn(pre, x.ls, Math.min(x.t.length, x.le + 1)); }
+    var A = App.curBlock(), B = (App.blockOf(r.endContainer) || A) as HTMLElement; if (!A || !B) return; var a = rowOf(A, r.startContainer, r.startOffset), z = rowOf(B, r.endContainer, r.endOffset), l = lineAt(A, a), end = lineAt(B, z); l.setEnd(end.endContainer, end.endOffset);
+    if (!r.collapsed && r.toString() === l.toString()) {
+      if (z < count(B) - 1) end = lineAt(B, z + 1); else { var w = document.createTreeWalker(App.ed, 1), n; w.currentNode = B; while ((n = w.nextNode())) if ((n as HTMLElement).matches("p,h1,h2,h3,li,td,th") && !(B.contains(n) && !(n as HTMLElement).matches("li"))) break; if (n) end = lineAt(n as HTMLElement, 0); }
+      l.setEnd(end.endContainer, end.endOffset);
+    }
+    sel()!.removeAllRanges(); sel()!.addRange(l);
   }
   function grabLine(cut: boolean) {
-    var r = rangeIn(), b = App.curBlock(), pre = r && preOf(r); if (!b || !r!.collapsed || App.selImg || App.TBL && App.TBL.picked()) return false; var k = r!.cloneRange(), l; if (pre) { var x = span(pre); if (x.ls === x.le) return false; selectIn(pre, x.ls, Math.min(x.t.length, x.le + 1)); } else { l = lineRange(b); if (!l.toString().replace(/\u200b/g, "").trim()) return false; sel()!.removeAllRanges(); sel()!.addRange(l); }
-    document.execCommand("copy"); sel()!.removeAllRanges(); sel()!.addRange(k); if (cut) { if (pre) codeDrop(pre); else if (b.closest("td,th")) { sel()!.removeAllRanges(); sel()!.addRange(l!); document.execCommand("delete"); } else drop(); } return true;
+    var r = rangeIn(), b = App.curBlock(), pre = r && preOf(r); if (!b || !r!.collapsed || App.selImg || App.TBL && App.TBL.picked()) return false; var k = r!.cloneRange(), l; if (pre) { var x = span(pre); if (x.ls === x.le) return false; selectIn(pre, x.ls, Math.min(x.t.length, x.le + 1)); } else { l = lineAt(b, rowOf(b, r!.startContainer, r!.startOffset)); if (!l.toString().replace(/\u200b/g, "").trim()) return false; sel()!.removeAllRanges(); sel()!.addRange(l); }
+    document.execCommand("copy"); sel()!.removeAllRanges(); sel()!.addRange(k); if (cut) { if (pre) codeDrop(pre); else if (b.closest("td,th") && count(b) === 1) { sel()!.removeAllRanges(); sel()!.addRange(l!); document.execCommand("delete"); } else drop(); } return true;
+  }
+
+  var SOLID = /^(P|H[1-6]|LI|UL|OL|PRE|BLOCKQUOTE|DIV|TABLE|TBODY|THEAD|TFOOT|TR|TD|TH|FIGURE|FIGCAPTION|SECTION|SUMMARY|DETAILS|HR)$/;
+  function solid(n: Node) { var x = nodeEl(n) as HTMLElement; while (x !== App.ed && !SOLID.test(x.tagName)) x = x.parentNode as HTMLElement; return x; }
+  function starts() {
+    var out: [Node, number][] = [], fresh = true, spot = function (n: Node) { if (fresh) out.push([n.parentNode!, ([] as ChildNode[]).indexOf.call(n.parentNode!.childNodes, n as ChildNode)]); fresh = false; };
+    (function walk(box: Node, code: boolean) {
+      for (var n = box.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType === 3) {
+          var s = (n as Text).data; if (!code) { if (fresh && /[^ \t\r\n]/.test(s)) { out.push([n, 0]); fresh = false; } continue; }
+          for (var i = 0; i < s.length; i++) { if (fresh) { out.push([n, i]); fresh = false; } if (s[i] === "\n") fresh = true; } continue;
+        }
+        if (n.nodeType !== 1) continue; var x = n as HTMLElement; if (x.tagName === "BR") { spot(x); fresh = true; continue; }
+        var block = SOLID.test(x.tagName); if (block) fresh = true; if (block && !x.getClientRects().length) continue;
+        if (x.contentEditable === "false" || x.matches(".emb,.math,.ai-sug,.pics,img,svg")) { if (!block && x.matches(".math,img")) spot(x); continue; }
+        if (!x.firstChild) { if (/^(P|H[1-6]|LI|TD|TH|PRE)$/.test(x.tagName)) out.push([x, 0]); } else walk(x, code || x.tagName === "PRE"); if (block) fresh = true;
+      }
+    })(App.ed, false); return out;
+  }
+  function hop(d: number) {
+    var s = sel(), n = s!.focusNode, o = s!.focusOffset; if (!n || !App.ed.contains(n)) return false; var L = starts(), at = document.createRange(), i = 0; at.setStart(n, o);
+    var same = function (p?: [Node, number]) { if (!p || solid(p[0]) !== solid(n!)) return false; var q = document.createRange(); q.setStart(p[0], p[1]); if (at.compareBoundaryPoints(0, q) < 0) q.setStart(n!, o), q.setEnd(p[0], p[1]); else q.setEnd(n!, o); var c = q.cloneContents(); return !c.textContent!.replace(/\u200b/g, "") && !c.querySelector("br,img,.math"); };
+    while (i < L.length && at.comparePoint(L[i][0], L[i][1]) <= 0) i++;
+    var to = d < 0 ? same(L[i]) || !same(L[i - 1]) ? L[i - 1] : L[i - 2] : same(L[i]) ? L[i + 1] : L[i]; if (!to) { if (d < 0) return true; to = [App.ed, App.ed.childNodes.length]; }
+    s!.extend(to[0], to[1]);
+    var see = document.createRange(), k = to[0].childNodes[to[1]]; see.setStart(to[0], to[1]); if (to[0].nodeType === 3) see.setEnd(to[0], Math.min((to[0] as Text).length, to[1] + 1)); else if (k) see.selectNode(k);
+    var b = see.getClientRects()[0] || (nodeEl(to[0]) as HTMLElement).getBoundingClientRect(), v = App.scroller.getBoundingClientRect(); if (b.top < v.top + 60) App.scroller.scrollTop += b.top - v.top - 60; else if (b.bottom > v.bottom - 40) App.scroller.scrollTop += b.bottom - v.bottom + 40;
+    return true;
   }
 
   /* ---------- lines of code ---------- */
@@ -127,6 +239,7 @@ NotesApp.part(function (App) {
     if (e.isComposing || e.defaultPrevented || !open() || App.many() || App.slash || !(e.target === App.ed || App.ed.contains(e.target as Node)) || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target! as HTMLElement).tagName) || (e.target! as HTMLElement).closest(".emb,.ai-sug")) return;
     var r = rangeIn(); if (!r) return; var mod = MAC ? e.metaKey : e.ctrlKey, k = (e.key || "").toLowerCase(), pre = preOf(r), d = k === "arrowup" ? -1 : k === "arrowdown" ? 1 : 0, done = false;
     if (d && e.altKey && !e.ctrlKey && !e.metaKey) { done = true; if (pre) (e.shiftKey ? codeCopy : codeMove)(pre, d); else (e.shiftKey ? copyTo : moveTo)(d); }
+    else if (d && !MAC && e.ctrlKey && !e.altKey && !e.metaKey) { done = true; if (e.shiftKey) hop(d); else { var row = App.blockOf(r.startContainer) || App.ed, high = parseFloat(getComputedStyle(row as HTMLElement).lineHeight) || 28; App.scroller.scrollTop += d * high; } }
     else if (mod && !e.altKey && e.shiftKey && k === "k") { done = true; if (pre) codeDrop(pre); else drop(); }
     else if (mod && !e.altKey && k === "enter" && !pre) done = newLine(e.shiftKey);
     else if (mod && !e.altKey && !e.shiftKey && k === "l") { done = true; pickLine(); }

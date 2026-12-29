@@ -12,6 +12,7 @@ import { permissions } from "./permissions";
 import { link } from "./sign-in";
 import { state } from "./state";
 import { updates } from "./updates";
+import { webPermissions } from "./web";
 import { front, newNote, open } from "./windows";
 
 guard(); listen();
@@ -30,7 +31,7 @@ else {
   app.whenReady().then(async () => {
     if (process.platform === "win32") app.setAppUserModelId("com.chanraksa.spacebar");
     const changed = (): void => { for (const w of BrowserWindow.getAllWindows()) w.webContents.reload(); };
-    permissions(); await begin(changed).catch(() => begin(changed)); ready = true;
+    permissions(); webPermissions(); await begin(changed).catch(() => begin(changed)); ready = true;
     menus(); open(); if (early) link(early); if (TEST) return;
     globalShortcut.register(QUICK, newNote); setTimeout(() => updates(false), 15_000); setInterval(() => updates(false), 4 * 3_600_000);
   }).catch((e: unknown) => { if (TEST) console.log(`couldn't open: ${e}`); else dialog.showErrorBox("Spacebar couldn’t open", String(e)); app.exit(1); });

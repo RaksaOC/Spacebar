@@ -424,6 +424,7 @@ export interface Out {
   }
   document.addEventListener("mousedown", function (e) { if (menuEl && !menuEl.contains(e.target as Node) && !(e.target as HTMLElement).closest('[data-l="menu"]')) closeMenu(); });
 
+  pane.addEventListener("pointerdown", function (e) { if (!e.button && (e.target as HTMLElement).closest('[data-l="stop"]') && busy && busy.abort) busy.abort(); }, true);
   pane.addEventListener("mousedown", function (e) { if ((e.target as HTMLElement).closest("button") && !(e.target as HTMLElement).closest("textarea")) e.preventDefault(); });
   pane.addEventListener("click", function (e) {
     var b = (e.target as HTMLElement).closest("[data-l]"), k = b && b.getAttribute("data-l"), i = b ? +b.getAttribute("data-i")! : -1;
