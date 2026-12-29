@@ -152,20 +152,23 @@ async function tidy(local: boolean): Promise<void> {
   await session.defaultSession.clearCache(); await fs.promises.writeFile(at, now).catch(() => { /* cleared again next time */ });
 }
 
-/** On this computer, or with the account? Switches when that changed, and says whether it did. */
-export async function settle(): Promise<boolean> {
+/** On this computer, or with the account? Switches when that changed, and says whether it did. One at a time, and state.local only says so once it is
+    true: a page that is sent back to its address before that comes here again, until the browser gives up on it. */
+let turn: Promise<unknown> = Promise.resolve();
+export function settle(): Promise<boolean> { const next = turn.then(change); turn = next.catch(() => { /* whoever asked hears of it */ }); return next; }
+async function change(): Promise<boolean> {
   const ses = session.defaultSession, local = !DEV && !(await ses.cookies.get({ url: APP })).some((c) => COOKIE.test(c.name));
-  if (local === state.local) return false; state.local = local;
+  if (local === state.local) return false;
   await tidy(local);
   if (local) await ses.clearStorageData({ origin: APP, storages: ["serviceworkers"] }); // the site's own copy for offline would answer first
-  await ses.setProxy(local ? { mode: "pac_script", pacScript: await (rule ??= start()) } : { mode: "system" });
-  return true;
+  await ses.setProxy(local ? { mode: "pac_script", pacScript: await (rule ??= start().catch((e) => { rule = null; throw e; })) } : { mode: "system" });
+  state.local = local; return true;
 }
 /** Once, before the first window. */
 export async function begin(changed: () => void): Promise<void> {
   const ses = session.defaultSession; await settle();
   /* signing out: the page that does it clears up and loads itself again */
-  ses.cookies.on("changed", (_e, c) => { if (COOKIE.test(c.name)) void settle(); });
+  ses.cookies.on("changed", (_e, c) => { if (COOKIE.test(c.name)) settle().catch(() => { /* asked again by the next page */ }); });
   /* a session that ended while the app was closed. Without a connection nobody knows, and the account's own copy stays in use */
   if (!state.local) void ses.fetch(`${APP}/api/auth/me`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(async (me: { user?: unknown } | null) => {
     if (!me || me.user) return; for (const c of await ses.cookies.get({ url: APP })) if (COOKIE.test(c.name)) await ses.cookies.remove(APP, c.name);

@@ -23,7 +23,7 @@ import type { User } from "@/models/account.ts";
   api.local = false; try { api.local = !!window.top!.spacebarDesktop!.local; } catch (e) { /* a browser, or inside another site */ }
 
   function rd(k: string) { return raw.get.call(LS, k); }
-  function jget<T = any>(k: string, d: NoInfer<T>) { try { var v = rd(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function jget<T = any>(k: string, d: NoInfer<T>) { try { var v = JSON.parse(rd(k)!); return v == null ? d : v; } catch (e) { return d; } }
   function jset(k: string, v: unknown) { try { raw.set.call(LS, k, JSON.stringify(v)); } catch (e) {} }
   var user = jget(USER, null);
   /* a note's old versions (text of a JSON list, newest first): every picture stays where it comes first, and is a short name after that */

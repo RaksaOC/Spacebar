@@ -127,7 +127,7 @@ export interface Out {
   function ic(n: string, extra?: string) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (extra || "") + ">" + (I[n] || "") + "</svg>"; }
   function esc(s: unknown) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as Record<string, string>)[c]; }); }
   function el<K extends keyof HTMLElementTagNameMap>(t: K, c?: string | null | false, h?: string | number | null) { var e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h as string; return e; }
-  function jget<T = any>(k: string, d: NoInfer<T>) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function jget<T = any>(k: string, d: NoInfer<T>) { try { var v = JSON.parse(localStorage.getItem(k)!); return v == null ? d : v; } catch (e) { return d; } }
   function jset(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function when(t: string | number | Date) {

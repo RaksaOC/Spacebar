@@ -107,7 +107,7 @@ NotesApp.part(function (App) {
   function esc(s: unknown) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as Record<string, string>)[c]; }); }
   function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string | null | false, html?: string | number | null) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html as string; return e; }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
-  function jget<T = any>(k: string, d: NoInfer<T>) { try { var v = LS.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function jget<T = any>(k: string, d: NoInfer<T>) { try { var v = JSON.parse(LS.getItem(k)!); return v == null ? d : v; } catch (e) { return d; } }
   function jset(k: string, v: unknown) { try { LS.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function debounce<A extends unknown[]>(fn: (...a: A) => void, ms: number) { var t: NodeJS.Timeout; return function (this: any) { var a: any = arguments, s = this; clearTimeout(t); t = setTimeout(function () { fn.apply(s, a); }, ms); }; }
   function plural(n: number, w: string) { return n + " " + w + (n === 1 ? "" : "s"); }

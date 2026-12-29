@@ -363,7 +363,7 @@ export interface KEYTOOLState {
     '.cv{position:absolute;inset:0;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;font-family:var(--f-body,system-ui)}' +
     '.cv canvas.cv-c{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}' +
     '.cv-fl{position:absolute;z-index:3;display:flex;align-items:center;gap:2px;padding:4px;background:color-mix(in srgb,var(--bg) 94%,transparent);color:var(--ink);border:1px solid var(--nb,rgba(128,128,128,.3));border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.14);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}' +
-    '.cv-rail{left:12px;top:50%;transform:translateY(-50%);flex-direction:column}.cv .cv-rail.slim .cv-b{width:32px;height:32px}.cv-rail.slim .cv-sep{margin:2px 0}.cv-rail.two{display:grid;grid-template-columns:auto auto;max-height:none}.cv-rail.two .cv-sep{grid-column:1/-1;width:auto;margin:3px 5px}' +
+    '.cv-rail{left:12px;top:50%;transform:translateY(-50%);flex-direction:column}.cv .cv-rail.slim .cv-b{width:32px;height:32px}.cv-rail.slim .cv-sep{margin:2px 0}.cv-rail.two{display:grid;grid-template-columns:auto auto;max-height:calc(100% - 24px);overflow-y:auto;scrollbar-width:none}.cv-rail.two .cv-sep{grid-column:1/-1;width:auto;margin:3px 5px}' +
     '.cv-b{width:36px;height:36px;border:0;background:transparent;color:inherit;border-radius:8px;display:grid;place-items:center;cursor:pointer;position:relative;padding:0;flex:none}' +
     '.cv-b:hover{background:var(--surface-2,rgba(128,128,128,.15))}' +
     '.cv-b.on{background:var(--acc,#ff7a45);color:var(--on-acc,#fff)}' +
@@ -718,7 +718,7 @@ export interface KEYTOOLState {
     }
     /* not tall enough for all the tools in one column: two */
     /* a short window: smaller buttons first, then two columns */
-    function railFit() { var over = function () { return W > 700 && H > 0 && rail.scrollHeight > H - 24; }; rail.classList.remove("two", "slim"); if (over()) rail.classList.add("slim"); if (over()) { rail.classList.remove("slim"); rail.classList.add("two"); } }
+    function railFit() { var over = function () { return innerWidth > 700 && H > 0 && rail.scrollHeight > H - 24; }; rail.classList.remove("two", "slim"); if (over()) rail.classList.add("slim"); if (over()) { rail.classList.remove("slim"); rail.classList.add("two"); } }
     function draw() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; render(); }); }
     function dashOf(it: CanvasItem) { var w = it.sw || 2; return it.dash === "dash" ? [w * 3.2, w * 2.4] : it.dash === "sdash" ? [w * 1.4, w * 1.7] : it.dash === "dot" ? [0.01, w * 2.2] : []; }
     function radOf(it: CanvasItem) { var m = Math.min(Math.abs(it.w), Math.abs(it.h)); return Math.min(it.rad != null ? it.rad : it.r ? m * 0.16 : 0, m / 2); }

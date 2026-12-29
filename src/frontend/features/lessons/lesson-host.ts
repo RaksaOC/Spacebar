@@ -86,7 +86,7 @@ export interface MeState {
 (function () {
   "use strict";
   var LS = window.localStorage, LOOK = ["qc-theme", "hub-look"], UI = ["hub-ann-ui", "hub-lesson-ai-ui", "tts-settings", "sync:toc"];
-  function jget<T = any>(k: string, d: NoInfer<T>) { try { var v = LS.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function jget<T = any>(k: string, d: NoInfer<T>) { try { var v = JSON.parse(LS.getItem(k)!); return v == null ? d : v; } catch (e) { return d; } }
   function own(page: string | undefined) { var p = page!.replace(/[^\w-]/g, ""), K = ["hub-ann-" + p, "hub-progress-" + p, "hub-exam-" + p, "hub-exam-run-" + p, "hub-search:" + p, "tts-history:/" + p + ".html", "hub-shut-" + p]; return function (k: string | null) { return K.indexOf(k!) >= 0 || (k!.indexOf("hub-quiz-" + p) === 0 && !/^[\w]/.test(k!.slice(9 + p.length))); }; }
   function pageOf(c: { page: any }) { return String((c && c.page) || ""); }
   function start(page: string) {

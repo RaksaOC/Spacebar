@@ -35,7 +35,7 @@ import type { Note } from "@/models/note.ts";
   }
   function all(notes: Note[]) {
     var t: { id: string; note: string; due: string; text: any }[] = [], c = 0, end = iso(day());
-    notes.forEach(function (n) { if (n.trashed || n.kind) return; tasks(n.html).forEach(function (x: any) { t.push({ id: n.id, note: n.title, due: x.due, text: x.text }); }); var L = cards(n.html); if (L.length) c += due(n.id, L).length; });
+    notes.forEach(function (n) { if (!n || n.trashed || n.kind) return; tasks(n.html).forEach(function (x: any) { t.push({ id: n.id, note: n.title, due: x.due, text: x.text }); }); var L = cards(n.html); if (L.length) c += due(n.id, L).length; });
     t.sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; }); return { tasks: t, now: t.filter(function (x) { return x.due <= end; }), cards: c };
   }
   function remind(notes: Note[], say: (msg: string, action?: string, fn?: () => void) => void) {
