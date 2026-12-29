@@ -31,18 +31,19 @@
 <script src="/shared/ui/brand.js" defer></script>
 <script src="/shared/ui/helmet.js" defer></script>
 <script src="/shared/ui/sound.js" defer></script>
+<script src="/features/landing/landing-space.js" defer></script>
 <script src="/features/landing/landing-sound.js" defer></script>
 <script src="/features/landing/landing.js" defer></script>
 <script src="/features/info/info.js" defer></script>
 <script src="/shared/ui/tips.js" defer></script>
 </head>
 <body>
+<div class="space" id="space" aria-hidden="true"></div>
 <a class="lp-skip" href="#write">Skip to content</a>
 
 <div class="boot" id="boot" aria-hidden="true"><b><span style="--i:0">S</span><span style="--i:1">p</span><span style="--i:2">a</span><span style="--i:3">c</span><span style="--i:4">e</span><span style="--i:5">b</span><span style="--i:6">a</span><span style="--i:7">r</span></b></div>
 <header class="lp-top" id="nav">
   <a class="lp-br" href="#top" aria-label="Spacebar, back to the top"><img src="/logo.svg" alt="" width="292" height="198"><b aria-hidden="true"><span>Space</span><i></i>Bar</b></a>
-  <nav class="lp-nav" aria-label="Sections"><a href="#write">Write</a><a href="#draw">Draw</a><a href="#present">Present</a><a href="#learn">Learn</a><a href="#together">Together</a></nav>
   <button class="lp-ib" id="theme" type="button" aria-label="Light or dark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="currentColor"/></svg></button>
   <button class="lp-ib lp-mu" id="mute" type="button" aria-pressed="false" aria-label="Turn the sounds off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path class="wv" d="M15.500 9a4 4 0 0 1 0 6M18.300 6.500a7.500 7.500 0 0 1 0 11"/><path class="mx" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
   <button class="lp-ib" id="get" type="button" aria-label="Download the desktop app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></svg></button>
@@ -51,177 +52,212 @@
 <nav class="rail" id="rail" aria-label="Parts of this page"></nav>
 
 <main>
-<div class="stars" id="stars" aria-hidden="true"><i></i><i></i></div>
-<section class="hero" id="top" data-name="Start">
-  <i class="glow blue"></i>
+<!-- 1. The laptop, the mascot looking round its screen, and one button. Scrolling turns the laptop to you until its screen is the app -->
+<section class="hero" id="top" data-name="Start" data-stop="Start">
+  <div class="hero-in" id="hero-in">
   <div class="hero-t">
     <h1><span>Notes, drawings,</span> <span>slides and lessons</span> <span>in one place</span></h1>
     <a class="open" href="/projects">Open Spacebar</a>
   </div>
-  <div class="hero-v">
-    <img class="hero-m" id="mac" src="/assets/landing/laptop.webp" width="1171" height="954" alt="Spacebar on a laptop, with a drawing open">
-    <span class="face" data-face="hero"><img src="/assets/landing/mascot.webp" width="1231" height="889" alt="The Spacebar mascot"></span>
+  <div class="hero-v"><i class="halo" aria-hidden="true"></i><span class="face" data-face="hero"><img src="/assets/landing/mascot.webp" width="1231" height="889" alt="The Spacebar mascot"></span><img class="hero-m" id="mac" src="/assets/landing/laptop.webp" width="1171" height="954" alt="Spacebar on a laptop, with a drawing open"></div>
   </div>
 </section>
 
-<section id="write" data-name="Write">
-  <h2 class="big">Write notes</h2>
-  <p class="sub">Type, talk or take a photo</p>
-  <div class="panes">
-    <article class="pane wide"><div class="pn-t"><h3>Tidy up with AI</h3><p>You see every change before you keep it</p></div>
-      <div class="cd-r rw" id="rw" role="group" aria-label="Messy notes, tidied by the AI">
+<!-- 2. The app: writing, drawing, presenting -->
+<section class="dive" id="dive" data-name="Look inside" data-stop="Look inside" data-at=".5" aria-label="Inside Spacebar">
+  <div class="dive-pin">
+    <div class="dive-w" aria-hidden="true"><b>Write it.</b><b>Draw it.</b><b>Present it.</b></div>
+    <div class="dive-win" id="win">
+      <figure class="on"><img class="d lg" src="/assets/landing/note-dark.webp" width="2880" height="1800" alt="A trip plan in Spacebar, with a picture, a table of days and a list of notes on the left" loading="lazy" decoding="async"><img class="l lg" src="/assets/landing/note-light.webp" width="2880" height="1800" alt="A trip plan in Spacebar, with a picture, a table of days and a list of notes on the left" loading="lazy" decoding="async"><img class="d sm" src="/assets/landing/m-note-dark.webp" width="780" height="1520" alt="A trip plan in Spacebar on a phone" loading="lazy" decoding="async"><img class="l sm" src="/assets/landing/m-note-light.webp" width="780" height="1520" alt="A trip plan in Spacebar on a phone" loading="lazy" decoding="async"></figure>
+      <figure><img class="d lg" src="/assets/landing/canvas-dark.webp" width="2880" height="1800" alt="A canvas planning the opening month of a bakery, with shapes, sticky notes, a chart and a table" loading="lazy" decoding="async"><img class="l lg" src="/assets/landing/canvas-light.webp" width="2880" height="1800" alt="A canvas planning the opening month of a bakery, with shapes, sticky notes, a chart and a table" loading="lazy" decoding="async"><img class="d sm" src="/assets/landing/m-cv-dark.webp" width="780" height="1520" alt="The bakery canvas on a phone" loading="lazy" decoding="async"><img class="l sm" src="/assets/landing/m-cv-light.webp" width="780" height="1520" alt="The bakery canvas on a phone" loading="lazy" decoding="async"></figure>
+      <figure><img class="d lg" src="/assets/landing/deck-dark.webp" width="2880" height="1800" alt="Slides for a talk about bees being edited in Spacebar" loading="lazy" decoding="async"><img class="l lg" src="/assets/landing/deck-light.webp" width="2880" height="1800" alt="Slides for a talk about bees being edited in Spacebar" loading="lazy" decoding="async"><img class="d sm" src="/assets/landing/m-deck-dark.webp" width="780" height="1520" alt="Choosing a look for slides on a phone" loading="lazy" decoding="async"><img class="l sm" src="/assets/landing/m-deck-light.webp" width="780" height="1520" alt="Choosing a look for slides on a phone" loading="lazy" decoding="async"></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Write: a note, and a hand of cards played into it one by one. Then a PDF becomes a lesson, written while you watch -->
+<section class="write" id="write" data-name="Write">
+  <div class="deal" id="deal" data-stop="Write it" data-at="0">
+    <div class="deal-pin" id="deal-pin">
+      <h2 class="lock" data-fx="keys"><span class="ln">Write it.</span></h2>
+      <div class="note" id="note" role="group" aria-label="A note in Spacebar">
+        <div class="note-b" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h6a3.500 3.500 0 0 1 0 7H7zM7 12h7a3.500 3.500 0 0 1 0 7H7z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5h7M7 19h7M14 5l-4 14"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500V11a5 5 0 0 0 10 0V4.500M6 20h12"/></svg><s></s><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg><s></s><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M4 14.500h16M10 5v14"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.500H7l6 6.500-6 6.500h11"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 7L3.500 12l5 5M15.500 7l5 5-5 5"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4"/></svg><b></b></div>
+        <div class="note-v"><div class="note-p" id="note-p">
+          <h3>This week</h3>
+          <section class="nb" aria-label="Tidy up with AI"><h4>The trip</h4><div class="nb-s"><div class="cd-r rw" id="rw" role="group" aria-label="Messy notes, tidied by the AI">
         <div class="rw-t" id="rw-t"></div>
         <div class="rw-b" id="rw-b"></div>
-      </div>
-    </article>
-    <article class="pane "><div class="pn-t"><h3>Equations</h3><p>Type a sum and get the graph</p></div>
-      <div class="cd-r fx">
+      </div></div></section>
+          <section class="nb" aria-label="Equations"><h4>The curve</h4><div class="nb-s"><div class="cd-r fx">
         <label class="sr" for="fx">Type a sum with x in it</label><input id="fx" type="text" value="sin(2x) + x/3" maxlength="40" spellcheck="false" autocapitalize="off" autocomplete="off">
         <div class="fx-m" aria-live="polite"><span>y =</span><span class="math" id="fx-m"></span></div>
         <canvas id="fx-g" aria-hidden="true"></canvas>
         <div class="fx-c" role="group" aria-label="Try one"><button type="button">x^2/4 - 2</button><button type="button">e^(-x^2)</button><button type="button">sqrt(9 - x^2)</button></div>
-      </div>
-    </article>
-    <article class="pane "><div class="pn-t"><h3>Code that runs</h3><p>Python or JavaScript</p></div>
-      <div class="cd-r co" id="co">
+      </div></div></section>
+          <section class="nb" aria-label="Code that runs"><h4>The tea</h4><div class="nb-s"><div class="cd-r co" id="co">
         <div class="co-t" role="group" aria-label="Language"><button type="button" data-c="py" aria-pressed="true">Python</button><button type="button" data-c="js" aria-pressed="false">JavaScript</button></div>
         <div class="co-e"><pre id="co-p" aria-hidden="true"></pre><textarea id="co-x" aria-label="Code you can change" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div>
         <div class="co-o" id="co-o" aria-live="polite"></div>
         <button type="button" id="co-go" aria-label="Run"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></svg></button>
         <svg class="co-m" id="co-m" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 1.600L9.500 19z"/></svg>
-      </div>
-    </article>
-    <article class="pane "><div class="pn-t"><h3>Voice and photos</h3><p>Both become text</p></div>
-      <div class="cd-r md">
+      </div></div></section>
+          <section class="nb" aria-label="Voice and photos"><h4>The sofa</h4><div class="nb-s"><div class="cd-r md">
         <div class="md-v"><div class="wave" id="wave" aria-hidden="true"></div><p>Move the sofa under the window. <b>Measure it first.</b></p></div>
         <div class="md-p"><div class="paper">eggs<br>candles<br>something for Mum</div><ul><li>Eggs</li><li>Candles</li><li>Something for Mum</li></ul></div>
         <div class="md-f" aria-hidden="true"><i class="sun"></i><i class="hill"></i><i class="hill b"></i><span><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></svg><u></u><em>2:14</em></span></div>
-      </div>
-    </article>
-    <article class="pane "><div class="pn-t"><h3>Phone as camera</h3><p>Scan a code, the photo lands in your note</p></div>
-      <div class="cd-r cam" id="cam">
+      </div></div></section>
+          <section class="nb" aria-label="Phone as camera"><h4>The street</h4><div class="nb-s"><div class="cd-r cam" id="cam">
         <div class="cam-n"><b>Pets of our street</b><div class="cam-s" id="cam-s"></div></div>
         <div class="cam-p" id="cam-p"><div class="cam-v" id="cam-v" aria-hidden="true"></div><button type="button" id="cam-b" aria-label="Take the photo"></button></div>
+      </div></div></section>
+          <section class="nb" aria-label="A browser beside it"><h4>The cradle</h4><div class="nb-s"><div class="cd-r br" id="br" aria-hidden="true">
+        <div class="br-n"><b>Newton’s cradle</b><p>Why does only the last ball move?</p><p class="br-q" id="br-q"></p></div>
+        <div class="br-w"><div class="br-b"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><span id="br-t"></span></div>
+          <ul><li>newton’s second law</li><li>newton’s cradle</li><li>newton’s apple tree</li></ul>
+          <div class="br-p"><svg viewBox="0 0 260 128"><path d="M34 12H226"/><g class="ba a"><path d="M82 12V88"/><circle cx="82" cy="100" r="12"/></g><g><path d="M106 12V88"/><circle cx="106" cy="100" r="12"/></g><g><path d="M130 12V88"/><circle cx="130" cy="100" r="12"/></g><g><path d="M154 12V88"/><circle cx="154" cy="100" r="12"/></g><g class="ba b"><path d="M178 12V88"/><circle cx="178" cy="100" r="12"/></g></svg><b>Newton’s cradle</b><p><mark id="br-m">The push travels through the balls, and the last one carries it away.</mark> Lift two, and two swing out.</p></div></div>
+      </div></div></section>
+        </div></div>
       </div>
-    </article>
-  </div>
-</section>
-
-<section class="draw" id="draw" data-name="Draw">
-  <i class="glow gold"></i>
-  <div class="dw" id="dw">
-    <h2>Draw on<br>a canvas</h2>
-    <p class="dw-p">Try it here</p>
-    <svg class="dw-a" viewBox="0 0 1440 880" aria-hidden="true"><path class="ink gold" d="M150 236C260 196 500 190 536 262S430 372 300 366 96 330 118 268 210 214 330 208"/><path class="late" d="M842 134H896M884 122l14 12-14 12M1078 134H1132M1120 122l14 12-14 12"/><path class="ink blue" d="M418 640C470 700 520 700 566 660M542 652l26 6-6 26"/><g class="me"><path class="ink pen" d="M906 520C900 380 1010 300 1126 302S1334 400 1326 530 1240 700 1118 700 912 650 906 520"/><path class="ink pen blue" d="M1000 506C1002 420 1070 400 1144 404S1262 440 1258 520 1190 610 1118 608 998 590 1000 506"/><path class="late eyes" d="M1086 484v44M1174 484v44M1108 560q22 20 44 0"/><path class="ink pen gold" d="M906 560C800 610 770 670 850 690S1150 700 1290 610 1424 452 1326 474"/></g></svg>
-    <b class="nd" style="left:666px;top:90px;--c:#1971c2">Get the keys</b><b class="nd" style="left:902px;top:90px;--c:#6741d9">Test bake</b><b class="nd o" style="left:1138px;top:90px;--c:#2f7d3f">Open the doors</b>
-    <b class="st" style="left:84px;top:520px;--c:#fff3a3;rotate:-5deg">Window sign: big and blue</b><b class="st" style="left:256px;top:556px;--c:#ffd6e7;rotate:4deg">Free bun for the first 50</b>
-    <div class="ch" aria-hidden="true"><i style="--h:52%;--c:#54a9ff">Rent</i><i style="--h:84%;--c:#ffc24a">Oven</i><i style="--h:24%;--c:#8ce99a">Paint</i><i style="--h:38%;--c:#f783ac">Flour</i></div>
-    <span class="cur" style="left:1040px;top:160px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l16 9-7 2-3 7z"/></svg><b>Lin</b></span>
-    <svg class="pencil" id="pencil" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 58l5-18L44 7l13 13-33 33z" fill="#ffc24a"/><path d="M6 58l5-18 13 13z" fill="#f6dfb4"/><path d="M6 58l2-7 5 5z" fill="#0e0e0e"/></svg>
-    <span class="face" data-face="draw"></span>
-    <canvas id="pad" aria-label="Draw here" role="img"></canvas>
-    <div class="tools" id="tools" role="group" aria-label="Pens"><button type="button" data-c="#54a9ff" aria-pressed="true" aria-label="Blue pen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18z"/></svg></button><button type="button" data-c="#ffc24a" aria-pressed="false" aria-label="Gold marker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 14l7-10 5 3.500-7 10zM8 14l5 3.500-3 2.500H4z"/></svg></button><button type="button" data-x aria-label="Rub it out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19.500l-5-5L14.500 4l6 6L11 19.500zM8 10.500l6 6M9 19.500h11"/></svg></button></div>
-  </div>
-</section>
-
-<section class="present" id="present" data-name="Present">
-  <h2 class="big">Present slides</h2>
-  <p class="sub">Pick a look, your phone turns the pages</p>
-  <div class="stage" id="stage">
-    <div class="deck" id="deck"><img src="/assets/landing/s-orbit-0.webp" width="2560" height="1440" alt="Slide 1 of 6" class="on"><img src="/assets/landing/s-orbit-1.webp" width="2560" height="1440" alt="Slide 2 of 6" loading="lazy"><img src="/assets/landing/s-orbit-2.webp" width="2560" height="1440" alt="Slide 3 of 6" loading="lazy"><img src="/assets/landing/s-orbit-3.webp" width="2560" height="1440" alt="Slide 4 of 6" loading="lazy"><img src="/assets/landing/s-orbit-4.webp" width="2560" height="1440" alt="Slide 5 of 6" loading="lazy"><img src="/assets/landing/s-orbit-5.webp" width="2560" height="1440" alt="Slide 6 of 6" loading="lazy"></div>
-    <div class="phone" role="group" aria-label="Phone remote"><div class="ph-s">
-      <b class="ph-c"><span id="ph-c">1</span> / 6</b>
-      <div class="cue"><i></i><i></i><div class="cue-f" id="cue"><img id="ph-i" src="/assets/landing/s-orbit-0.webp" width="2560" height="1440" alt=""><p id="ph-n" aria-live="polite">Smile. Press space. Let the title sit for a second.</p></div></div>
-      <button type="button" class="ph-b" data-n="-1" aria-label="Previous slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button type="button" class="ph-x" data-n="1" aria-label="Next slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-      <svg class="ph-r" viewBox="0 0 282 150" aria-hidden="true"><path d="M82 40C40 62 38 92 78 98S196 82 226 52 232 18 200 28"/></svg>
-    </div></div>
-  </div>
-  <div class="reel" id="reel" role="group" aria-label="Looks for your slides"><button type="button" data-k="orbit" aria-pressed="true"><img src="/assets/landing/t-orbit.webp" width="1040" height="585" alt="" loading="lazy"><span>Orbit</span></button><button type="button" data-k="poster" aria-pressed="false"><img src="/assets/landing/t-poster.webp" width="1040" height="585" alt="" loading="lazy"><span>Poster</span></button><button type="button" data-k="shapes" aria-pressed="false"><img src="/assets/landing/t-shapes.webp" width="1040" height="585" alt="" loading="lazy"><span>Shapes</span></button><button type="button" data-k="garden" aria-pressed="false"><img src="/assets/landing/t-garden.webp" width="1040" height="585" alt="" loading="lazy"><span>Garden</span></button><button type="button" data-k="aura" aria-pressed="false"><img src="/assets/landing/t-aura.webp" width="1040" height="585" alt="" loading="lazy"><span>Aura</span></button><button type="button" data-k="retro" aria-pressed="false"><img src="/assets/landing/t-retro.webp" width="1040" height="585" alt="" loading="lazy"><span>Retro</span></button><button type="button" data-k="lotus" aria-pressed="false"><img src="/assets/landing/t-lotus.webp" width="1040" height="585" alt="" loading="lazy"><span>Lotus</span></button></div>
-</section>
-
-<section class="learn" id="learn" data-name="Learn">
-  <i class="glow blue"></i>
-  <h2 class="big">Learn from a PDF</h2>
-  <p class="sub">Drop one in and study it</p>
-  <div class="lab" id="lab">
-    <article class="leaf" id="leaf" data-on="try" aria-label="A page of throwing.pdf">
-      <div class="leaf-h"><span>throwing.pdf</span><span>1 / 24</span></div>
-      <h4>Projectile motion</h4>
-      <p>A body thrown into the air makes <mark class="m-read">two movements at once: one along, one up and down.</mark></p>
-      <figure class="m-try"><svg viewBox="0 0 300 118" aria-hidden="true"><path d="M14 4V104H292"/><path d="M14 104Q144 -76 274 104"/></svg><figcaption>Figure 1. The path of a throw</figcaption></figure>
-      <p>Gravity only pulls down, so <mark class="m-check">the speed along never changes.</mark> The speed up falls to zero at the top.</p>
-      <i></i><i></i><i></i>
-    </article>
-    <div class="les" id="les">
-      <div class="les-t">
-        <h3 id="les-h" aria-live="polite">Try</h3>
-        <dl id="les-n"><div><dt>Angle</dt><dd></dd></div><div><dt>Speed</dt><dd></dd></div><div><dt>Distance</dt><dd></dd></div></dl>
-        <div class="les-d" id="les-d" role="group" aria-label="Steps of the lesson"><button type="button" data-k="read" aria-pressed="false" aria-label="Read"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.500C9.500 4.800 6.500 4.500 3.500 5v13c3-.5 6-.2 8.500 1.500 2.500-1.700 5.500-2 8.500-1.500V5c-3-.5-6-.2-8.500 1.500zM12 6.500v13"/></svg></button><button type="button" data-k="try" aria-pressed="true" aria-label="Try"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 19.500C6 7 13 3.500 18 11"/><circle cx="19" cy="15" r="2.500" fill="currentColor"/></svg></button><button type="button" data-k="check" aria-pressed="false" aria-label="Check"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M8 12.300l2.800 2.800L16 9.500"/></svg></button><button type="button" data-k="exam" aria-pressed="false" aria-label="Exam"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.500" r="7"/><path d="M12 9.500v4l2.500 1.500M9.500 3.500h5"/></svg></button><button type="button" data-k="battle" aria-pressed="false" aria-label="Battle your class"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l12 12M20 4L8 16M13.500 18.500l5-5M10.500 18.500l-5-5M17 17l3 3M7 17l-3 3"/></svg></button></div>
+      <div class="hand" id="hand" aria-hidden="true">
+        <div class="hc" style="--c:#93b0f0"><div class="hc-f keycap"><b>Tidy up with AI</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4l1.900 5.100L17 11l-5.100 1.900L10 18l-1.900-5.100L3 11l5.100-1.900zM18.500 14l.9 2.600 2.600.9-2.600.9-.9 2.600-.9-2.600-2.600-.9 2.600-.9z"/></svg></div><div class="pc-b"><i><img src="/logo.svg" alt="" width="292" height="198"></i></div></div>
+        <div class="hc" style="--c:#8fcf8b"><div class="hc-f keycap"><b>Equations</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.500H7l6 6.500-6 6.500h11"/></svg></div><div class="pc-b"><i><img src="/logo.svg" alt="" width="292" height="198"></i></div></div>
+        <div class="hc" style="--c:#bda6e6"><div class="hc-f keycap"><b>Code that runs</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 7L3.500 12l5 5M15.500 7l5 5-5 5"/></svg></div><div class="pc-b"><i><img src="/logo.svg" alt="" width="292" height="198"></i></div></div>
+        <div class="hc" style="--c:#f1cd75"><div class="hc-f keycap"><b>Voice and photos</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500a3 3 0 0 1 3 3V11a3 3 0 0 1-6 0V6.500a3 3 0 0 1 3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/></svg></div><div class="pc-b"><i><img src="/logo.svg" alt="" width="292" height="198"></i></div></div>
+        <div class="hc" style="--c:#f08f78"><div class="hc-f keycap"><b>Phone as camera</b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.500" y="2.500" width="11" height="19" rx="3"/><circle cx="12" cy="11" r="2.800"/><path d="M10.500 18.500h3"/></svg></div><div class="pc-b"><i><img src="/logo.svg" alt="" width="292" height="198"></i></div></div>
+        <div class="hc" style="--c:#7ccfd0"><div class="hc-f keycap"><b>A browser beside it</b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.500" width="18" height="15" rx="2.500"/><path d="M12 4.500v15M15 9h3M15 12h3"/></svg></div><div class="pc-b"><i><img src="/logo.svg" alt="" width="292" height="198"></i></div></div>
       </div>
-      <div class="les-s" id="les-s">
-        <div data-s="read" hidden><p class="ls-q">A throw is two movements at once.</p><p class="ls-p"><b class="al">Along</b>, always at the same speed.<br><b class="up">Up</b>, slower and slower, then down.</p><svg id="ls-r" viewBox="0 0 580 250" aria-hidden="true"></svg></div>
-        <div data-s="try"><svg id="ls-t" aria-hidden="true"><path class="tk"/><path class="pre"/><path class="run"/><path class="aim"/><circle class="ball" r="15"/></svg><div class="grab" id="grab" tabindex="0" role="slider" aria-label="Aim with the arrow keys, throw with Enter" aria-valuemin="12" aria-valuemax="75" aria-valuenow="45"></div></div>
-        <fieldset data-s="check" hidden><legend class="ls-q">At the very top, how fast does it go along?</legend><label><input type="radio" name="ls-c"><i></i>Half as fast</label><label class="ok"><input type="radio" name="ls-c"><i></i>As fast as when thrown</label><label><input type="radio" name="ls-c"><i></i>Not at all</label></fieldset>
-        <div data-s="exam" hidden><p class="ls-p">6 questions, 10 minutes</p><div class="ls-x"><b id="ls-x">83%</b><span id="ls-y">Passed</span></div><div class="ls-b" id="ls-b"><i></i><span>60% to pass</span></div><ul id="ls-o" aria-hidden="true"><li></li><li></li><li></li><li class="no"></li><li></li><li></li></ul></div>
-        <div data-s="battle" hidden>
-          <fieldset><legend class="ls-q">Which angle goes furthest?</legend><div class="gm-a"><label><input type="radio" name="ls-g"><i></i>30°</label><label class="ok"><input type="radio" name="ls-g"><i></i>45°</label><label><input type="radio" name="ls-g"><i></i>60°</label></div></fieldset>
-          <div class="gm-p"><b>You</b><b>6,000</b><u></u></div><div class="gm-p lin"><b>Lin</b><b>6,000</b><u></u></div>
-          <span class="face you" data-face="you"><img src="/assets/landing/mascot.webp" width="1231" height="889" alt="You, as an astronaut" loading="lazy"><svg class="hat" viewBox="0 0 200 112" aria-hidden="true"><path class="br" d="M4 70C12 58 28 66 46 73 80 85 120 85 154 73 172 66 188 58 196 70 192 95 150 110 100 110S8 95 4 70Z"/><path class="cr" d="M48 80C50 44 57 15 76 11 87 9 92 20 100 20S113 9 124 11C143 15 150 44 152 80 128 93 72 93 48 80Z"/><path class="bd" d="M49 63C74 77 126 77 151 63L152 80C128 93 72 93 48 80Z"/><path class="sh" d="M66 54C67 38 71 26 78 23"/></svg></span>
-          <svg id="ls-g" aria-hidden="true"><path/><circle r="15"/></svg>
-        </div>
-        <span class="face" data-face="learn"><img src="/assets/landing/mascot.webp" width="1231" height="889" alt="The Spacebar mascot" loading="lazy"><svg class="hat" viewBox="0 0 200 112" aria-hidden="true"><path class="br" d="M4 70C12 58 28 66 46 73 80 85 120 85 154 73 172 66 188 58 196 70 192 95 150 110 100 110S8 95 4 70Z"/><path class="cr" d="M48 80C50 44 57 15 76 11 87 9 92 20 100 20S113 9 124 11C143 15 150 44 152 80 128 93 72 93 48 80Z"/><path class="bd" d="M49 63C74 77 126 77 151 63L152 80C128 93 72 93 48 80Z"/><path class="sh" d="M66 54C67 38 71 26 78 23"/></svg></span>
+    </div>
+  </div>
+  <div class="learn" id="learn" data-stop="Learn" data-at="0">
+    <div class="learn-pin">
+      <h2 class="big">Learn from a PDF</h2>
+      <div class="orbit" id="orbit">
+    <span class="face" data-face="learn"><img src="/assets/landing/mascot.webp" width="1231" height="889" alt="The Spacebar mascot" loading="lazy"></span>
+    <article class="ob gl keycap" style="--x:-196px;--y:26px;--w:344px;--r:-3deg;--c:#93b0f0"><h3>Try</h3><svg class="arc" viewBox="0 0 320 150" aria-hidden="true"><path class="gr" d="M0 26H320M0 66H320M0 106H320"/><path class="un" d="M6 146Q160 -96 314 146z"/><path class="li" d="M6 146Q160 -96 314 146M0 146H320"/><circle cx="160" cy="25" r="13" opacity=".25"/><circle cx="160" cy="25" r="5.500"/></svg><dl><div><dt>Angle</dt><dd>45°</dd></div><div><dt>Speed</dt><dd>10 m/s</dd></div><div><dt>Distance</dt><dd>10.2 m</dd></div></dl></article>
+    <article class="ob gl keycap" style="--x:1152px;--y:10px;--w:362px;--r:2.5deg;--c:#8fcf8b"><h3>Check</h3><p>At the very top, how fast does it go along?</p><ul><li>Half as fast</li><li class="on">As fast as when thrown</li><li>Not at all</li></ul></article>
+    <article class="ob gl ex keycap" style="--x:1120px;--y:560px;--w:380px;--r:-2.5deg;--c:#f1cd75"><svg viewBox="0 0 100 100" role="img" aria-label="60% to pass"><circle cx="50" cy="50" r="45" opacity=".2"/><circle cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="60 100" transform="rotate(-90 50 50)"/><text x="50" y="58">60%</text></svg><div><h3>Pass the exam</h3><p>6 questions, 10 minutes</p></div></article>
+    <article class="ob gl bt keycap" id="battle" style="--x:-262px;--y:410px;--w:480px;--r:2deg;--c:#f08f78"><h3>Battle your class</h3><video id="bt-v" muted loop playsinline preload="none" poster="/assets/landing/duel.webp" aria-label="Class battle being played: a question and a quick draw at noon"></video></article>
+        <div class="lw" id="lw"><div class="ls" id="ls">
+        <nav class="ls-m" aria-label="Contents"><b class="ls-h">Contents</b><button type="button" class="c" data-i="0">Before we begin</button><button type="button" class="c" data-i="1">1 · Up and along</button><div><button type="button" data-i="1">Two movements at once</button><button type="button" data-i="2">See it happen</button><button type="button" data-i="3">Check yourself</button></div><button type="button" class="c" data-i="4">2 · The best angle</button><div><button type="button" data-i="4">Too flat, too steep</button><button type="button" data-i="5">Twice as fast</button></div></nav>
+        <div class="ls-pp" aria-hidden="true"><b id="ls-n">0%</b><span id="ls-s">Before we begin</span><i><s id="ls-b"></s></i></div>
+        <div class="ls-p"><div id="ls-p">
+          <section><p class="ls-top"><span>Physics</span><span>An example lesson</span></p><h4 class="h1">Throwing things</h4><p class="ld">Why does one throw go twice as far as another? By the end of this short lesson you can tell before the ball leaves your hand.</p><div class="ls-k"><p><b>2</b>chapters</p><p><b>2</b>things to try</p><p><b>1</b>exam at the end</p></div><div class="ls-bx"><h5>The plan</h5><ul><li><b>Up and along.</b> A throw is two movements at once.</li><li><b>The best angle.</b> Where 45° comes from, and when it is wrong.</li></ul></div></section>
+          <section class="ch"><div class="ls-ch"><small>Chapter 1</small><h4>Up and along</h4></div><h5 class="r">1.1 Two movements at once</h5><p>Throw a ball across a room. It does two things, and they don’t know about each other. It goes <b>along</b>, always at the same speed. And it goes <b>up</b>, slows down, stops, and falls.</p><div class="ls-bx ki"><small class="tag">Key idea</small><p>Along: the speed stays the same. Up: it changes by 9.81 m/s every second.</p></div></section>
+          <section><h5 class="r">1.2 See it happen</h5><p>This ball leaves with 10 m/s along and 14.7 m/s up. Move through its flight and watch the two speeds.</p><div class="ls-bx lab"><p class="hd"><small class="tag f">Try it</small><b>One throw, two speeds</b></p><label class="ls-a">Time <input type="range" id="ls-r" min="0" max="3" step=".05" value=".8"> <output id="ls-o" for="ls-r">0.8 s</output></label><svg class="ls-g" viewBox="0 0 600 236" aria-hidden="true"><path class="g" d="M40 125H580M40 50H580M220 20V200M400 20V200M580 20V200"/><path class="x" d="M40 12V200H580"/><path class="t" d="M40 200Q310 -131 580 200"/><circle id="ls-c" r="8"/><g><text x="30" y="205" text-anchor="end">0</text><text x="30" y="130" text-anchor="end">5</text><text x="30" y="55" text-anchor="end">10</text><text x="220" y="222" text-anchor="middle">1</text><text x="400" y="222" text-anchor="middle">2</text><text x="580" y="222" text-anchor="middle">3</text><text x="310" y="234" text-anchor="middle">Seconds</text></g></svg><div class="ls-k"><p><b>Speed along</b>10.0 m/s</p><p><b>Speed up</b><span id="ls-u"></span></p><p><b>Gone along</b><span id="ls-d"></span></p></div><p class="msg" id="ls-w"></p></div></section>
+          <section id="ls-q"><h5 class="r">1.3 Check yourself</h5><div class="ls-bx"><small>Question 1 of 3<br>Choose one</small><p><b>A ball is at the very top of its flight. How fast is it going along?</b></p><div role="group" aria-label="Your answer"><button type="button" class="ls-o" data-k="Gravity pulls down, not back. Along, nothing changes."><i></i>Half as fast</button><button type="button" class="ls-o" data-k=""><i></i>As fast as when it was thrown</button><button type="button" class="ls-o" data-k="It has stopped going up. It still goes along."><i></i>Not at all</button></div><div class="msg" id="ls-y" aria-live="polite" hidden></div><button type="button" class="ls-key" id="ls-v">Check answer</button></div></section>
+          <section class="ch"><div class="ls-ch"><small>Chapter 2</small><h4>The best angle</h4></div><h5 class="r">2.1 Too flat, too steep</h5><p>Throw flat and the ball is on the ground before it gets anywhere. Throw steep and it stays up for ages, right above your head.</p><div class="ls-e"><span class="math" data-tex="d = \frac{v^2 \sin 2\theta}{g}"></span></div><div class="ls-bx ki"><small class="tag">Key idea</small><p>45° goes the furthest. And two angles that add up to 90° land in the same place.</p></div></section>
+          <section><h5 class="r">2.2 Twice as fast</h5><p>The speed is squared. That matters more than the angle ever will.</p><table><tr><th>Speed</th><th>Distance at 45°</th></tr><tr><td>10 m/s</td><td>10 m</td></tr><tr><td>20 m/s</td><td>41 m</td></tr><tr><td>30 m/s</td><td>92 m</td></tr></table><div class="ls-bx real"><small class="tag">Real world</small><p>Air changes all of this. A shuttlecock leaves the racket faster than any tennis ball and still lands inside the court.</p></div><button type="button" class="ls-key" id="ls-z">Open the final exam</button></section>
+        </div></div>
+        <div class="ls-x" id="ls-x" inert><button type="button" class="ls-key g" id="ls-back">← Back to the lesson</button><small>Physics</small><h4 class="h1">Final exam</h4><p>Both chapters, six questions.</p><div class="ls-k"><p><b>6</b>questions</p><p><b>10</b>marks</p><p><b>10</b>minutes</p><p><b>60%</b>to pass</p></div><table><tr><th>Section</th><th>Covers</th><th>Marks</th></tr><tr><td>A</td><td>Up and along</td><td>5</td></tr><tr><td>B</td><td>The best angle</td><td>5</td></tr></table></div>
+      </div></div>
+        <canvas id="gen" aria-hidden="true"></canvas>
+        <div class="pdf" id="pdf" aria-hidden="true"><div class="sheet3"><b>Projectile motion</b><i></i><i></i><i></i><svg viewBox="0 0 130 50" aria-hidden="true"><path d="M4 46H126M4 46V4M4 46Q62 -34 120 46"/></svg><i></i><i></i><i></i><small>1 / 24</small></div></div>
+        <div class="askb" id="askb" aria-hidden="true"><div class="ask-f" id="ask-f"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h4"/></svg><span><b>throwing.pdf</b><small id="ask-p">0%</small></span><i></i></div><div class="ask-r"><span id="ask-t"></span><u id="ask-s"><svg viewBox="0 0 24 24"><path d="M12 19V5M5.500 11.500L12 5l6.500 6.500"/></svg></u></div></div>
       </div>
     </div>
   </div>
 </section>
 
-<section id="together" data-name="Together">
-  <i class="glow gold"></i>
-  <h2 class="big">Work together</h2>
-  <p class="sub">Same note, same time</p>
-  <div class="panes">
-    <article class="pane wide"><div class="pn-t"><h3>Share a note</h3><p>Choose who reads and who edits</p></div>
+<!-- 4. Draw: a camera flies over one big board, and lands on the app's own canvas -->
+<section class="draw" id="draw" data-name="Draw" data-stop="Draw it" data-at="0,.3,.54,.77,1">
+  <div class="fly" id="fly">
+    <div class="world" id="world">
+      <svg class="route" viewBox="0 0 6000 2000" aria-hidden="true"><path d="M380 860C620 1240 700 1590 960 1500S1010 1180 1270 1250"/><path d="M2560 1480C2860 1720 3040 1500 2960 1200S2700 780 2960 640 3040 560 3120 560"/><path d="M4330 700C4600 960 4760 640 4620 520S4340 760 4560 1080 4760 1260 4880 1290"/></svg>
+      <div class="st s0"><h2 aria-label="Draw it."><svg viewBox="0 0 1160 520" aria-hidden="true"><defs><mask id="ink"><path class="scr" d="M-60 60L1220 20-40 130 1230 90-50 205 1230 165-40 280 1220 240-50 355 1230 315-40 430 1230 390-40 500"/></mask></defs><g class="dt"><text x="0" y="430" textLength="1160" lengthAdjust="spacingAndGlyphs" class="ot">DRAW IT.</text><text x="0" y="430" textLength="1160" lengthAdjust="spacingAndGlyphs" class="fl" mask="url(#ink)">DRAW IT.</text></g></svg></h2></div>
+      <div class="st s1"><h3>Stick it. Circle it. Point at it.</h3><div class="art">
+        <div class="sk a">Ask Dara about the oven delivery</div><div class="sk b">Window sign: big, blue, readable from the bus</div><div class="sk c">Free bun for the first 50</div>
+        <svg viewBox="0 0 600 440" aria-hidden="true"><path class="p1" pathLength="1" d="M322 40C420-6 588 10 592 116S520 246 408 236 268 170 282 104 340 40 388 32"/><path class="p2" pathLength="1" d="M300 218C270 250 236 262 206 286M246 288L200 290 214 246"/><path class="p3" pathLength="1" d="M322 388L520 380"/></svg></div></div>
+      <div class="st s2"><h3>Say what leads to what.</h3><div class="art fl-a"><div class="ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.900 6.100L20 11l-6.100 1.900L12 19l-1.900-6.100L4 11l6.100-1.900z" fill="currentColor" stroke="none"/></svg><span data-say="Check the soil. If it’s dry, water it. If not, wait a day."></span></div>
+        <svg viewBox="0 0 600 330" aria-hidden="true"><g class="ar"><path pathLength="1" d="M170 164H214"/><path pathLength="1" d="M352 164C400 164 372 62 418 62"/><path pathLength="1" d="M352 164C400 164 372 268 418 268"/><path pathLength="1" d="M500 306C500 334 86 340 86 212"/></g>
+        <g class="bx" style="--n:0"><rect x="4" y="122" width="166" height="84" rx="16" fill="#1971c2"/><text x="87" y="171">Check the soil</text></g><g class="bx" style="--n:1"><path d="M283 100L356 164 283 228 210 164z" fill="#6741d9"/><text x="283" y="171">Dry?</text></g><g class="bx" style="--n:2"><rect x="418" y="20" width="166" height="84" rx="16" fill="#2f9e44"/><text x="501" y="69">Water it</text></g><g class="bx" style="--n:3"><rect x="418" y="226" width="166" height="84" rx="16" fill="#e8590c"/><text x="501" y="275">Wait a day</text></g></svg></div></div>
+      <div class="st s3"><h3>Let the numbers talk.</h3><div class="art ch-a"><div class="bars" aria-hidden="true"><i style="--h:52;--k:#54a9ff"><b>12</b>Rent</i><i style="--h:84;--k:#ff8a4c"><b>19</b>Oven</i><i style="--h:24;--k:#8ce99a"><b>5</b>Paint</i><i style="--h:37;--k:#ffd43b"><b>8</b>Flour</i></div><table><tr><th>What</th><th>Who</th><th>By</th></tr><tr><td>Menu board</td><td>Lin</td><td>Friday</td></tr><tr><td>Test bake</td><td>Everyone</td><td>Sunday</td></tr></table></div></div>
+    </div>
+    <div class="land" id="land"><i class="glow gold"></i>
+      <div class="draw-c" id="board" role="group" aria-label="A canvas you can draw on"></div>
+      <div class="dw" id="dw" aria-hidden="true">
+        <svg class="dw-a" viewBox="0 0 1440 880" aria-hidden="true"><path class="ink gold" d="M150 236C260 196 500 190 536 262S430 372 300 366 96 330 118 268 210 214 330 208"/><path class="late" d="M842 134H896M884 122l14 12-14 12M1078 134H1132M1120 122l14 12-14 12"/><path class="ink blue" d="M418 640C470 700 520 700 566 660M542 652l26 6-6 26"/><g class="me"><path class="ink pen" d="M906 520C900 380 1010 300 1126 302S1334 400 1326 530 1240 700 1118 700 912 650 906 520"/><path class="ink pen blue" d="M1000 506C1002 420 1070 400 1144 404S1262 440 1258 520 1190 610 1118 608 998 590 1000 506"/><path class="late eyes" d="M1086 484v44M1174 484v44M1108 560q22 20 44 0"/><path class="ink pen gold" d="M906 560C800 610 770 670 850 690S1150 700 1290 610 1424 452 1326 474"/></g></svg>
+        <span class="cur" style="left:1040px;top:160px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l16 9-7 2-3 7z"/></svg><b>Lin</b></span>
+        <svg class="pencil" id="pencil" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 58l5-18L44 7l13 13-33 33z" fill="#ffc24a"/><path d="M6 58l5-18 13 13z" fill="#f6dfb4"/><path d="M6 58l2-7 5 5z" fill="#0e0e0e"/></svg>
+        <span class="face" data-face="draw"></span>
+      </div>
+      <button type="button" class="lp-btn big" id="board-go" hidden>Draw on it</button>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Present: through the title into the slides, with the phone in your hand -->
+<section class="show" id="present" data-name="Present">
+  <div class="zoom" id="zoom" data-stop="Present it"><canvas aria-hidden="true"></canvas></div>
+  <div class="show-in">
+    <div class="run" id="run" data-stop="Pages">
+      <div class="run-pin" id="run-pin"><div class="run-v" id="run-v"><div class="track" id="track"></div></div>
+      <div class="phone" role="group" aria-label="Phone remote"><div class="ph-s">
+        <div class="ph-bar" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 66 14"><path d="M1 13V9h3v4zM6 13V6.500h3V13zM11 13V4h3v9zM16 13V1h3v12z" fill="currentColor" stroke="none"/><rect x="38" y="1.500" width="23" height="11" rx="3.500" stroke-width="1.200"/><rect x="40" y="3.500" width="17" height="7" rx="1.800" fill="currentColor" stroke="none"/><path d="M63.500 5.500v3" stroke-width="1.800"/></svg></div>
+        <div class="rm">
+          <div class="rm-h"><img src="/logo.svg" alt="" width="44" height="30"><div><small>Presenting</small><b>What makes Spacebar so amazing</b></div></div>
+          <div class="cnt" id="ph-c">1 / 6</div>
+          <p class="sn" id="ph-n" aria-live="polite"></p>
+          <div class="rm-n"><button type="button" data-n="-1" aria-label="Previous slide"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="nx" data-n="1" aria-label="Next slide"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+        </div>
+      </div></div>
+      <div class="reel" id="reel" role="group" aria-label="Looks for your slides"></div></div>
+    </div>
+    <div class="wrap"><p class="send" id="send" data-stop="Send it" data-mid>Then send it as a <span class="nw"><b>link</b>,</span> a <span class="nw"><b>PDF</b>,</span> <b>Markdown</b> or a <span class="nw"><b>web page</b>.</span></p></div>
+  </div>
+</section>
+
+<!-- 6. Everything else. Each card plays by itself while you look at it -->
+<section class="crew" id="together" data-name="More">
+  <h2 class="lock" data-fx="tumble"><span class="ln">So much more.</span></h2>
+  <div class="cards more" id="crew">
+    <article class="card m-files" data-stop="Files" data-mid style="--c:#f0a987"><h3>Opens everything</h3>
+      <div class="cd-r mf"><ul class="mf-l" role="tablist" aria-label="Files"><li role="presentation"><button type="button" role="tab" data-f="sheet" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M4 14.5h16M10 5v14"/></svg><span>Opening month.xlsx</span></button></li><li role="presentation"><button type="button" role="tab" data-f="deck" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 5h17v11h-17zM12 16v4M8 20h8"/></svg><span>How a hive decides</span></button></li><li role="presentation"><button type="button" role="tab" data-f="board" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4"/></svg><span>The first month</span></button></li><li role="presentation"><button type="button" role="tab" data-f="gear" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg><span>Gearbox.stl</span></button></li><li role="presentation"><button type="button" role="tab" data-f="pdf" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h4"/></svg><span>Projectile motion.pdf</span></button></li><li role="presentation"><button type="button" role="tab" data-f="code" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 7L3.500 12l5 5M15.500 7l5 5-5 5"/></svg><span>orbit.py</span></button></li><li role="presentation"><button type="button" role="tab" data-f="map" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6.500-6 6.500-11a6.500 6.500 0 0 0-13 0c0 5 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.400"/></svg><span>Morning ride.gpx</span></button></li><li role="presentation"><button type="button" role="tab" data-f="sound" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 4v16M16 7.500v9M20 10.500v3"/></svg><span>Rain on the roof.mp3</span></button></li></ul><div class="mf-v" id="mf-v"></div></div>
+      <div class="mf-k" role="img" aria-label="DOCX, XLSX, PPTX, PDF, STEP, IGES, STL, OBJ, GLB, 3MF, DXF, PSD, HEIC, SVG, MP4, MP3, EPUB, IPYNB, GPX, CSV, ZIP"><div><b>DOCX</b><b>XLSX</b><b>PPTX</b><b>PDF</b><b>STEP</b><b>IGES</b><b>STL</b><b>OBJ</b><b>GLB</b><b>3MF</b><b>DXF</b><b>PSD</b><b>HEIC</b><b>SVG</b><b>MP4</b><b>MP3</b><b>EPUB</b><b>IPYNB</b><b>GPX</b><b>CSV</b><b>ZIP</b><b>DOCX</b><b>XLSX</b><b>PPTX</b><b>PDF</b><b>STEP</b><b>IGES</b><b>STL</b><b>OBJ</b><b>GLB</b><b>3MF</b><b>DXF</b><b>PSD</b><b>HEIC</b><b>SVG</b><b>MP4</b><b>MP3</b><b>EPUB</b><b>IPYNB</b><b>GPX</b><b>CSV</b><b>ZIP</b></div></div>
+    </article>
+    <article class="card m-share" data-stop="Share" data-mid style="--c:#e592b8"><h3>Share a note, or the whole project</h3>
       <div class="cd-r tw" id="tw">
+        <div class="tw-f" aria-hidden="true"><b>Kyoto</b><span class="on">A week in Kyoto</span><span>Packing list<i style="--k:#0c8599"></i></span><span>What it costs<i style="--k:#e8590c"></i></span><span>Map<i style="--k:#7048e8"></i></span></div>
         <div class="tw-n" id="tw-n" role="img" aria-label="A trip plan that Lin, Dara and Sam are writing in at the same time"></div>
         <div class="tw-p" id="tw-p" role="group" aria-label="Who can do what"></div>
       </div>
     </article>
-    <article class="pane tall"><div class="pn-t"><h3>Tasks</h3><p>A board, a list and a calendar</p></div>
+    <article class="card m-tpl" data-stop="Templates" data-mid style="--c:#a9c3f5"><h3>Start from a template</h3>
+      <div class="mt"><div class="mt-k" id="mt-k"></div><div class="cd-r mt-p" id="mt-p"></div></div>
+    </article>
+    <article class="card m-ask" style="--c:#c3aeea"><h3>Ask all your notes</h3>
+      <div class="cd-r ma" id="ma" role="img" aria-label="A question answered from three notes, with links to them"><p class="ma-q"></p><p class="ma-a"></p><div class="ma-s"><span>A week in Kyoto</span><span>Train times</span><span>Sam’s ideas</span></div></div>
+    </article>
+    <article class="card plan m-plan" data-stop="Tasks" data-mid style="--c:#c6db7e"><h3>Tasks</h3>
       <div class="cd-r pl-b" id="plan"></div>
     </article>
+    <article class="card m-s" data-stop="More" data-mid style="--c:#93b0f0"><h3>Turn a note into</h3><div class="cd-r mm tn" data-step="5" aria-hidden="true"><div class="tn-p"><i></i><i></i><i></i><i></i></div><svg class="tn-a" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg><div class="tn-o"><b>Slides</b><b>A lesson</b><b>A podcast</b><b>A poster</b><b>A video</b></div></div></article>
+    <article class="card m-s" style="--c:#8fcf8b"><h3>Teach it back</h3><div class="cd-r mm teach" data-step="5" aria-hidden="true"><img src="/assets/landing/mascot.webp" width="1231" height="889" alt="" loading="lazy"><p class="a">So why is it 45°?</p><p class="b">Half goes up, half goes along.</p><p class="a">Oh! I get it.</p><div class="th-r"><i></i><i></i><i></i><i></i><i></i></div></div></article>
+    <article class="card m-s" style="--c:#f1cd75"><h3>Tidy the mess</h3><div class="cd-r mm tidy" data-step="3" aria-hidden="true"><div class="ty-f"><b>Kitchen</b><b>Trips</b><b>Work</b></div><i style="--n:0">Soup</i><i style="--n:1">Train</i><i style="--n:2">Rent</i><i style="--n:3">Bread</i><i style="--n:4">Hotel</i><i style="--n:5">Tuesday</i></div></article>
+    <article class="card m-s" style="--c:#bda6e6"><h3>Go back in time</h3><div class="cd-r mm time" data-step="5" aria-hidden="true"><div class="tm-n"><b>Birthday list</b><p>A kite</p><p>Paint, the good one</p><p>Two tickets</p><p>A very big cake</p></div><div class="tm-b"><i></i></div><small></small></div></article>
+    <article class="card m-s" style="--c:#f08f78"><h3>Solved step by step</h3><div class="cd-r mm steps" data-step="4" aria-hidden="true"><p>3x + 5 = 20</p><p>3x = 15</p><p>x = 5</p></div></article>
+    <article class="card m-s" style="--c:#7ccfd0"><h3>Works offline</h3><div class="cd-r mm off" data-step="3" aria-hidden="true"><svg class="of-w" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 9a14 14 0 0 1 19 0M6 12.700a9 9 0 0 1 12 0M9.300 16.200a4 4 0 0 1 5.400 0M12 19.500h.01"/><path class="x" d="M4 4l16 16"/></svg><svg class="of-d" viewBox="0 0 120 60" aria-hidden="true"><rect x="6" y="6" width="66" height="42" rx="5"/><path d="M0 54h78"/><rect x="92" y="14" width="24" height="42" rx="5"/><path class="l" d="M16 17h38M16 26h46M16 35h26"/><path class="l" d="M98 26h12M98 33h12M98 40h7"/></svg></div></article>
   </div>
 </section>
 
-<section id="yours" data-name="Yours">
-  <h2 class="big">Make it yours</h2>
-  <p class="sub">Themes, views and sounds</p>
-  <div class="panes">
-    <article class="pane wide lk"><div class="pn-t"><h3>Themes</h3><div class="lk-l" id="lk" role="group" aria-label="Themes"><button type="button" data-l="studio" aria-pressed="true">Black and White</button><button type="button" data-l="reading-room" aria-pressed="false">Reading Room</button><button type="button" data-l="night-session" aria-pressed="false">Night Session</button><button type="button" data-l="pop-block" aria-pressed="false">Pop Block</button><button type="button" data-l="deep-lab" aria-pressed="false">Deep Lab</button><button type="button" data-l="clay" aria-pressed="false">Clay Play</button><button type="button" data-l="brass-works" aria-pressed="false">Brass Works</button><button type="button" data-l="heads-up" aria-pressed="false">Heads-Up</button><button type="button" data-l="orbit" aria-pressed="false">Orbit</button></div></div>
-      <div class="cd-r lk-w" id="lk-w"><img src="/assets/landing/l-studio.webp" width="1920" height="1200" alt="The same trip plan in the chosen theme" loading="lazy"></div>
-    </article>
-    <article class="pane mood" id="mood">
-      <canvas id="scene" aria-hidden="true"></canvas>
-      <div class="mood-in"><h3>Focus</h3><p>A view, a sound and a timer</p>
-      <div class="mood-t"><button type="button" class="snd" id="snd" aria-pressed="false" aria-label="Sound of this view"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="wv" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/></svg></button><button type="button" class="clock" id="clock" aria-label="Start the focus timer"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle cx="60" cy="60" r="54" id="ring" pathLength="1"/></svg><b id="time">25:00</b><span id="time-s">Start</span></button></div></div>
-      <div class="pets" id="pets" aria-hidden="true"></div>
-      <div class="scenes" id="scenes" role="group" aria-label="Backgrounds"></div>
-    </article>
+<!-- 7. The room: a theme for the notes, a view behind them, its sound and a timer. It changes while you look, until you pick one -->
+<section class="looks" id="yours" data-name="Yours" data-stop="Yours" data-at="0">
+  <div class="looks-in" id="mood">
+    <canvas id="far" aria-hidden="true"></canvas>
+    <div class="looks-l"><h2 class="lock" data-fx="rise"><span class="ln">Make it</span> <span class="ln">yours.</span></h2><div class="lk" id="lk" role="group" aria-label="Themes"></div></div>
+    <div class="lk-w" id="lk-w"><div class="lk-s" id="room"><canvas id="scene" aria-hidden="true"></canvas></div><canvas id="look" role="img" aria-label="The same trip plan in the chosen theme, with the chosen view behind it"></canvas><div class="lk-s"><div class="pets" id="pets" aria-hidden="true"></div><div class="mood-t"><button type="button" class="clock" id="clock" aria-label="Start the focus timer"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle cx="60" cy="60" r="54" id="ring" pathLength="1"/></svg><b id="time">25:00</b><span id="time-s">Start</span></button><button type="button" class="snd" id="snd" aria-pressed="false" aria-label="Sound of this view"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="wv" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/></svg></button></div></div></div>
+    <div class="scenes" id="scenes" role="group" aria-label="Views"></div>
   </div>
 </section>
 
-<section id="more" data-name="More">
-  <h2 class="mid">Also inside</h2>
-  <ul class="tiles"><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6.500h6l2 2.500h9V18.500h-17z"/></svg><span>Sort loose notes</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/></svg><span>Eight languages</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.500a4.500 4.500 0 0 1-.6-8.900 6 6 0 0 1 11.500 1.300 3.900 3.900 0 0 1-.9 7.600zM9 13.500l2.200 2.200 4-4"/></svg><span>Works offline</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900M4 4.500v4.200h4.200M12 8v4.300l3 1.800"/></svg><span>Go back in time</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v11h-9l-4 3.500v-3.500H4z"/></svg><span>Ask your notes</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 5.500h17v13h-17zM3.500 9.500h17M14 9.500v9"/></svg><span>A browser beside it</span></li></ul>
-</section>
-
-<section class="fin" id="start" data-name="Open">
-  <i class="glow blue"></i>
+<!-- 8. The way in -->
+<section class="fin" id="start" data-name="Open" data-stop="Open">
+  <i class="glow blue"><b></b><u></u></i>
   <span class="face" data-face="end"><img src="/assets/landing/mascot.webp" width="1231" height="889" alt="The Spacebar mascot" loading="lazy"></span>
   <div class="fin-t"><h2>Start as a guest</h2><a class="open" id="go" href="/projects">Open Spacebar</a></div>
 </section>
 </main>
 
-<footer class="foot"><nav aria-label="About Spacebar"><a href="/about">About</a><a href="/faq">Questions</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/credits">Credits</a></nav></footer>
+<canvas class="belt" id="belt" aria-hidden="true"></canvas>
+<footer class="lp-foot"><nav aria-label="About Spacebar"><a href="/about" style="--c:#93b0f0">About</a><a href="/faq" style="--c:#8fcf8b">Questions</a><a href="/privacy" style="--c:#f1cd75">Privacy</a><a href="/terms" style="--c:#f08f78">Terms</a><a href="/credits" style="--c:#bda6e6">Credits</a></nav></footer>
 </body>
 </html>

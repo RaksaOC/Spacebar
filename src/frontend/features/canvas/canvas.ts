@@ -30,6 +30,8 @@ export interface MountOpt {
   page?: { w: number; h: number };
   spell?: OptSpell | null;
   title?: string;
+  /** Nothing is painted behind the board: what the page has there shows through. */
+  clear?: boolean;
   onTitle?: ((a0: string) => void);
   onChange?: ((a0: any) => void);
   ai?: ((ask: any, now: string, signal: any) => any);
@@ -910,6 +912,7 @@ export interface KEYTOOLState {
       var d = DPR(); accent();
       ctx!.setTransform(d, 0, 0, d, 0, 0);
       if (PG) { var o1 = toScreen(0, 0); ctx!.clearRect(0, 0, W, H); ctx!.save(); ctx!.shadowColor = "rgba(0,0,0,.28)"; ctx!.shadowBlur = 26 * d; ctx!.shadowOffsetY = 6 * d; ctx!.fillStyle = board().bg; ctx!.fillRect(o1.x, o1.y, PG.w * view.z, PG.h * view.z); ctx!.restore(); ctx!.save(); ctx!.translate(o1.x, o1.y); ctx!.scale(view.z, view.z); backdrop(ctx); ctx!.restore(); }
+      else if (opt.clear) ctx!.clearRect(0, 0, W, H); /* the front page: what is behind shows through */
       else { ctx!.fillStyle = board().bg; ctx!.fillRect(0, 0, W, H); }
       if (!pv && !PG) drawGrid(ctx!);
       if (cellEd) placeCell();
