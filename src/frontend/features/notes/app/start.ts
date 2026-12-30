@@ -76,7 +76,7 @@ NotesApp.part(function (App) {
   new MutationObserver(function () { $$("#split .spt-note iframe").forEach(paneLook); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-look", "data-caps"] });
   /* what Settings shows and changes, under Notes */
   function pref(k: string, v?: unknown) {
-    var get = function () { return k === "spell" || k === "gram" ? spellOn(k) : k === "pairs" ? U[k] !== false : !!(U as Record<string, any>)[k]; }; if (v == null) return get();
+    var get = function () { return k === "spell" || k === "gram" || k === "deep" ? spellOn(k) : k === "pairs" ? U[k] !== false : !!(U as Record<string, any>)[k]; }; if (v == null) return get();
     (U as Record<string, unknown>)[k] = v; saveU(); if (k === "wide" || k === "hLine") { applyEdPrefs(); paintFoot(); } else if (k !== "pairs" && k !== "selcopy" && SPELL && SPELL.can) SPELL.set(v); return get();
   }
   if (App.tour) { var ts = document.createElement("script"); ts.src = "/features/tour/tour.js"; ts.onload = function () { HubTour.start(); }; document.head.appendChild(ts); }

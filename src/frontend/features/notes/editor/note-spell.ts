@@ -6,7 +6,7 @@
 interface NoteSpellMountOptions {
   ed: HTMLElement;
   toast: (msg: string, action?: string, fn?: () => void) => void;
-  on: () => { sp: boolean; gr: boolean };
+  on: () => { sp: boolean; gr: boolean; deep?: boolean };
   native: () => boolean;
   id: () => string;
   replace: (r: any, x: string) => void;
@@ -41,7 +41,46 @@ interface NoteSpellMountOptions {
     var left = need.length, one = function () { if (!--left) check(texts, done); }, ask = need.filter(function (t) { var f = flying.get(t); if (f) f.push(one); else flying.set(t, [one]); return !f; }); if (!ask.length) return;
     var id = ++n, born = age; asks[id] = function (res) { if (known.size > 4000) known.clear(); var then: (() => void)[] = []; ask.forEach(function (t, i) { if (born === age) known.set(t, res[i]); then = then.concat(flying.get(t) || []); flying.delete(t); }); then.forEach(function (f) { f(); }); }; W.postMessage({ id: id, texts: ask });
   }
-  var skipKey = function (m: { g?: unknown; w?: string ; k?: string }, w: string) { return m.k + "|" + w.toLowerCase(); };
+  var skipKey = function (m: { g?: unknown; w?: string ; k?: string; r?: any[] }, w: string) { return m.k + "|" + w.toLowerCase() + (m.k === "Deep" ? ">" + (m.r || [])[0] : ""); };
+
+  /* ---------- the deeper check (viewers/tiny.js) ----------
+     A small model rereads finished sentences, one at a time. It takes about 250 MB while it runs, so it is let go when nothing was asked for a while */
+  type Mark = { s: number; e: number; g?: boolean; k: string; m: string; r: string[] };
+  var D: Worker | null = null, dUp = false, dBroke = false, deepKnown = new Map<string, Mark[]>(), todo: { t: string; done: () => void }[] = [], busy: { t: string; done: () => void } | null = null, idle: any = 0, dTold: ((ok: boolean) => void) | null = null;
+  function deepStop(bad?: boolean) { clearTimeout(idle); if (D) D.terminate(); D = null; dUp = false; dBroke = !!bad; busy = null; if (bad) todo = []; var f = dTold; dTold = null; if (f && bad) f(false); }
+  function deepStart() {
+    if (D || dBroke) return; try { D = new Worker("/viewers/tiny.js", { type: "module" }); } catch (e) { return deepStop(true); }
+    D.onerror = function () { deepStop(true); };
+    D.onmessage = function (e) {
+      var d = e.data; if (d.fail) return deepStop(true); if (d.ready) { dUp = true; var f = dTold; dTold = null; if (f) f(true); return deepNext(); }
+      var b = busy; busy = null; if (b) { if (deepKnown.size > 3000) deepKnown.clear(); deepKnown.set(b.t, d.res); b.done(); } deepNext();
+    };
+  }
+  function deepNext() {
+    clearTimeout(idle); if (busy) return; while (todo.length && deepKnown.has(todo[0].t)) todo.shift()!.done();
+    if (!todo.length) { if (D && dUp) idle = setTimeout(function () { deepStop(); }, 180000); return; }
+    if (!D) return deepStart(); if (dUp) { busy = todo.shift()!; D.postMessage({ id: 0, text: busy.t }); }
+  }
+  function english(x: string) { return (x.match(/\b(?:the|and|is|are|was|were|to|of|that|this|these|it|its|they|their|he|she|his|her|we|our|you|your|i|have|has|had|my|for|because|with|not|can|will|would|should|from|be|by|at|people|more|when|which|who|what|there|some|do|does|make|very|if|but|as|or|than|also)\b/gi) || []).length / x.split(/\s+/).length >= 0.15; }
+  /* the finished English sentences of a paragraph: not a heading, a link, code, or the line still being written */
+  function sentences(t: string) {
+    var out: { t: string; s: number }[] = [], re = /[^\n]*?[.!?]+["')\u201d\u2019]*(?=\s|$)/g, m: RegExpExecArray | null, from = -1;
+    while ((m = re.exec(t))) {
+      if (!m[0]) { re.lastIndex++; continue; } if (from < 0 || t.slice(from, m.index).indexOf("\n") >= 0) from = m.index; var end = m.index + m[0].length;
+      if (/(?:\b(?:e\.g|i\.e|etc|vs|Dr|Mrs?|Ms|Prof|St|Fig|No|approx)|\b[A-Z])\.$/.test(m[0]) && /^[^\S\n]+\S/.test(t.slice(end))) continue;
+      var raw = t.slice(from, end), s = from + raw.search(/\S/), x = raw.trim(); from = end;
+      if (x.split(/\s+/).length > 3 && !/[\ufffc@\\_{}=<>|]|https?:|www\./.test(x) && english(x)) out.push({ t: x, s: s });
+    }
+    return out;
+  }
+  /* the model's marks beside the rules' own. On the same words the mark stays the rules' (so it can go in the dictionary) with the model's word first; where they only overlap, the model has read the whole sentence */
+  function joined(t: string, own: Mark[]) {
+    var mine = new Set(get(WORDS).map(function (w) { return String(w).toLowerCase(); })), deep: Mark[] = [];
+    sentences(t).forEach(function (q) { (deepKnown.get(q.t) || []).forEach(function (m) { var w = q.t.slice(m.s, m.e), r = m.r[0].toLowerCase().split(/\s+/); if (!w.toLowerCase().split(/\s+/).some(function (x) { return mine.has(x) && r.indexOf(x) < 0; })) deep.push(Object.assign({}, m, { s: m.s + q.s, e: m.e + q.s })); }); });
+    if (!deep.length) return own;
+    return own.filter(function (o) { return !deep.some(function (d) { return d.s < o.e && d.e > o.s && !(d.s === o.s && d.e === o.e); }); }).map(function (o) { var d = deep.filter(function (d) { return d.s === o.s && d.e === o.e; })[0]; return d ? Object.assign({}, o, { r: d.r.concat(o.r.filter(function (x) { return x !== d.r[0]; })).slice(0, 3) }) : o; })
+      .concat(deep.filter(function (d) { return !own.some(function (o) { return d.s === o.s && d.e === o.e; }); }));
+  }
 
   function around(t: string, s: number, e: number, p?: string, q?: string) { return [((p || "\u0002") + "\n" + t.slice(0, s)).slice(-NEAR), (t.slice(e) + "\n" + (q || "\u0003")).slice(0, NEAR)]; }
 
@@ -64,7 +103,7 @@ interface NoteSpellMountOptions {
   }
 
   function mount(o: NoteSpellMountOptions) {
-    var ed = o.ed, hits: { b: any; m: any ; w?: string; r?: any; c?: string[] }[] = [], t: number | NodeJS.Timeout = 0, run = 0, typing = false, typed = 0, rest: number | NodeJS.Timeout = 0, waiting = false, on = function () { return can ? o.on() : { sp: false, gr: false }; }, any = function () { var x = on(); return x.sp || x.gr; };
+    var ed = o.ed, hits: { b: any; m: any ; w?: string; r?: any; c?: string[] }[] = [], t: number | NodeJS.Timeout = 0, run = 0, typing = false, typed = 0, rest: number | NodeJS.Timeout = 0, waiting = false, on = function () { return can ? o.on() : { sp: false, gr: false }; }, any = function () { var x = on(); return x.sp || x.gr; }, deep = function () { var x = on(); return !!(x.gr && x.deep); };
     function ignored() {
       var all = new Set(get(SKIP)), id = o.id(), list: string[][] = get(ONCE), moved = false, mine = list.filter(function (x) { return x[0] === id; });
       return { has: function (m: { g?: unknown; k?: string }, w: string, c: string[]) {
@@ -94,15 +133,22 @@ interface NoteSpellMountOptions {
     }
     function clear() { hits = []; if (can) { CSS.highlights.delete("nt-sp"); CSS.highlights.delete("nt-gr"); } }
     function refresh() {
-      clearTimeout(t); t = 0; boxes(); if (!any()) { clear(); known.clear(); if (W) stop(); return; } if (!ed.isContentEditable || !ed.isConnected) return clear();
+      clearTimeout(t); t = 0; boxes(); if (!deep()) { todo = []; if (D) deepStop(); } if (!any()) { clear(); known.clear(); if (W) stop(); return; } if (!ed.isContentEditable || !ed.isConnected) return clear();
       var l = blocks(); if (!l.length) return clear(); if (!W) { if (broke) return; start(); } if (!up) { if (!waiting) { waiting = true; wake.push(function (ok) { waiting = false; if (ok) refresh(); }); } return; }
       /* where you write first, then what is on screen, a few at a time. What was found before stays until its paragraph is read again, unless that word has changed */
-      var me = ++run, i = 0, new1: typeof hits = [], H = innerHeight, at = getSelection()!.anchorNode, read = new Set(), shown = 0, was = hits.filter(function (h) { return h.r && h.r.startContainer.isConnected && h.r.toString().replace(/[\u00a0\u200b]/g, " ") === h.w; }), order = l.map(function (b) { var r = b.el.getBoundingClientRect(); return [b.n.indexOf(at) >= 0 ? -1 : r.bottom < 0 ? -r.bottom : r.top > H ? r.top - H : 0, b]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
+      var me = ++run, far = deep(), i = 0, new1: typeof hits = [], H = innerHeight, at = getSelection()!.anchorNode, read = new Set(), shown = 0, was = hits.filter(function (h) { return h.r && h.r.startContainer.isConnected && h.r.toString().replace(/[\u00a0\u200b]/g, " ") === h.w; }), order = l.map(function (b) { var r = b.el.getBoundingClientRect(); return [b.n.indexOf(at) >= 0 ? -1 : r.bottom < 0 ? -r.bottom : r.top > H ? r.top - H : 0, b]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
       (function step() {
-        if (me !== run) return; var part = order.slice(i, i += 8); if (!part.length) return; var last = i >= order.length;
-        check(part.map(function (b) { return b.t; }), function (res) { if (me !== run) return; part.forEach(function (b, k) { read.add(b.el); res[k].forEach(function (m) { new1.push({ b: b, m: m }); }); });
+        if (me !== run) return; var part = order.slice(i, i += 8); if (!part.length) return far ? deeper(me, order) : undefined; var last = i >= order.length;
+        check(part.map(function (b) { return b.t; }), function (res) { if (me !== run) return; part.forEach(function (b, k) { read.add(b.el); (far ? joined(b.t, res[k]) : res[k]).forEach(function (m) { new1.push({ b: b, m: m }); }); });
           if (last || Date.now() - shown > 150) { shown = Date.now(); hits = last ? new1 : new1.concat(was.filter(function (h) { return !read.has(h.b.el); })); paint(); } step(); });
       })();
+    }
+    /* what is on screen or near it, from where you write outwards: a long note isn't read to its end by itself */
+    function deeper(me: number, order: any[]) {
+      todo = []; order.forEach(function (b) { var r = b.el.getBoundingClientRect(); if (r.bottom < -innerHeight || r.top > 2 * innerHeight) return; sentences(b.t).forEach(function (q) {
+        if (!deepKnown.has(q.t)) todo.push({ t: q.t, done: function () { if (me !== run || !deep() || !b.el.isConnected || !deepKnown.get(q.t)!.length || !known.has(b.t)) return; hits = hits.filter(function (h) { return h.b !== b; }).concat(joined(b.t, known.get(b.t)).map(function (m) { return { b: b, m: m }; })); paint(); } });
+      }); });
+      deepNext();
     }
     function paint() {
       var set = on(), skip = ignored(), sel = getSelection(), c = sel!.rangeCount && sel!.isCollapsed && ed.contains(sel!.anchorNode) ? sel : null, sp: any[] = [], gr: any[] = [];
@@ -178,10 +224,11 @@ interface NoteSpellMountOptions {
       ed = e; run++; clear(); ed.spellcheck = !can || !!o.native(); ed.addEventListener("click", clicked); ed.addEventListener("input", typedIn); if (!can) return;
       watch!.disconnect(); watch!.observe(ed, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["contenteditable"] }); if (any()) { early(); soon(up ? 60 : 300); }
     }
-    at(ed);
+    at(ed); var rolled: any = 0; if (can) addEventListener("scroll", function () { if (deep()) { clearTimeout(rolled); rolled = setTimeout(function () { if (deep() && !typing) refresh(); }, 700); } }, { capture: true, passive: true });
     addEventListener("storage", function (e) { if (e.key === WORDS || e.key === SKIP || e.key === ONCE) { known.clear(); words(); soon(); } });
     /* the browser's own checker rests while ours is there */
     function set(told: any) {
+      if (told && deep() && !dUp) { dBroke = false; dTold = function (ok) { o.toast(ok ? "The deeper check is ready." : "The deeper check couldn\u2019t load. Try again later."); }; deepStart(); }
       ed.spellcheck = !can || !!o.native(); if (!any()) return refresh(); if (W && up) return refresh();
       if (told) { broke = false; if (!navigator.onLine) o.toast("The first time, this needs the internet."); wake.push(function (ok: any) { if (!ok) o.toast("The checker couldn\u2019t load. Try again later."); }); refresh(); } else soon(1500);
     }
