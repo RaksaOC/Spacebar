@@ -2,7 +2,7 @@ import { currentAdmin } from "@/backend/admin/admin";
 import { adminView } from "@/backend/admin/admin-data";
 import { json, limit } from "@/backend/core/guard";
 
-/* GET ?view=overview|users|user|notes|ai|requests|storage|limits|log &days=7|30|90 &tz=<minutes ahead of UTC>: the numbers for one page of the admin panel. */
+/* GET ?view=overview|users|user|notes|ai|requests|storage|spelling|limits|log &days=7|30|90 &tz=<minutes ahead of UTC>: the numbers for one page of the admin panel. */
 export const dynamic = "force-dynamic";
 export function GET(req: Request): Response {
   const slow = limit(req, "admin-get", 120, 60_000, { ip: true }); if (slow) return slow;

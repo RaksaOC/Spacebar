@@ -33,6 +33,9 @@ declare module "harper.js" {
     constructor(options: { binary: BinaryModule; dialect?: number });
     setup(): Promise<void>;
     lint(text: string, options?: { language?: "plaintext" | "markdown" }): Promise<Lint[]>;
+    organizedLints(text: string, options?: { language?: "plaintext" | "markdown" }): Promise<Record<string, Lint[]>>;
+    getDefaultLintConfig(): Promise<Record<string, boolean | null>>;
+    setLintConfig(rules: Record<string, boolean | null>): Promise<void>;
     clearWords(): Promise<void>;
     importWords(words: string[]): Promise<void>;
   }
