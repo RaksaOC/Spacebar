@@ -168,7 +168,7 @@ async function sample(doc: DocState) { let s = ""; for (const p of doc.pages.sli
 /** a copy of the PDF whose Khmer reads as it looks; the same bytes when it has none, or when it already does */
 export async function readable(bytes: Uint8Array): Promise<Uint8Array> {
   let doc: DocState; try { doc = await C.load(bytes); } catch { return bytes; } if ((doc.trailer as any).Encrypt) return bytes;
-  const info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer); if (by instanceof C.St && /Skia|Google|LibreOffice/.test(latin(by.b).replace(/\0/g, "")) && /ActualText/.test(await sample(doc))) return bytes;
+  const info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer); if (by instanceof C.St && /Skia|Google|LibreOffice|Spacebar/.test(latin(by.b).replace(/\0/g, "")) && /ActualText/.test(await sample(doc))) return bytes;
   const had = new Map<any, Face>(), words = new Map<any, Font>(), forms = new Set<any>(); let changed = false;
   const inner = async (res: any, deep: number): Promise<void> => { const X: any = res && doc.get(res.XObject); for (const k in X || {}) { const f: any = doc.get(X[k]); if (!(f instanceof C.Sm) || forms.has(f) || !C.is((f.d as any).Subtype, "Form")) continue; forms.add(f); const r: any = doc.get((f.d as any).Resources) || res, b = await ours(doc, r, had, words) && await C.open(doc, f), t = b && await mend(doc, latin(b), r, had, words); if (t) { f.s = C.bytesOf(t); delete (f.d as any).Filter; delete (f.d as any).DecodeParms; changed = true; } if (deep < 6) await inner(r, deep + 1); } };
   try {
