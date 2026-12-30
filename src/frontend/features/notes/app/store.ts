@@ -87,7 +87,7 @@ NotesApp.part(function (App) {
   var lost: Record<string, boolean> = {};
   function full() { toast("Spacebar is out of room. Delete some images or old notes, or download a backup."); }
   /* tries again what didn't fit, and says whether something still doesn't */
-  function unsaved() { Object.keys(lost).forEach(function (id) { if (!App.N[id] || jset(PFX + id, App.N[id])) delete lost[id]; }); return !!Object.keys(lost).length; }
+  function unsaved() { Object.keys(lost).forEach(function (id) { if (!App.N[id] || jset(PFX + id, App.N[id])) delete lost[id]; }); return !!Object.keys(lost).length || StudyHubSync.unsent(); }
   function dropNote(id: string) { LS.removeItem(PFX + id); LS.removeItem(HPFX + id); LS.removeItem(DPFX + id); LS.removeItem("hub-cards-" + id); if (App.N[id] && App.N[id].kind === "lesson") LessonStore.drop(id); if (App.N[id] && App.N[id].kind === "tasks") TaskStore.drop(id); if (App.N[id] && App.N[id].kind === "sheet") SheetStore.drop(id); delete App.N[id]; delete txtCache[id]; unsaved(); }
   var txtCache: Record<string, { u: any; h: number; t: string }> = {};
   function noteText(n: AiBox) { var c = txtCache[n.id]; if (c && c.u === n.updated && c.h === n.html.length) return c.t; var t = n.kind === "canvas" && n.boards && n.boards[boardId(n)] ? NoteCanvas.textOf(n.boards[boardId(n)]) : textOf(n.html as any); txtCache[n.id] = { u: n.updated, h: n.html.length, t: t }; return t; }

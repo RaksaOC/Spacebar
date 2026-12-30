@@ -59,8 +59,10 @@ NotesApp.part(function (App) {
 
   /* ================================================================ version history */
   function versions(id: string) { var h; try { h = JSON.parse(StudyHubSync.whole(LS.getItem(HPFX + id)!)!); } catch (e) {} return Array.isArray(h) ? h : []; }
+  var asked: Record<string, number> = {};
   function snapshot(n: Note, force: boolean, label?: boolean) {
-    if (StudyHubSync.missed(HPFX + n.id)) return; /* its versions are in the account only: writing here would replace them */
+    /* its versions are in the account only, and writing here would replace them: they come first */
+    if (StudyHubSync.missed(HPFX + n.id)) { if (Date.now() - (asked[n.id] || 0) < 60e3) return; asked[n.id] = Date.now(); var was = Object.assign({}, n); StudyHubSync.bring(HPFX + n.id).then(function (ok) { if (ok) snapshot(was, force, label); }); return; }
     var h = versions(n.id), s;
     var last = h[0], now = Date.now();
     if (!n.html && !n.title) return;
@@ -71,8 +73,8 @@ NotesApp.part(function (App) {
     while ((s = StudyHubSync.slim(JSON.stringify(h)))!.length > 1.5e6 && h.length > 1) h.pop();
     try { LS.setItem(HPFX + n.id, s!); } catch (e) {}
   }
-  function showHistory() {
-    if (!App.cur) return; if (isLesson()) return LessonStudio.history(App.cur); save();
+  function showHistory(): void {
+    if (!App.cur) return; var id = App.cur.id; if (StudyHubSync.missed(HPFX + id)) { StudyHubSync.bring(HPFX + id).then(function (ok) { if (!ok) toast("Older versions couldn\u2019t be read. Check your connection."); else if (App.cur && App.cur.id === id) showHistory(); }); return; } if (isLesson()) return LessonStudio.history(App.cur); save();
     /* newest first; the note as it is now comes on top */
     var h = versions(App.cur.id), me = App.cur; if (!h.length || h[0].html !== App.cur.html || h[0].title !== App.cur.title) h = [{ t: Math.max(App.cur.updated, h.length ? h[0].t + 1000 : 0), title: App.cur.title, html: App.cur.html, free: App.cur.free }].concat(h); h[0] = Object.assign({ now: 1 }, h[0]); h = h.filter(function (v, i) { return !i || textOf(v.html) || /<(img|table|div)/.test(v.html); });
     var d = el("dialog", "dlg hist-dlg"), n = h.length, any = textOf(h[0].html) || h.length > 1;

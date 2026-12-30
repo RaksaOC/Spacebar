@@ -2760,7 +2760,13 @@ declare global {
     local: boolean;
     slim: (s: string) => string | null;
     whole: (s: string) => string | null;
+    /** Only in the account: it didn't fit in this browser, and this page hasn't asked for it. */
     missed: (k: string) => boolean;
+    /** Asks the account for it. Answers whether it came. */
+    bring: (k: string) => Promise<boolean>;
+    /** Something this page holds is not in the account yet, and would be gone with the page. */
+    unsent: () => boolean;
+    held: () => Record<string, { v: string; t: number; d: number }>;
     again: () => Promise<void>;
     /** Where syncing is: when it last worked, how many changes still have to go up, and whether it is busy. The event "hub-sync" says when that changes. */
     state: () => { when: number; waiting: number; busy: boolean };

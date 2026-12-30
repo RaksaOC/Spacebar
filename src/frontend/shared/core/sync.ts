@@ -10,7 +10,9 @@
    - The first sync after signing in merges: what's only here goes up, what's only in the account comes down.
    - Signing out removes this device's copy (it stays in the account), so the next person here starts clean.
    - A browser gives a site about 5 million characters. A note's old versions repeat its pictures, so each picture is kept once in them
-     (slim). When it is full all the same, old versions make way for notes, and what didn't fit is remembered (sync:missed) and asked for again.
+     (slim). When it is full all the same, old versions that are safe in the account make way, and are asked for when someone looks at them (bring).
+     Still full, and signed in: what doesn't fit is held by the page (held) and sent to the account at once. Its key stays with nothing in it (a stub),
+     so every page still finds it, knows that it is only in the account (sync:missed), and asks for it. Reading and writing localStorage work as always.
    - Never synced: read-aloud's own Gemini key, the running focus timer, and this file's bookkeeping (sync:*). */
 import type { User } from "@/models/account.ts";
 (function () {
@@ -19,24 +21,30 @@ import type { User } from "@/models/account.ts";
   var META = "sync:meta", DIRTY = "sync:dirty", USER = "sync:user", SINCE = "sync:since", WHEN = "sync:when", MISS = "sync:missed", SLIM = "sync:slim";
   var SKIP = /^sync:|^hub-focus-run|^hub-web-|gemini-key|token|secret|password/i;
   var API = "/api/", api = window.StudyHubSync = { push: function (k?) { return push(k); }, pull: function () { return pull(); }, user: function () { return user; }, first: function () { return first; }, hook: null,
-    slim: function (s) { return slim(s); }, whole: function (s) { return whole(s); }, missed: function (k) { return !!(jget(MISS, {}) as Record<string, unknown>)[k]; } } as StudyHubSyncApi;
+    slim: function (s) { return slim(s); }, whole: function (s) { return whole(s); }, missed: function (k) { return !held[k] && !!(jget(MISS, {}) as Record<string, unknown>)[k]; },
+    bring: function (k) { return bring(k); }, unsent: function () { return Object.keys(held).some(function (k) { return held[k].d; }); }, held: function () { return held; } } as StudyHubSyncApi;
   api.local = false; try { api.local = !!window.top!.spacebarDesktop!.local; } catch (e) { /* a browser, or inside another site */ }
 
   function rd(k: string) { return raw.get.call(LS, k); }
   function jget<T = any>(k: string, d: NoInfer<T>) { try { var v = JSON.parse(rd(k)!); return v == null ? d : v; } catch (e) { return d; } }
   function jset(k: string, v: unknown) { try { raw.set.call(LS, k, JSON.stringify(v)); } catch (e) {} }
   var user = jget(USER, null);
+  /* what doesn't fit here: value, stamp, and whether the account still has to get it. The page around a panel of the split view shares its own */
+  var held: Record<string, { v: string; t: number; d: number }> = Object.create(null);
+  if (user) try { if (window.parent !== window) { var up = (window.parent as unknown as { StudyHubSync: StudyHubSyncApi }).StudyHubSync.held(); Object.keys(up).forEach(function (k) { held[k] = { v: up[k].v, t: up[k].t, d: 0 }; }); } } catch (e) { /* on its own, or inside another site */ }
+  function stub(k: string) { return rd(k) === "" && (/^hub-(note|deck)-/.test(k) || !!jget(MISS, {})[k]); }
+  function at(k: string) { return held[k] ? held[k].v : stub(k) ? null : rd(k); }
+  function stamp(k: string, meta: Record<string, number>) { return held[k] ? held[k].t : stub(k) ? 0 : meta[k] || 0; }
   /* a note's old versions (text of a JSON list, newest first): every picture stays where it comes first, and is a short name after that */
   var OLD = /^hub-notehist-/, PIC = /data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+\/=]{200,}/g;
   function nameOf(s: string) { var a = 0xdeadbeef, b = 0x41c6ce57, i, c; for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return "data:,=" + (a >>> 0).toString(36) + "." + (b >>> 0).toString(36) + "." + s.length.toString(36) + ";"; }
   function whole(s: string) { if (!s || s.indexOf("data:,=") < 0) return s; var by: Record<string, string> = {}; (s.match(PIC) || []).forEach(function (p) { by[nameOf(p)] = p; }); return s.replace(/data:,=[a-z0-9]+\.[a-z0-9]+\.[a-z0-9]+;/g, function (n) { return by[n] || n; }); }
   function slim(s: string | null) { if (!s) return s; var had: Record<string, number> = {}; return whole(s).replace(PIC, function (p) { var n = nameOf(p); if (had[n]) return n; had[n] = 1; return p; }); }
-  var all = false, told = false; /* all: ask for everything once, not only what is new */
+  var all = false, told: Record<string, number> = {}; /* all: ask for everything once, not only what is new */
   if (rd(SLIM) !== "1") {
     keys().forEach(function (k) { if (!OLD.test(k)) return; var v = rd(k), s = slim(v); if (s !== v) try { raw.set.call(LS, k, s!); } catch (e) {} });
     try { raw.set.call(LS, SLIM, "1"); all = true; } catch (e) {}
   }
-  (function () { var m = jget(MISS, {}), n = Object.keys(m); if (n.some(function (k) { return !OLD.test(k); }) || (n.length && !(Date.now() - m[n[0]] < 864e5))) all = true; })();
   /* the first visit after the site's address changed: bring over what this browser saved at the old one (carry.ts) */
   if (!api.local && (location.hostname === "app.spacebar.chanraksa.com" || (window as any).HUB_CARRY) && window.top === window.self && rd("sync:carried") !== "1") addEventListener("load", function () { var c = document.createElement("script"); c.src = "/shared/core/carry.js"; document.head.appendChild(c); });
 
@@ -44,26 +52,54 @@ import type { User } from "@/models/account.ts";
   /* notes: the version the server had when this page started changing one, so two sets of changes can be put together (note-live.ts) */
   var base: Record<string, { v: string; t: number }> = {}, quick = false, NOTE = /^hub-note-/;
   window.HUB_PAGE = (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20);
+  /* one old version that is safe in the account makes way, the biggest first */
+  function room(meta: Record<string, number>, dirty: Record<string, number>, miss: Record<string, number>) {
+    var k = user && keys().filter(function (x) { return OLD.test(x) && !dirty[x] && meta[x]; }).sort(function (a, b) { return rd(b)!.length - rd(a)!.length; })[0];
+    if (!k) return false; raw.rem.call(LS, k); delete meta[k]; miss[k] = Date.now(); return true;
+  }
+  /* write, making room when it is needed. Bookkeeping goes through here too: a change that isn't written down is never sent */
+  function put(k: string, v: string) {
+    try { raw.set.call(LS, k, v); return true; } catch (e) { if (OLD.test(k)) return false; }
+    var meta = jget(META, {}), dirty = jget(DIRTY, {}), miss = jget(MISS, {});
+    while (room(meta, dirty, miss)) { jset(META, meta); jset(MISS, miss); try { raw.set.call(LS, k, v); return true; } catch (e) { /* one more */ } }
+    return false;
+  }
+  function note(k: string, v: unknown) { if (!put(k, JSON.stringify(v))) jset(k, v); }
+  /* doesn't fit: this page holds it, and the account gets it */
+  function holdIt(k: string, v: string, t: number, d: number) {
+    held[k] = { v: v, t: t, d: d }; if (!OLD.test(k)) try { raw.set.call(LS, k, ""); } catch (e) { /* not even its name fits */ } else raw.rem.call(LS, k);
+    var meta = jget(META, {}), dirty = jget(DIRTY, {}), miss = jget(MISS, {}); if (meta[k]) { delete meta[k]; jset(META, meta); } if (dirty[k]) { delete dirty[k]; jset(DIRTY, dirty); } if (!miss[k]) { miss[k] = Date.now(); note(MISS, miss); }
+  }
+  /* it fits again */
+  function fits(k: string) {
+    var h = held[k], miss = jget(MISS, {}); if (miss[k]) { delete miss[k]; jset(MISS, miss); } if (!h) return; delete held[k];
+    var meta = jget(META, {}); meta[k] = h.t; note(META, meta); if (h.d) { var d = jget(DIRTY, {}); d[k] = 1; note(DIRTY, d); }
+  }
   function touch(k: string, was?: string | null) {
-    var meta = jget(META, {}), t = Date.now();
+    var meta = jget(META, {}), t = Date.now(), h = held[k];
+    if (h) { if (user && NOTE.test(k) && was && h.t && !h.d) base[k] = { v: was, t: h.t }; h.t = Math.max(t, h.t + 1); h.d = 1; later(); return said(); }
     if (user && NOTE.test(k) && was && meta[k] && !(jget(DIRTY, {}) as Record<string, unknown>)[k]) base[k] = { v: was, t: (meta as Record<string, any>)[k] };
     if ((meta as Record<string, any>)[k] >= t) t = (meta as Record<string, any>)[k] + 1;
-    (meta as Record<string, unknown>)[k] = t; jset(META, meta);
-    if (user) { var d = jget(DIRTY, {}); d[k] = 1; jset(DIRTY, d); later(); said(); }
+    (meta as Record<string, unknown>)[k] = t; note(META, meta);
+    if (user) { var d = jget(DIRTY, {}); if (!d[k]) { d[k] = 1; note(DIRTY, d); } later(); said(); }
   }
   P.setItem = function (k, v) {
     if (this !== LS) return raw.set.call(this, k, v);
     k = String(k); v = String(v);
-    var was = rd(k), same = was === v;
-    raw.set.call(this, k, v);
-    if (!same && !SKIP.test(k)) touch(k, was);
+    var was = at(k), same = was === v; if (same && held[k]) return;
+    if (SKIP.test(k)) { if (!put(k, v)) raw.set.call(this, k, v); return; }
+    if (put(k, v)) fits(k); else if (user) holdIt(k, v, held[k] ? held[k].t : jget(META, {})[k] || 0, held[k] ? held[k].d : jget(DIRTY, {})[k] || 0); else return raw.set.call(this, k, v); /* says that it is full */
+    if (!same) touch(k, was);
   };
+  P.getItem = function (k) { if (this === LS && held[k = String(k)]) return held[k].v; return raw.get.call(this, k); };
   P.removeItem = function (k) {
     if (this !== LS) return raw.rem.call(this, k);
     k = String(k);
-    var had = rd(k) !== null;
-    raw.rem.call(this, k);
-    if (had && !SKIP.test(k)) touch(k);
+    if (SKIP.test(k)) return raw.rem.call(this, k);
+    var miss = jget(MISS, {}), h = held[k], had = rd(k) !== null || h || miss[k];
+    raw.rem.call(this, k); delete held[k]; if (miss[k]) { delete miss[k]; jset(MISS, miss); }
+    if (h) { var meta = jget(META, {}); meta[k] = h.t; note(META, meta); }
+    if (had) touch(k);
   };
   P.clear = function () {
     if (this !== LS) return raw.clear.call(this);
@@ -80,24 +116,22 @@ import type { User } from "@/models/account.ts";
   function take(items: Record<string, any>) {
     var names = Object.keys(items || {}).filter(function (k) { return !SKIP.test(k); }), hook = api.hook, changed: string[] = [];
     if (hook && names.length) hook.before(names as any); /* what is being typed right now is saved first, so it counts */
-    var meta = jget(META, {}), dirty = jget(DIRTY, {}), miss = jget(MISS, {}), had = JSON.stringify(miss);
-    /* old versions that are safe in the account make way, the biggest first */
-    function room() { var k = keys().filter(function (x) { return OLD.test(x) && !dirty[x] && meta[x] && user; }).sort(function (a, b) { return rd(b)!.length - rd(a)!.length; })[0]; if (!k) return false; raw.rem.call(LS, k); delete (meta as Record<string, any>)[k]; miss[k] = Date.now(); return true; }
-    function fit(k: string, v: string) { for (;;) try { raw.set.call(LS, k, v); return true; } catch (e) { if (OLD.test(k) || !room()) return false; } }
+    var stamps = function (k: string, t: number) { var m = jget(META, {}); m[k] = t; note(META, m); }, found = function (k: string) { var m = jget(MISS, {}); if (m[k]) { delete m[k]; jset(MISS, m); } };
     names.sort(function (a, b) { return (OLD.test(a) as unknown as number) - (OLD.test(b) as unknown as number); }).forEach(function (k) {
-      var it = items[k], b = base[k], mine = rd(k);
-      if (it.t !== (meta as Record<string, unknown>)[k] && b && (dirty as Record<string, unknown>)[k] && it.v !== null && mine !== null && window.NoteMerge) {
-        if (it.t === b.t) return; var both = NoteMerge.note(b.v, mine, it.v); base[k] = { v: it.v, t: it.t }; (meta as Record<string, unknown>)[k] = Math.max(Date.now(), it.t + 1);
-        if (both !== mine) { if (fit(k, both)) changed.push(k); } return;
+      var it = items[k], b = base[k], mine = at(k), t = stamp(k, jget(META, {})), h = held[k];
+      if (it.t !== t && b && (h ? h.d : jget(DIRTY, {})[k]) && it.v !== null && mine !== null && window.NoteMerge) {
+        if (it.t === b.t) return; var both = NoteMerge.note(b.v, mine, it.v); base[k] = { v: it.v, t: it.t }; var t2 = Math.max(Date.now(), it.t + 1);
+        if (both !== mine) { if (put(k, both)) fits(k); else holdIt(k, both, t2, 1); changed.push(k); }
+        if (held[k]) { held[k].t = t2; held[k].d = 1; } else stamps(k, t2); return;
       }
-      if (!(it.t > ((meta as Record<string, unknown>)[k] || 0))) { delete (miss as Record<string, unknown>)[k]; return; } delete base[k]; var v = OLD.test(k) ? slim(it.v) : it.v;
-      if (it.v === null) { if (rd(k) !== null) { raw.rem.call(LS, k); changed.push(k); } }
-      else if (rd(k) !== v) { if (!fit(k, v)) { (miss as Record<string, unknown>)[k] = Date.now(); return; } changed.push(k); }
-      (meta as Record<string, unknown>)[k] = it.t; delete (miss as Record<string, unknown>)[k];
+      if (!(it.t > t)) { if (!h) found(k); return; } delete base[k]; var v = OLD.test(k) ? slim(it.v) : it.v;
+      if (it.v === null) { if (rd(k) !== null || h) { raw.rem.call(LS, k); delete held[k]; changed.push(k); } }
+      else if (mine !== v) {
+        if (!put(k, v)) { if (!OLD.test(k) || h) { holdIt(k, v, it.t, 0); changed.push(k); } else { raw.rem.call(LS, k); var gone = jget(META, {}), miss = jget(MISS, {}); delete gone[k]; jset(META, gone); miss[k] = Date.now(); note(MISS, miss); } return; }
+        delete held[k]; changed.push(k);
+      } else if (h) { h.t = it.t; h.d = 0; return; }
+      stamps(k, it.t); found(k);
     });
-    jset(META, meta); (take as any).ok = true; if (JSON.stringify(miss) !== had) try { raw.set.call(LS, MISS, JSON.stringify(miss)); } catch (e) { (take as any).ok = false; }
-    var out = Object.keys(miss).filter(function (k) { return NOTE.test(k); }).length;
-    if (out && !told && document.body && window.top === window.self) { told = true; toast("This browser is out of room. " + (out > 1 ? out + " notes are" : "One note is") + " only in your account for now."); }
     return changed;
   }
   /* show what changed: Spacebar does it in place, the other pages reload once */
@@ -108,50 +142,63 @@ import type { User } from "@/models/account.ts";
   function push(keep?: [keep?: boolean | [keep?: boolean | [keep?: boolean | [keep?: boolean | [keep?: boolean | [keep: any] | undefined] | undefined] | undefined] | undefined] | undefined] | boolean | undefined) {
     if (!user) return Promise.resolve();
     if (busy) { again = true; return Promise.resolve(); }
-    var dirty = jget(DIRTY, {}), meta = jget(META, {}), names = Object.keys(dirty);
+    var dirty = jget(DIRTY, {}), meta = jget(META, {}), names = Object.keys(dirty).filter(function (k) { return !held[k] && !stub(k); }).concat(Object.keys(held).filter(function (k) { return held[k].d; })).filter(function (k) { return told[k] !== stamp(k, meta); }), bad = false;
     if (!names.length) return Promise.resolve();
     var parts = [], cur: Record<string, { v: string; t: number ; b?: number }> = {}, size = 0;
     names.forEach(function (k) {
-      var v = rd(k), n = (v ? v.length : 0) + k.length + 40;
+      var v = at(k), n = (v ? v.length : 0) + k.length + 40;
       if (size && size + n > 3e6) { parts.push(cur); cur = {}; size = 0; }
-      cur[k] = { v: v!, t: meta[k] || 1 }; if (v !== null && base[k]) cur[k].b = base[k].t; size += n;
+      cur[k] = { v: v!, t: stamp(k, meta) || 1 }; if (v !== null && base[k]) cur[k].b = base[k].t; size += n;
     });
     parts.push(cur);
     busy = true;
     return parts.reduce(function (p, items) {
       return p.then(function () {
-        return req("POST", "sync", { items: items, c: window.HUB_PAGE }, keep).then(function (r) {
+        /* a browser sends at most 64 KB for a page that is closing, and refuses more: what is bigger goes the ordinary way */
+        return req("POST", "sync", { items: items, c: window.HUB_PAGE }, keep && Object.keys(items).reduce(function (n, k) { return n + (items[k].v ? items[k].v.length : 0) + 300; }, 0) < 2e4).then(function (r) {
           if (r.status === 401) { signedOut(); throw 0; }
           if (r.status === 429) { clearTimeout(timer); timer = setTimeout(push, (Math.min(300, +r.headers.get("retry-after")! || 60) + Math.random() * 5) * 1000); }
+          else if (r.status === 413) { say413("Your account is out of room. Delete some images or old notes."); throw 1; }
           if (!r.ok) throw 0;
           return r.json();
         }).then(function (res) {
           var d = jget(DIRTY, {}), m = jget(META, {});
           Object.keys(items).forEach(function (k) {
+            var h = held[k]; if (res.big && res.big.indexOf(k) >= 0) { told[k] = items[k].t; var n = NOTE.test(k) ? jnote(k) : ""; if (!OLD.test(k)) toast((n ? "\u201c" + n + "\u201d" : "Something") + " is too big for your account. Take some images out."); return; }
+            if (h) { if (res.refused && res.refused[k] && res.refused[k].b) { again = true; return; } if (h.t === items[k].t) { h.d = 0; delete base[k]; } else if (NOTE.test(k) && !(res.refused && res.refused[k])) base[k] = { v: items[k].v, t: items[k].t }; return; }
             var no = res.refused && res.refused[k]; if (no && no.b) { again = true; return; } /* changed by someone else meanwhile: put together below, then sent again */
             if ((m[k] || 1) === items[k].t) { delete d[k]; delete base[k]; } else if (NOTE.test(k) && items[k].v !== null && !no) base[k] = { v: items[k].v, t: items[k].t };
           });
           jset(DIRTY, d);
           show(take(res.refused));
-          raw.set.call(LS, WHEN, String(Date.now())); paint();
+          jset(WHEN, Date.now()); paint();
         });
       });
-    }, Promise.resolve()).catch(function () {}).then(function () { busy = false; if (again) { again = false; later(); } said(); });
+    }, Promise.resolve()).catch(function (e) { bad = e !== 1; }).then(function () { busy = false; if (again) { again = false; later(); } else if (bad && user && navigator.onLine) { clearTimeout(timer); timer = setTimeout(push, 20000 + Math.random() * 1e4); } said(); });
   }
+  function jnote(k: string) { try { return String(JSON.parse(at(k)!).title || "").trim().slice(0, 40) || "Untitled"; } catch (e) { return ""; } }
+  var full = 0; function say413(t: string) { if (Date.now() - full < 6e5) return; full = Date.now(); toast(t); }
+  /* one thing that is only in the account, for as long as this page is open. Answers whether it came */
+  function bring(k: string): Promise<boolean> {
+    if (held[k]) return Promise.resolve(true); if (!user) return Promise.resolve(false);
+    return req("GET", "sync?since=9e15&keys=" + encodeURIComponent(k)).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { var it = j.items[k]; if (!it || it.v === null) { var m = jget(MISS, {}); delete m[k]; jset(MISS, m); return true; } if (!held[k]) held[k] = { v: it.v, t: it.t, d: 0 }; return true; }).catch(function () { return false; });
+  }
+  function waiting() { return Object.keys(jget(DIRTY, {})).length + Object.keys(held).filter(function (k) { return held[k].d; }).length; }
   /* Whether everything from the account has been here once: "wait" (on its way), "failed", or "" (it has, or nobody is signed in).
      A page with nothing to show asks this before it says that there is nothing; the event "hub-first" tells it when that changes. */
-  var first = rd(SINCE) ? "" : "wait";
-  function firstIs(v: string) { if (first === v || (v !== "" && user && rd(SINCE))) return; first = v; dispatchEvent(new Event("hub-first")); }
+  var first = rd(SINCE) && !(user && keys().some(function (k) { return stub(k) && !held[k]; })) ? "" : "wait";
+  function firstIs(v: string) { if (v && user && rd(SINCE)) v = ""; if (first === v || (v !== "" && user && rd(SINCE))) return; first = v; dispatchEvent(new Event("hub-first")); }
   /* for Settings: where syncing is, and "Sync now" */
   function said() { dispatchEvent(new Event("hub-sync")); }
-  api.state = function () { return { when: +(rd(WHEN) || 0), waiting: Object.keys(jget(DIRTY, {})).length, busy: busy }; };
-  api.now = function () { var t = Date.now(); return pull().then(function () { said(); return +(rd(WHEN) || 0) >= t && !Object.keys(jget(DIRTY, {})).length; }); };
+  api.state = function () { return { when: +(rd(WHEN) || 0), waiting: waiting(), busy: busy }; };
+  api.now = function () { var t = Date.now(); return pull().then(function () { said(); return +(rd(WHEN) || 0) >= t && !waiting(); }); };
   api.again = function () { firstIs("wait"); return askWho(); };
   /* get what changed elsewhere; the first time (since 0) every key, then send everything newer here */
   function pull() {
     var since = +(rd(SINCE) || 0), all0 = !since;
-    var ask = all ? 0 : since; all = false;
-    return req("GET", "sync?since=" + ask).then(function (r) {
+    /* and what is only in the account */
+    var ask = all ? 0 : since, miss = jget(MISS, {}), need = ask ? keys().filter(stub).concat(Object.keys(miss)).filter(function (k, i, L) { return !held[k] && !OLD.test(k) && L.indexOf(k) === i; }) : []; if (need.length > 60) { ask = 0; need = []; } all = false;
+    return req("GET", "sync?since=" + ask + (need.length ? "&keys=" + need.map(encodeURIComponent).join(",") : "")).then(function (r) {
       if (r.status === 401) { signedOut(); throw 0; }
       if (!r.ok) throw 0;
       return r.json();
@@ -163,12 +210,11 @@ import type { User } from "@/models/account.ts";
       if (all0) {
         /* merge: everything here the account doesn't have newer goes up */
         var meta = jget(META, {}), d = jget(DIRTY, {});
-        keys().forEach(function (k) { var it = res.items[k]; if (!it || (meta[k] || 1) > it.t) d[k] = 1; });
-        Object.keys(meta).forEach(function (k) { if (rd(k) === null && !(res.items[k] && res.items[k].t >= (meta as Record<string, any>)[k])) (d as Record<string, any>)[k] = 1; });
+        keys().forEach(function (k) { if (held[k] || stub(k)) return; var it = res.items[k]; if (!it || (meta[k] || 1) > it.t) d[k] = 1; });
+        Object.keys(meta).forEach(function (k) { if (rd(k) === null && !held[k] && !(res.items[k] && res.items[k].t >= (meta as Record<string, any>)[k])) (d as Record<string, any>)[k] = 1; });
         jset(DIRTY, d);
       }
-      if ((take as any).ok) raw.set.call(LS, SINCE, String(res.now));
-      raw.set.call(LS, WHEN, String(Date.now()));
+      put(SINCE, String(res.now)); jset(WHEN, Date.now());
       if (api.hook) { show(changed); changed = []; } /* before anything else is typed */
       firstIs("");
       return push().then(function () { show(changed); paint(); });
@@ -189,7 +235,12 @@ import type { User } from "@/models/account.ts";
   addEventListener("pagehide", function () { push(true); });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") push(true); else if (user) pull(); });
   addEventListener("online", function () { if (user) pull(); }); /* what was written offline goes up as soon as the internet is back */
-  addEventListener("storage", function (e) { if (e.key === USER) { user = jget(USER, null); paint(); } });
+  addEventListener("storage", function (e) {
+    if (e.key === USER) { user = jget(USER, null); paint(); } var k = e.key; if (!k || !user || SKIP.test(k)) return;
+    /* another tab ran out of room for it: this one keeps what it had, and asks the account for the newest */
+    if (e.newValue === "" && stub(k)) { e.stopImmediatePropagation(); if (e.oldValue && !held[k]) held[k] = { v: e.oldValue, t: 1, d: 0 }; setTimeout(function () { req("GET", "sync?since=9e15&keys=" + encodeURIComponent(k!)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) show(take(j.items)); }).catch(function () { /* the next pull */ }); }, 2500); }
+    else if (held[k] && !held[k].d) delete held[k];
+  });
 
   /* who is signed in: the saved copy first (so the button shows at once), then the server's answer */
   var enabled = !!user;
