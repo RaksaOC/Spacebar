@@ -32,6 +32,8 @@ export interface ToolContext {
   stageOff(): void;
   text?: () => Promise<any>;
   look?: () => Promise<import("../features/files/docx-look.ts").WordLook>;
+  /** the text is not Markdown: show it as it is */
+  plain?: boolean;
   _snd?: AudioBuffer;
   _dim?: number[];
   _th?: HTMLCanvasElement;
