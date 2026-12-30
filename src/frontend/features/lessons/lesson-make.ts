@@ -141,7 +141,7 @@ export interface HState {
 
     /* ---------- what they want ---------- */
     function ask() {
-      body.innerHTML = '<p></p><label>Anything it should do?<textarea maxlength="1000" placeholder="Focus on the exam topics, explain the maths slowly, keep it short\u2026"></textarea></label><div class="lm-f"><span></span><button type="button" class="btn primary">Plan it</button></div>';
+      body.innerHTML = '<p></p><label>Anything it should do?<textarea class="ta-plain" maxlength="1000" placeholder="Focus on the exam topics, explain the maths slowly, keep it short\u2026"></textarea></label><div class="lm-f"><span></span><button type="button" class="btn primary">Plan it</button></div>';
       body.firstChild.textContent = file.note ? file.name : file.name + ", " + doc.numPages + (doc.numPages === 1 ? " page" : " pages"); fetch("/api/credits", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { var s = body.querySelector(".lm-f span"); if (c && s) s.textContent = c.left.toLocaleString() + " AI credits left"; }).catch(function () {});
       body.querySelector("textarea").focus(); body.querySelector(".primary").addEventListener("click", function () {
         wish = body.querySelector("textarea").value.trim(); body.innerHTML = "<p>Reading it and planning the chapters\u2026</p>"; var n = doc.numPages, words = T.join("").length, all = text(1, n); if (all.length > 380000) { var each = Math.floor(380000 / n); all = ""; for (var i = 1; i <= n; i++) all += "[Page " + i + "]\n" + (T[i] || "").slice(0, each) + "\n\n"; }

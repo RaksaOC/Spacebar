@@ -725,7 +725,7 @@ export interface AState {
     cp.addEventListener("click",function(){copyText(h.q+(h.note?"\n\nNote: "+h.note:""));});
     del.addEventListener("click",function(){removeHighlight(h);closePops();});
     row.appendChild(cp);row.appendChild(del);
-    var ta=el("textarea","ann-pop-note");ta.rows=2;ta.placeholder="Add a note to this highlight…";ta.value=h.note||"";ta.setAttribute("aria-label","Note for this highlight");
+    var ta=el("textarea","ann-pop-note ta-plain");ta.rows=2;ta.placeholder="Add a note to this highlight…";ta.value=h.note||"";ta.setAttribute("aria-label","Note for this highlight");
     ta.addEventListener("input",function(){edit(h,function(){h.note=ta.value;paintMarks(h);});});
     ta.addEventListener("blur",function(){h._snap=((false) as unknown as (string | undefined));});
     ta.addEventListener("keydown",function(e){if(e.key==="Escape"){e.stopPropagation();closePops();}});
@@ -930,7 +930,7 @@ export interface AState {
       li.appendChild(top);
       var body=el(hh?"blockquote":"p","ann-p-q");body.textContent=txt||"(empty)";li.appendChild(body);
       if(hh){
-        var ta=el("textarea","ann-p-note");ta.rows=1;ta.placeholder="Add a note…";ta.value=note;ta.setAttribute("aria-label","Note");
+        var ta=el("textarea","ann-p-note ta-plain");ta.rows=1;ta.placeholder="Add a note…";ta.value=note;ta.setAttribute("aria-label","Note");
         ta.addEventListener("input",function(){edit(hh!,function(){hh!.note=ta.value;paintMarks(hh!);});});ta.addEventListener("blur",function(){hh!._snap=false;});
         li.appendChild(ta);
       }
