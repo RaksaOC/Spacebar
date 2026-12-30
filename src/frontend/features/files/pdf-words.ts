@@ -1,20 +1,20 @@
 import type { DocState } from "./pdf-core.ts";
 import * as C from "./pdf-core.js";
 
-const latin = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192) as unknown as number[]); return s; };
+export const latin = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192) as unknown as number[]); return s; };
 const words = (b: string) => { if (b.startsWith("\xfe\xff")) { let s = ""; for (let i = 2; i + 1 < b.length; i += 2) s += String.fromCharCode(b.charCodeAt(i) << 8 | b.charCodeAt(i + 1)); return s; } return b; };
 const ESC: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f" };
 
 type Mark = string | null;
 export interface Said { marks: Mark[] | null; text: string; skia?: boolean }
-interface Font { size: number; map: Map<number, string> | null }
+export interface Font { size: number; map: Map<number, string> | null }
 interface Out { marks: Mark[]; text: string[]; fonts: Map<any, Font>; quiet: number }
 const KHMER = /[\u1780-\u17ff]/;
-async function fontOf(doc: DocState, f: any, had: Map<any, Font>): Promise<Font> {
+export async function fontOf(doc: DocState, f: any, had: Map<any, Font>): Promise<Font> {
   if (!f) return { size: 1, map: null }; const was = had.get(f); if (was) return was;
   const wide = C.is(doc.get(f.Subtype)!, "Type0"), u: any = doc.get(f.ToUnicode), b = u instanceof C.Sm ? await C.open(doc, u) : null, o: Font = { size: wide ? 2 : 1, map: null };
   if (b) {
-    const s = latin(b), map = o.map = new Map<number, string>(), txt = (h: string) => { let t = ""; for (let i = 0; i + 3 < h.length; i += 4) t += String.fromCharCode(parseInt(h.substr(i, 4), 16)); return t; }, cs = /begincodespacerange\s*<([0-9a-f]+)>/i.exec(s); if (cs) o.size = cs[1].length / 2;
+    const s = latin(b), map = o.map = new Map<number, string>(), txt = (h: string) => { let t = ""; for (let i = 0; i + 3 < h.length; i += 4) t += String.fromCharCode(parseInt(h.substr(i, 4), 16)); return t; }, cs = /begincodespacerange\s*<([0-9a-f]+)>/i.exec(s); /* a one-byte font stays one, whatever its list of letters claims (Acrobat) */ if (cs && wide) o.size = cs[1].length / 2;
     for (const m of s.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) for (const p of m[1].matchAll(/<([0-9a-f\s]+)>\s*<([0-9a-f\s]*)>/gi)) map.set(parseInt(p[1].replace(/\s/g, ""), 16), txt(p[2].replace(/\s/g, "")));
     for (const m of s.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) for (const p of m[1].matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(?:<([0-9a-f\s]*)>|\[([^\]]*)\])/gi)) { const a = parseInt(p[1], 16), z = Math.min(parseInt(p[2], 16), a + 65535); if (p[4] != null) { [...p[4].matchAll(/<([0-9a-f\s]*)>/gi)].forEach((q, i) => map.set(a + i, txt(q[1].replace(/\s/g, "")))); continue; } const t = txt(p[3].replace(/\s/g, "")); for (let c = a; c <= z; c++) map.set(c, t.slice(0, -1) + String.fromCharCode(t.charCodeAt(t.length - 1) + c - a)); }
   }
@@ -54,7 +54,10 @@ export async function spoken(bytes: Uint8Array): Promise<(page: number) => Promi
   const fonts = new Map<any, Font>(), info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer), skia = by instanceof C.St && /Skia/.test(words(latin(by.b))); return async (page) => { try { const p: any = doc.get(doc.pages[page] as any), c: any = doc.get(p.Contents), out: Out = { marks: [], text: [], fonts, quiet: 0 }; let code = ""; for (const x of Array.isArray(c) ? c : [c]) { const s: any = doc.get(x), b = s && await C.open(doc, s); if (b) code += latin(b) + "\n"; } await marks(doc, code, doc.get(p.Resources), out, 0); return { marks: out.marks.some((x) => x !== null) ? out.marks : null, text: out.text.join(""), skia }; } catch { return null; } };
 }
 /** the text pieces of a pdf.js page, with what the PDF says put in place of its glyphs */
-export async function content(page: any, said: Said | null) { const c = await put(page, said && said.marks); return said && KHMER.test(said.text) && /[ \u00a0]/.test(said.text) ? { ...c, items: spaced(c.items, said.text) } : c; }
+export async function content(page: any, said: Said | null) { const c = await put(page, said && said.marks);
+  /* a marked space can come twice: without a width, and as pdf.js saw it */
+  c.items = c.items.filter((i: any, n: number, L: any[]) => { if (!i.str || i.str.trim() || i.width) return true; let a = n - 1, z = n + 1; while (a >= 0 && !L[a].str) a--; while (z < L.length && !L[z].str) z++; /* spaces left over where a line wraps: one is enough */ if (!L[z] || Math.abs(L[z].transform[5] - i.transform[5]) > Math.abs(i.transform[3] || i.height || 8) * .7) { const more = L[a] && /[\s\u00a0]$/.test(L[a].str); i.str = more ? "" : " "; return !more || i.hasEOL; } return i.hasEOL || !((L[z] && /^[\s\u00a0]/.test(L[z].str) && L[z].width) || (L[a] && /[\s\u00a0]$/.test(L[a].str) && L[a].width)); });
+  return said && KHMER.test(said.text) && /[ \u00a0]/.test(said.text) ? { ...c, items: spaced(c.items, said.text) } : c; }
 /** pdf.js guesses spaces from where letters stand, which breaks Khmer; between Khmer letters only the spaces written in the PDF count */
 function spaced(L: any[], text: string) {
   const real: boolean[] = [], after: boolean[] = []; let want = "", gap = true, was = ""; for (const c of text) { if (/[\s\u00a0]/.test(c)) gap = true; else { if (KHMER.test(was)) after.push(gap); if (KHMER.test(c)) { want += c; real.push(gap && !/[\u17b6-\u17d3\u17dd]/.test(c) && was !== "\u17d2"); } gap = false; was = c; } }
@@ -76,14 +79,14 @@ export function wrapped(before: string, after: string) {
 }
 async function put(page: any, said: Mark[] | null) {
   const c = await page.getTextContent({ includeMarkedContent: true }), begins = c.items.filter((i: any) => /^begin/.test(i.type || "")).length; if (!said || said.length !== begins) return c;
-  const items: any[] = []; let n = 0, last: any = null; const open: { say: Mark; got: any[] }[] = [], inside = () => open.find((o) => o.say !== null);
+  const items: any[] = []; let n = 0, last: any = null, bare: any = null; /* a mark that ends with a space, and then the space itself */ const e_ = (g: any[]) => g[g.length - 1].str, drawn = (i: any) => { if (!bare || !i.str) return; if (/^[\s\u00a0]/.test(i.str) && i.width) bare.str = bare.str.trimEnd(); bare = null; }, open: { say: Mark; got: any[] }[] = [], inside = () => open.find((o) => o.say !== null);
   for (const i of c.items) {
     if (/^begin/.test(i.type || "")) { const say = said[n++]; open.push({ say: inside() ? null : say, got: [] }); items.push(i); continue; }
     if (i.type) {
-      const o = open.pop(); if (o && o.say) { const g = o.got.filter((x) => x.str); while (g.length > 1 && !g[0].str.trim() && !/^\s/.test(o.say)) items.push(g.shift()); const a = g[0] || last; if (a) { const e = g[g.length - 1], t = g.length ? a.transform : [...a.transform.slice(0, 4), a.transform[4] + a.width, a.transform[5]], one = { ...a, str: o.say, transform: t, width: g.length ? Math.max(a.width, e.transform[4] + e.width - a.transform[4]) : 0 }; items.push(one); last = one; } }
+      const o = open.pop(); if (o && o.say) { const g = o.got.filter((x) => x.str); while (g.length > 1 && !g[0].str.trim() && !/^\s/.test(o.say)) { drawn(g[0]); items.push(g.shift()); } const a = g[0] || last; if (a) { const e = g[g.length - 1], t = g.length ? a.transform : [...a.transform.slice(0, 4), a.transform[4] + a.width, a.transform[5]], one = { ...a, str: o.say, transform: t, width: g.length ? Math.max(a.width, e.transform[4] + e.width - a.transform[4]) : 0 }; drawn(one); items.push(one); last = one; bare = g.length > 0 && /\S\s$/.test(o.say) && !/\s$/.test(e_(g)) ? one : null; } }
       items.push(i); continue;
     }
-    const o = inside(); if (o) o.got.push(i); else { items.push(i); if (i.str) last = i; }
+    const o = inside(); if (o) o.got.push(i); else { drawn(i); items.push(i); if (i.str) last = i; }
   }
   return { ...c, items };
 }

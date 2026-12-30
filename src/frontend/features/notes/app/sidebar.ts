@@ -102,9 +102,9 @@ NotesApp.part(function (App) {
       ? '<button type="button" data-act="restore" data-tip="Restore">' + ic("restore") + '</button><button type="button" data-act="purge" data-tip="Delete forever">' + ic("x") + "</button>"
       : '<button type="button" data-act="nmenu" aria-label="More" aria-haspopup="menu">' + ic("more") + "</button>";
     var path = !withPath ? "" : here(n) ? pathText(n.folder!) : awayPath(n.folder!);
-    return '<div class="tr-row tr-note' + (App.cur && App.cur.id === n.id ? " on" : "") + '" role="treeitem" tabindex="-1" data-k="note" data-id="' + n.id + '" style="--d:' + d + '"' + (n.trashed ? "" : ' draggable="true"') + ">" +
+    return '<div class="tr-row tr-note' + (App.cur && App.cur.id === n.id ? " on" : "") + '" role="treeitem" tabindex="-1" data-k="note" data-id="' + n.id + '" style="--d:' + d + '"' + (n.trashed ? "" : ' draggable="true"') + (title ? ' data-tip="' + esc(title) + '"' : "") + ">" +
       (n.pinned && !n.trashed ? ic("pin", ' class="pin"') : "") +
-      '<div class="t' + (title ? "" : " untitled") + '">' + iconOf(n) + (title ? esc(title) : "Untitled") + "</div>" +
+      '<div class="t' + (title ? "" : " untitled") + '">' + iconOf(n) + '<span class="nm">' + (title ? esc(title) : "Untitled") + "</span></div>" +
       (q && snippet(n, q) ? '<div class="s">' + snippet(n, q) + "</div>" : "") + /* only while searching: the words that match */
       (path ? '<div class="m"><span>' + ic("folder", ' width="11" height="11"') + " " + esc(path) + "</span></div>" : "") +
       '<div class="acts">' + acts + "</div></div>";
@@ -123,7 +123,7 @@ NotesApp.part(function (App) {
     var k = kids(pid!), h = "", note = function (n: Note) { h += noteRow(n as unknown as AiBox, d, ""); }, fold = function (f: Folder) {
       if (fEdit && fEdit.id === f.id) { h += editRow(f.id, f.parent, d, f.n); return; }
       var open = !!U.open[f.id], c = countIn(f.id);
-      h += '<div class="tr-row tr-fold" role="treeitem" tabindex="-1" aria-expanded="' + open + '" data-k="folder" data-id="' + f.id + '" style="--d:' + d + '" draggable="true">' +
+      h += '<div class="tr-row tr-fold" role="treeitem" tabindex="-1" aria-expanded="' + open + '" data-k="folder" data-id="' + f.id + '" style="--d:' + d + '" draggable="true" data-tip="' + esc(f.n) + '">' +
         ic("chev", ' class="chev"') + ic(open ? "folderOpen" : "folder", ' class="fi" style="color:' + f.c + '"') + '<span class="nm">' + esc(f.n) + '</span>' + (f.pin ? ic("pin", ' class="pin"') : "") + '<span class="ct">' + (c || "") + "</span>" +
         '<span class="tr-tools"><button type="button" data-act="fnote" aria-haspopup="menu" aria-label="New in ' + esc(f.n) + '" data-tip="New here">' + ic("plus") + '</button><button type="button" data-act="folder" aria-label="More for ' + esc(f.n) + '" data-tip="More">' + ic("more") + "</button></span></div>";
       if (open) h += '<div class="tr-kids" role="group" style="--d:' + d + '">' + level(f.id, d + 1) + "</div>";
@@ -150,7 +150,7 @@ NotesApp.part(function (App) {
     if (box.hidden) return;
     var open = U.recentOpen !== false;
     box.innerHTML = '<button type="button" class="rc-head" aria-expanded="' + open + '">' + ic("chev", ' class="chev"') + "Recent</button>" +
-      (open ? '<div class="rc-list">' + items.map(function (it: any) { return '<button type="button" class="rc-it' + (it.on ? " on" : "") + '" data-rc="' + it.k + '">' + it.icon + '<span class="nm">' + esc(it.name) + "</span></button>"; }).join("") + "</div>" : "");
+      (open ? '<div class="rc-list">' + items.map(function (it: any) { return '<button type="button" class="rc-it' + (it.on ? " on" : "") + '" data-rc="' + it.k + '" data-tip="' + esc(it.name) + '">' + it.icon + '<span class="nm">' + esc(it.name) + "</span></button>"; }).join("") + "</div>" : "");
   }
   $("#recent").addEventListener("click", function (e) {
     if ((e.target as HTMLElement).closest(".rc-head")) { U.recentOpen = U.recentOpen === false; saveU(); renderRecent(); return; }

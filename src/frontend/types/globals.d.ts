@@ -2216,6 +2216,7 @@ declare global {
   var NoteClean: NoteCleanApi;
   interface NoteColsApi {
     fit: (root: Document | HTMLElement | null) => void;
+    heads: (root: ParentNode | null) => void;
     watch: (root: HTMLElement) => () => void;
     attach: any;
   }

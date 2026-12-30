@@ -232,7 +232,7 @@ NotesApp.part(function (App) {
       else if (K === "audio") kills.push(HubPlayer.mount(host, { url: url, kind: "audio", title: m.name, onError: fail }));
       else if (K === "pdf") {
         host.innerHTML = '<div class="fv-pdf"></div>'; host.firstChild!.appendChild(HubStates.skeleton("page"));
-        import("/viewers/pdf.js").then(function (v) { if (dead) return; var mine = !compact && !m.trashed && !!App.FILES[m.id]; return v.mount($(".fv-pdf", host), blob, { compact: !!compact, name: m.name, onError: fail, quotes: mine ? App.quotesOf(m) : null }).then(function (p) { if (dead) return p.destroy(); kills.push(p.destroy); if (mine) { App.quoteView(m.id, p); kills.push(function () { App.quoteView(m.id, null); }); } }); }).catch(fail);
+        import("/viewers/pdf.js").then(function (v) { if (dead) return; var mine = !compact && !m.trashed && !!App.FILES[m.id]; return v.mount($(".fv-pdf", host), blob, { compact: !!compact, name: m.name, onError: fail, quotes: mine ? App.quotesOf(m) : null, reads: import("/features/files/pdf-khmer.js").then(function (k) { return k.reader(blob); }) }).then(function (p) { if (dead) return p.destroy(); kills.push(p.destroy); if (mine) { App.quoteView(m.id, p); kills.push(function () { App.quoteView(m.id, null); }); } }); }).catch(fail);
       }
       else if (K === "model") {
         host.innerHTML = '<div class="fv-model"><span class="fv-hint">' + (compact ? "Drag to turn · right-drag to move · open full size to zoom" : "Drag to turn · scroll to zoom · right-drag to move") + "</span></div>";
