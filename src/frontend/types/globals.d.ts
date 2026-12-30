@@ -1408,6 +1408,7 @@ declare global {
     fontOf: (v: string) => { v: string; l: string; g: string; css: string; stack: string; hint: string; };
     loadFont: any;
     paintFootSoon: () => void;
+    paintSize: () => void;
     openPalette: () => void;
     aiResizer: () => void;
     applyWidths: () => void;
