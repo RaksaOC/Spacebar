@@ -8,7 +8,8 @@ export const inside = (F: Area[] | undefined, x: number, y: number) => !!F && F.
 
 /** the pictures and drawings of a page, each as one area, and whether a picture fills the page behind the text */
 export function artIn(ink: Ink, w: number, h: number, L: LL[]): { back: boolean; figs: (Area & { img: boolean })[] } {
-  const on = ink.art.map((a) => { const x = Math.max(0, a.x), y = Math.max(0, a.y); return { ...a, x, y, w: Math.min(w, a.x + a.w) - x, h: Math.min(h, a.y + a.h) - y }; }).filter((a) => a.w > .1 && a.h > .1), big = (a: Area) => a.w * a.h > w * h * .5;
+  const letter = (a: Area & { k: string }) => a.k === "fancy" && L.some((l) => a.h < l.z * 1.4 && a.w < l.z * 1.6 && a.x > l.x - 2 && a.x + a.w < l.x2 + 2 && a.y > l.y - l.z * 1.1 && a.y + a.h < l.y + l.z * .4);
+  const on = ink.art.map((a) => { const x = Math.max(0, a.x), y = Math.max(0, a.y); return { ...a, x, y, w: Math.min(w, a.x + a.w) - x, h: Math.min(h, a.y + a.h) - y }; }).filter((a) => a.w > .1 && a.h > .1 && !letter(a)), big = (a: Area) => a.w * a.h > w * h * .5;
   const bare = (g: Area) => g.w > 20 && g.h > 14 && !L.some((l) => l.r.some((r) => r.s.trim() && inside([g], r.x + r.w / 2, r.y - r.z * .3)));
   type G = Area & { n: number; img: boolean }; const join = (L: G[], d: number) => { for (let more = true; more;) { more = false; const O: G[] = []; for (const a of L) { const g = O.find((q) => near(q, a, d)); if (!g) { O.push({ ...a }); continue; } const x = Math.min(g.x, a.x), y = Math.min(g.y, a.y); g.w = Math.max(g.x + g.w, a.x + a.w) - x; g.h = Math.max(g.y + g.h, a.y + a.h) - y; g.x = x; g.y = y; g.n += a.n; g.img ||= a.img; more = true; } L = O; } return L; };
   let G = join(on.filter((a) => a.k !== "plain" && !big(a)).map((a) => ({ x: a.x, y: a.y, w: a.w, h: a.h, n: 1, img: a.k === "img" })), 8).filter((g) => (g.img ? g.w > 8 && g.h > 8 : (g.n > 3 && g.w > 30 && g.h > 30) || bare(g)));
