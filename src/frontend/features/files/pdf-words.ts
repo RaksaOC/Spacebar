@@ -54,7 +54,10 @@ export async function spoken(bytes: Uint8Array): Promise<(page: number) => Promi
   const fonts = new Map<any, Font>(), info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer), skia = by instanceof C.St && /Skia/.test(words(latin(by.b))); return async (page) => { try { const p: any = doc.get(doc.pages[page] as any), c: any = doc.get(p.Contents), out: Out = { marks: [], text: [], fonts, quiet: 0 }; let code = ""; for (const x of Array.isArray(c) ? c : [c]) { const s: any = doc.get(x), b = s && await C.open(doc, s); if (b) code += latin(b) + "\n"; } await marks(doc, code, doc.get(p.Resources), out, 0); return { marks: out.marks.some((x) => x !== null) ? out.marks : null, text: out.text.join(""), skia }; } catch { return null; } };
 }
 /** the text pieces of a pdf.js page, with what the PDF says put in place of its glyphs */
-export async function content(page: any, said: Said | null) { const c = await put(page, said && said.marks); return said && KHMER.test(said.text) && /[ \u00a0]/.test(said.text) ? { ...c, items: spaced(c.items, said.text) } : c; }
+export async function content(page: any, said: Said | null) { const c = await put(page, said && said.marks);
+  /* a marked space can come twice: without a width, and as pdf.js saw it */
+  c.items = c.items.filter((i: any, n: number, L: any[]) => { if (!i.str || i.str.trim() || i.width) return true; let a = n - 1, z = n + 1; while (a >= 0 && !L[a].str) a--; while (z < L.length && !L[z].str) z++; /* spaces left over where a line wraps: one is enough */ if (!L[z] || Math.abs(L[z].transform[5] - i.transform[5]) > Math.abs(i.transform[3] || i.height || 8) * .7) { const more = L[a] && /[\s\u00a0]$/.test(L[a].str); i.str = more ? "" : " "; return !more || i.hasEOL; } return i.hasEOL || !((L[z] && /^[\s\u00a0]/.test(L[z].str) && L[z].width) || (L[a] && /[\s\u00a0]$/.test(L[a].str) && L[a].width)); });
+  return said && KHMER.test(said.text) && /[ \u00a0]/.test(said.text) ? { ...c, items: spaced(c.items, said.text) } : c; }
 /** pdf.js guesses spaces from where letters stand, which breaks Khmer; between Khmer letters only the spaces written in the PDF count */
 function spaced(L: any[], text: string) {
   const real: boolean[] = [], after: boolean[] = []; let want = "", gap = true, was = ""; for (const c of text) { if (/[\s\u00a0]/.test(c)) gap = true; else { if (KHMER.test(was)) after.push(gap); if (KHMER.test(c)) { want += c; real.push(gap && !/[\u17b6-\u17d3\u17dd]/.test(c) && was !== "\u17d2"); } gap = false; was = c; } }
@@ -76,14 +79,14 @@ export function wrapped(before: string, after: string) {
 }
 async function put(page: any, said: Mark[] | null) {
   const c = await page.getTextContent({ includeMarkedContent: true }), begins = c.items.filter((i: any) => /^begin/.test(i.type || "")).length; if (!said || said.length !== begins) return c;
-  const items: any[] = []; let n = 0, last: any = null; const open: { say: Mark; got: any[] }[] = [], inside = () => open.find((o) => o.say !== null);
+  const items: any[] = []; let n = 0, last: any = null, bare: any = null; /* a mark that ends with a space, and then the space itself */ const e_ = (g: any[]) => g[g.length - 1].str, drawn = (i: any) => { if (!bare || !i.str) return; if (/^[\s\u00a0]/.test(i.str) && i.width) bare.str = bare.str.trimEnd(); bare = null; }, open: { say: Mark; got: any[] }[] = [], inside = () => open.find((o) => o.say !== null);
   for (const i of c.items) {
     if (/^begin/.test(i.type || "")) { const say = said[n++]; open.push({ say: inside() ? null : say, got: [] }); items.push(i); continue; }
     if (i.type) {
-      const o = open.pop(); if (o && o.say) { const g = o.got.filter((x) => x.str); while (g.length > 1 && !g[0].str.trim() && !/^\s/.test(o.say)) items.push(g.shift()); const a = g[0] || last; if (a) { const e = g[g.length - 1], t = g.length ? a.transform : [...a.transform.slice(0, 4), a.transform[4] + a.width, a.transform[5]], one = { ...a, str: o.say, transform: t, width: g.length ? Math.max(a.width, e.transform[4] + e.width - a.transform[4]) : 0 }; items.push(one); last = one; } }
+      const o = open.pop(); if (o && o.say) { const g = o.got.filter((x) => x.str); while (g.length > 1 && !g[0].str.trim() && !/^\s/.test(o.say)) { drawn(g[0]); items.push(g.shift()); } const a = g[0] || last; if (a) { const e = g[g.length - 1], t = g.length ? a.transform : [...a.transform.slice(0, 4), a.transform[4] + a.width, a.transform[5]], one = { ...a, str: o.say, transform: t, width: g.length ? Math.max(a.width, e.transform[4] + e.width - a.transform[4]) : 0 }; drawn(one); items.push(one); last = one; bare = g.length > 0 && /\S\s$/.test(o.say) && !/\s$/.test(e_(g)) ? one : null; } }
       items.push(i); continue;
     }
-    const o = inside(); if (o) o.got.push(i); else { items.push(i); if (i.str) last = i; }
+    const o = inside(); if (o) o.got.push(i); else { drawn(i); items.push(i); if (i.str) last = i; }
   }
   return { ...c, items };
 }
