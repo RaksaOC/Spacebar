@@ -1,20 +1,20 @@
 import type { DocState } from "./pdf-core.ts";
 import * as C from "./pdf-core.js";
 
-const latin = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192) as unknown as number[]); return s; };
+export const latin = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192) as unknown as number[]); return s; };
 const words = (b: string) => { if (b.startsWith("\xfe\xff")) { let s = ""; for (let i = 2; i + 1 < b.length; i += 2) s += String.fromCharCode(b.charCodeAt(i) << 8 | b.charCodeAt(i + 1)); return s; } return b; };
 const ESC: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f" };
 
 type Mark = string | null;
 export interface Said { marks: Mark[] | null; text: string; skia?: boolean }
-interface Font { size: number; map: Map<number, string> | null }
+export interface Font { size: number; map: Map<number, string> | null }
 interface Out { marks: Mark[]; text: string[]; fonts: Map<any, Font>; quiet: number }
 const KHMER = /[\u1780-\u17ff]/;
-async function fontOf(doc: DocState, f: any, had: Map<any, Font>): Promise<Font> {
+export async function fontOf(doc: DocState, f: any, had: Map<any, Font>): Promise<Font> {
   if (!f) return { size: 1, map: null }; const was = had.get(f); if (was) return was;
   const wide = C.is(doc.get(f.Subtype)!, "Type0"), u: any = doc.get(f.ToUnicode), b = u instanceof C.Sm ? await C.open(doc, u) : null, o: Font = { size: wide ? 2 : 1, map: null };
   if (b) {
-    const s = latin(b), map = o.map = new Map<number, string>(), txt = (h: string) => { let t = ""; for (let i = 0; i + 3 < h.length; i += 4) t += String.fromCharCode(parseInt(h.substr(i, 4), 16)); return t; }, cs = /begincodespacerange\s*<([0-9a-f]+)>/i.exec(s); if (cs) o.size = cs[1].length / 2;
+    const s = latin(b), map = o.map = new Map<number, string>(), txt = (h: string) => { let t = ""; for (let i = 0; i + 3 < h.length; i += 4) t += String.fromCharCode(parseInt(h.substr(i, 4), 16)); return t; }, cs = /begincodespacerange\s*<([0-9a-f]+)>/i.exec(s); /* a one-byte font stays one, whatever its list of letters claims (Acrobat) */ if (cs && wide) o.size = cs[1].length / 2;
     for (const m of s.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) for (const p of m[1].matchAll(/<([0-9a-f\s]+)>\s*<([0-9a-f\s]*)>/gi)) map.set(parseInt(p[1].replace(/\s/g, ""), 16), txt(p[2].replace(/\s/g, "")));
     for (const m of s.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) for (const p of m[1].matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(?:<([0-9a-f\s]*)>|\[([^\]]*)\])/gi)) { const a = parseInt(p[1], 16), z = Math.min(parseInt(p[2], 16), a + 65535); if (p[4] != null) { [...p[4].matchAll(/<([0-9a-f\s]*)>/gi)].forEach((q, i) => map.set(a + i, txt(q[1].replace(/\s/g, "")))); continue; } const t = txt(p[3].replace(/\s/g, "")); for (let c = a; c <= z; c++) map.set(c, t.slice(0, -1) + String.fromCharCode(t.charCodeAt(t.length - 1) + c - a)); }
   }

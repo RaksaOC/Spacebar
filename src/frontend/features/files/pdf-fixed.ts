@@ -2,7 +2,7 @@ import type { Run, LL } from "./pdf-tools.js";
 import type { Ink } from "./pdf-look.js";
 
 export interface Area { x: number; y: number; w: number; h: number }
-export interface Fixed { src: string; w: number; h: number; boxes: (Area & { al: string; runs: Run[] })[] }
+export interface Fixed { /** a page without any text */ mute?: boolean; src: string; w: number; h: number; boxes: (Area & { al: string; runs: Run[] })[] }
 const near = (a: Area, b: Area, d: number) => a.x < b.x + b.w + d && b.x < a.x + a.w + d && a.y < b.y + b.h + d && b.y < a.y + a.h + d;
 export const inside = (F: Area[] | undefined, x: number, y: number) => !!F && F.some((f) => x > f.x - 1 && x < f.x + f.w + 1 && y > f.y - 1 && y < f.y + f.h + 3);
 
@@ -17,15 +17,19 @@ export function artIn(ink: Ink, w: number, h: number, L: LL[]): { back: boolean;
   G = join(G, 0); return { back: on.some((a) => a.k === "img" && big(a)), figs: G.filter((g) => !big(g) || g.n > 3) };
 }
 const KHMER = /[\u1780-\u17b3]/g, WRONG = /\u17d2(?![\u1780-\u17b3])|[\u17b6-\u17c5]{2}|(?:^|\s)[\u17b6-\u17d3]/g;
-/** lines whose letters the PDF names wrongly: a Khmer font with a broken letter table reads as gibberish */
-export function garbled(L: LL[]): Set<LL> {
-  const F: Record<string, [number, number]> = {}, fonts = (l: LL) => new Set(l.r.filter((r) => /[\u1780-\u17ff]/.test(r.s)).map((r) => r.f || "")); for (const l of L) { const n = (l.s!.match(KHMER) || []).length, bad = (l.s!.match(WRONG) || []).length; for (const f of fonts(l)) { const q = (F[f] ||= [0, 0]); q[0] += n; q[1] += bad; } }
-  return new Set(L.filter((l) => [...fonts(l)].some((f) => F[f][1] > 3 && F[f][1] > F[f][0] * .04)));
+const fontsOf = (l: LL) => new Set(l.r.filter((r) => /[\u1780-\u17ff]/.test(r.s)).map((r) => r.f || ""));
+/** the Khmer fonts of a PDF whose letters it names wrongly: Word, InDesign and others write a table that reads as gibberish. Good Khmer has next to no impossible pairs,
+    and a letter below in about one of six. A font with only a few words, like a title's, goes with the others */
+export function sick(L: LL[]): Set<string> {
+  const F: Record<string, { n: number; bad: number; low: number }> = {}; for (const l of L) { const n = (l.s!.match(KHMER) || []).length, bad = (l.s!.match(WRONG) || []).length, low = (l.s!.match(/\u17d2/g) || []).length; for (const f of fontsOf(l)) { const q = (F[f] ||= { n: 0, bad: 0, low: 0 }); q.n += n; q.bad += bad; q.low += low; } }
+  const all = Object.keys(F), ill = all.filter((f) => { const q = F[f]; return q.bad > 3 && (q.bad > q.n * .015 || (q.bad > q.n * .004 && q.low < q.n * .09)); }); return new Set(ill.length ? [...ill, ...all.filter((f) => F[f].n < 150)] : []);
 }
+/** the lines written in those fonts, and pieces of them whose letters have no name at all; in a file whose Khmer was put right (pdf-khmer.ts) only the lines that still read wrong */
+export const garbled = (L: LL[], ill: Set<string>, mended?: boolean): Set<LL> => new Set(mended ? L.filter((l) => /[\ufffd\ue000-\uf8ff]/.test(l.s!) || (l.s!.match(WRONG) || []).length > 0) : ill.size ? L.filter((l) => [...fontsOf(l)].some((f) => ill.has(f)) || l.r.some((r) => /[\ufffd\ue000-\uf8ff\u0000-\u0008]/.test(r.s) || (ill.has(r.f || "\0") && /[^\u0000-\u007f\u2010-\u2022\u00a0]/.test(r.s)))) : []);
 /** whether running text stands side by side, in columns */
 function sided(L: LL[], ink: Ink, w: number) {
   const T = L.flatMap((l) => (l.cells && l.cells.length ? l.cells : [{ a: l.x, b: l.x2 }]).map((c) => ({ a: c.a, b: c.b, y: l.y }))), far = T.filter((t) => t.a > w * .35 && t.b - t.a > w * .2), G = far.map((t) => far.filter((q) => Math.abs(q.a - t.a) < 2)).sort((p, q) => q.length - p.length)[0] || []; if (G.length < 5) return false;
-  const at = G[0].a, top = Math.min(...G.map((t) => t.y)) - 2, low = Math.max(...G.map((t) => t.y)) + 2, on = T.filter((t) => t.y > top && t.y < low); if (on.some((t) => t.a < at - 6 && t.b > at + 6) || ink.flat.filter((q) => q.y > top && q.y < low && q.w > 20).length > 2) return false; return on.filter((t) => t.b < at - 4 && t.b - t.a > w * .2).length > 4;
+  const at = G[0].a, top = Math.min(...G.map((t) => t.y)) - 2, low = Math.max(...G.map((t) => t.y)) + 2, on = T.filter((t) => t.y > top && t.y < low); if (on.some((t) => t.a < at - 6 && t.b > at + 6) || /* rules of a table reach the middle; a rule under the heading of one column doesn't */ ink.flat.filter((q) => q.y > top && q.y < low && q.w > 20 && q.x < at - 2.5 && q.x + q.w > at - 9).length > 2) return false; return on.filter((t) => t.b < at - 4 && t.b - t.a > w * .2).length > 4;
 }
 /** a page that is designed rather than written: text on a picture, pictures side by side, signatures, unreadable letters */
 export function designed(L: LL[], art: ReturnType<typeof artIn>, ink: Ink, bad: Set<LL>, w: number) {
@@ -33,13 +37,21 @@ export function designed(L: LL[], art: ReturnType<typeof artIn>, ink: Ink, bad: 
   return P.some((a, i) => P.some((b, j) => j > i && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > Math.min(a.h, b.h) * .5) || (a.h > 14 && [1, 2, 3, 4].includes(L.filter((l) => l.y > a.y + 3 && l.y - l.z * .4 < a.y + a.h && !inside([a], (l.x + l.x2) / 2, l.y)).length)));
 }
 /** the text of a designed page as boxes, each where it stands */
+/** bullets of the old Symbol and Wingdings fonts, as signs that every font has */
+const BULLET: Record<string, string> = { "\uf0b7": "\u2022", "\uf0a7": "\u25aa", "\uf0d8": "\u27a2", "\uf0fc": "\u2713", "\uf076": "\u2756" };
+let pen: CanvasRenderingContext2D | null = null;
+/** how much smaller a Khmer run has to be when its font isn't on this computer: the one Word takes instead (docx.ts, standIn) is wider */
+function fits(R: Run[], width: number) {
+  const K = R.filter((r) => /[\u1780-\u17ff]/.test(r.s) && r.f && !/^Khmer (OS|UI)/.test(r.f)); if (!K.length || width < 30) return 1; pen ||= document.createElement("canvas").getContext("2d")!; const wide = (f: string, r: Run) => { pen!.font = `${r.b ? "bold " : ""}100px ${f}`; return pen!.measureText(r.s).width * r.z / 100; };
+  let own = 0, other = 0; for (const r of K) { const a = wide(`"${r.f}","Leelawadee UI"`, r), b = wide('"Leelawadee UI"', r); if (Math.abs(a - b) > .5 && !/^Noto Sans Khmer/.test(r.f!)) return 1; own += r.w; other += b; } return own > 0 ? Math.max(.75, Math.min(1, own / other)) : 1;
+}
 export function boxesOf(L: LL[], w: number, ink: Ink): Fixed["boxes"] {
-  const O: Fixed["boxes"] = []; for (const l of L) { const e = l.r.filter((r) => r.s.trim()).pop(), drawn = ink.said.filter((q) => Math.abs(q.y - l.y) < 1).sort((a, b) => b.x - a.x)[0]; if (e && drawn && /[-\u00ad\u2010]$/.test(drawn.s.trim()) && /[a-z]\s*$/.test(e.s)) e.s = e.s.trimEnd() + "-"; let end: number | null = null, box: Run[] = []; const put = () => { const T = box.filter((r) => r.s.trim()); if (!T.length) return; const x = Math.min(...T.map((r) => r.x)), x2 = Math.max(...T.map((r) => r.x + r.w)), z = Math.max(...T.map((r) => r.z)), y = T.find((r) => r.z === z)!.y, mid = Math.abs((x + x2) / 2 - w / 2) < 5, R = box.map((r, i) => ({ ...r, href: undefined, u: false, k: false, s: i ? (r.pre ? " " : "") + r.s.replace(/\u00ad/g, "-") : r.s.trimStart().replace(/\u00ad/g, "-") })); O.push(mid ? { x: x - 20, y: y - z * 1.6, w: x2 - x + 40, h: z * 2, al: "center", runs: R } : { x, y: y - z * 1.6, w: x2 - x + z, h: z * 2, al: "", runs: R }); };
+  const O: Fixed["boxes"] = []; for (const l of L) { const e = l.r.filter((r) => r.s.trim()).pop(), drawn = ink.said.filter((q) => Math.abs(q.y - l.y) < 1).sort((a, b) => b.x - a.x)[0]; if (e && drawn && /[-\u00ad\u2010]$/.test(drawn.s.trim()) && /[a-z]\s*$/.test(e.s)) e.s = e.s.trimEnd() + "-"; let end: number | null = null, box: Run[] = []; const put = () => { const T = box.filter((r) => r.s.trim()); if (!T.length) return; const x = Math.min(...T.map((r) => r.x)), x2 = Math.max(...T.map((r) => r.x + r.w)), z = Math.max(...T.map((r) => r.z)), y = T.find((r) => r.z === z)!.y, fit = fits(T, x2 - x), mid = Math.abs((x + x2) / 2 - w / 2) < 5, R = box.map((r, i) => ({ ...r, ...(BULLET[r.s.trim()] || (/^(symbol|wingdings)/i.test(r.f || "") && /^\s*[\u2022\u25a0-\u25ff\u27a2\u2713\u2756]\s*$/.test(r.s)) ? { f: "Arial" } : {}), z: r.z * fit, href: undefined, u: false, k: false, s: ((i ? (r.pre ? " " : "") + r.s : r.s.trimStart()).replace(/\u00ad/g, "-")).replace(/[\uf076-\uf0fc]/g, (c) => BULLET[c] || c) })); O.push(mid ? { x: x - 20, y: y - z * 1.6, w: x2 - x + 40, h: z * 2, al: "center", runs: R } : { x, y: y - z * 1.6, /* room for a font that is a bit wider: Word would put the last words on a second line, out of sight */ w: (x2 - x) * 1.5 + z * 2, h: z * 2, al: "", runs: R }); };
     for (const [i, r] of l.r.entries()) { if (/^[ \u00a0]+$/.test(r.s) && r.w < .05 && /^[ \u00a0]+$/.test(l.r[i + 1]?.s || "")) continue; if (r.s.trim() && end != null && r.x - end > r.z * 1.3) { put(); box = []; } box.push(r); if (r.s.trim()) end = r.x + r.w; } put(); } return O;
 }
 /** whether the text of a line can be seen: some PDFs carry words that are cut off or covered */
 export function shows(full: HTMLCanvasElement, bare: HTMLCanvasElement, l: LL) { const x = Math.max(0, Math.floor(l.x)), y = Math.max(0, Math.floor(l.y - l.z)), w = Math.min(full.width - x, Math.ceil(l.x2 - l.x)), h = Math.min(full.height - y, Math.ceil(l.z * 1.2)); if (w < 1 || h < 1) return false; const a = full.getContext("2d")!.getImageData(x, y, w, h).data, b = bare.getContext("2d")!.getImageData(x, y, w, h).data; let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) n++; return n > w * h * .01; }
 /** the drawing steps that write the text of these lines */
-export const stepsOf = (ink: Ink, L: LL[], all: LL[]) => { const on = (l: LL, e: Ink["said"][number]) => Math.abs(e.y - l.y) < l.z * .5 && e.x > l.x - 2 && e.x < l.x2 + 2; return new Set(ink.said.filter((e) => L.some((l) => on(l, e) && !all.some((q) => !L.includes(q) && on(q, e) && Math.abs(e.y - q.y) < Math.abs(e.y - l.y)))).map((e) => e.i)); };
+export const stepsOf = (ink: Ink, L: LL[], all: LL[]) => { const on = (l: LL, e: Ink["said"][number]) => Math.abs(e.y - l.y) < l.z * .5 && e.x < l.x2 + 2 && (e.x > l.x - 2 || Math.min(e.x + e.w, l.x2) - l.x > e.w * .5), /* pieces that touch: a step belongs to the one it lies on most */ over = (l: LL, e: Ink["said"][number]) => (e.w < 1 ? Math.min(e.x - l.x, l.x2 - e.x) : Math.min(e.x + e.w, l.x2) - Math.max(e.x, l.x)); return new Set(ink.said.filter((e) => L.some((l) => on(l, e) && !all.some((q) => { if (q === l || L.includes(q) || !on(q, e)) return false; const d = Math.abs(e.y - q.y) - Math.abs(e.y - l.y); return Math.abs(d) < 1 ? over(q, e) > over(l, e) : d < 0; }))).map((e) => e.i)); };
 export const small = (c: HTMLCanvasElement) => { const j = c.toDataURL("image/jpeg", .92), p = c.width * c.height < 6e6 ? c.toDataURL("image/png") : j; return p.length < j.length * 1.4 ? p : j; };
 export function crop(c: HTMLCanvasElement, a: Area, k: number) { const o = document.createElement("canvas"); o.width = Math.max(1, Math.round(a.w * k)); o.height = Math.max(1, Math.round(a.h * k)); const g = o.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, -Math.round(a.x * k), -Math.round(a.y * k)); return small(o); }

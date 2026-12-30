@@ -7,10 +7,20 @@ export interface Sheet { w: number; h: number; ink: Ink; edge: Run[]; tex?: bool
 export interface Look { kern?: boolean; w: number; h: number; l: number; r: number; t: number; b: number; head: Block[]; foot: Block[]; first?: { head: Block[]; foot: Block[] }; secs: { head: Block[]; foot: Block[]; start?: number; fmt?: string; w?: number; h?: number }[]; headAt: number; footAt: number }
 
 const WHOLE = /^(DaunPenh|MoolBoran|PingFang|YaHei|JhengHei|MingLiU|SimSun|OpenDyslexic|DejaVu)/, NAMES: Record<string, string> = { TimesNewRoman: "Times New Roman", CourierNew: "Courier New", Helvetica: "Arial", Times: "Times New Roman", Courier: "Courier New", OpenSans: "Open Sans" };
+const SHORT: Record<string, string> = { mc: "Metal Chrieng", sys: "System", muollight: "Muol Light", muolpali: "Muol Pali", metalchrieng: "Metal Chrieng" }, STYLE = /[-,]?(Regular|Bold|Italic|Oblique)+$/;
+/** Khmer fonts whose name in a PDF has its words joined in another way: "KhmerOSbokor" is Khmer OS Bokor, "Kh-Metal-Chrieng" is Kh Metal Chrieng */
+function khmerName(n: string) {
+  /* every Limon font calls itself this inside. Which one it was is lost, but they all share the same letters */
+  if (/^LmnTT/.test(n)) return "Limon S1";
+  let m = /^KhmerOS([a-z]+)$/.exec(n.replace(STYLE, "")); if (m) return "Khmer OS " + (SHORT[m[1]] || m[1][0].toUpperCase() + m[1].slice(1));
+  if ((m = /^KhmerMondulkiri-s(?:-?(Semibold|ultra|xdict|xhigh|xspace))?/.exec(n))) return "Khmer Mondulkiri-s" + (m[1] ? " " + m[1] : "");
+  if (/^(Kh|NiDA|Khmer-OS)-[A-Z]/.test(n)) return n.replace(STYLE, "").replace(/-/g, " "); if ((m = /^NiDA([A-Z]\w+)$/.exec(n.replace(STYLE, "")))) return "NiDA " + m[1].replace(/([a-z])([A-Z])/g, "$1 $2"); return "";
+}
 /** "BCDEEE+KhmerOSMuolLight" as Word knows it: "Khmer OS Muol Light" */
 export function family(name: string) {
-  const [first, style = ""] = name.replace(/^[A-Z]{6}\+/, "").split(/[-,]/), s = first.replace(/(PSMT|PS|MT)$/, ""); if (!s || /^(g_|T\d+$|F\d+$)|[^\x20-\x7e]/.test(s)) return "";
-  const own = NAMES[s] || (WHOLE.test(s) || /\s/.test(s) ? s : s.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")), more = /^(Thin|ExtraLight|Light|Medium|SemiBold|ExtraBold|Black)/.exec(style); return more ? own + " " + more[1] : own;
+  const khmer = khmerName(name.replace(/^[A-Z]{6}\+/, "")); if (khmer) return khmer;
+  const [first, style = ""] = name.replace(/^[A-Z]{6}\+/, "").split(/[-,]/), s = first.replace(/(PSMT|PS|MT)$/, ""); if (!s || /^(g_|T\d+$|F\d+$|TT[\dA-F]+o\d\d$)|[^\x20-\x7e]/.test(s)) return "";
+  const own = NAMES[s] || (WHOLE.test(s) || /\s/.test(s) ? s : s.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")), more = /^(Thin|ExtraLight|Light|Medium|Semilight|SemiBold|ExtraBold|Black)/.exec(style); return more ? own + " " + more[1] : own;
 }
 const mul = (a: number[], b: number[]) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
 /** whether a path has a slanted line or a real curve; the round corners of a box don't count */
@@ -34,16 +44,16 @@ function natural(R: Run[], kern?: boolean) {
 }
 /** what a page's drawing says about its text: colour, underline, bold drawn as an outline. In the page's own points from the top left */
 export function paint(list: { fnArray: number[]; argsArray: any[] }, O: Record<string, number>, view: number[], font: (id: string) => any): Ink {
-  let m = view, t = [1, 0, 0, 1, 0, 0], q = { fill: "#000000", mode: 0, id: "", z: 1, cs: 0, ws: 0, hs: 1, lead: 0 }; const kept: [number[], typeof q][] = [], said: Said[] = [], ups: Ink["ups"] = [], fills: Ink["fills"] = [], flat: Ink["flat"] = [], faces: Ink["faces"] = {}, art: Ink["art"] = [], IMG = new Set([O.paintImageXObject, O.paintInlineImageXObject, O.paintImageMaskXObject, O.paintImageXObjectRepeat, O.paintImageMaskXObjectGroup, O.paintInlineImageXObjectGroup]); let lines = 0;
+  let m = view, t = [1, 0, 0, 1, 0, 0], row = t, q = { fill: "#000000", mode: 0, id: "", z: 1, cs: 0, ws: 0, hs: 1, lead: 0 }; const kept: [number[], typeof q][] = [], said: Said[] = [], ups: Ink["ups"] = [], fills: Ink["fills"] = [], flat: Ink["flat"] = [], faces: Ink["faces"] = {}, art: Ink["art"] = [], IMG = new Set([O.paintImageXObject, O.paintInlineImageXObject, O.paintImageMaskXObject, O.paintImageXObjectRepeat, O.paintImageMaskXObjectGroup, O.paintInlineImageXObjectGroup]); let lines = 0;
   list.fnArray.forEach((f, i) => {
-    const a = list.argsArray[i], move = (x: number, y: number) => { t = mul(t, [1, 0, 0, 1, x, y]); };
+    const a = list.argsArray[i], /* a move counts from the start of the row, not from where the last text ended */ move = (x: number, y: number) => { t = row = mul(row, [1, 0, 0, 1, x, y]); };
     if (f === O.save || f === O.paintFormXObjectBegin) { kept.push([m, { ...q }]); if (f !== O.save && a[0]) m = mul(m, a[0]); } else if (f === O.restore || f === O.paintFormXObjectEnd) [m, q] = kept.pop() || [m, q];
     else if (f === O.transform) m = mul(m, a); else if (f === O.setFillRGBColor) q.fill = String(a[0]); else if (f === O.setTextRenderingMode) q.mode = a[0]; else if (f === O.setFont) { q.id = a[0]; q.z = a[1]; } else if (f === O.setCharSpacing) q.cs = a[0]; else if (f === O.setWordSpacing) q.ws = a[0]; else if (f === O.setHScale) q.hs = a[0] > 5 ? a[0] / 100 : a[0];
-    else if (f === O.beginText) t = [1, 0, 0, 1, 0, 0]; else if (f === O.setTextMatrix) t = [...(a.length === 1 ? a[0] : a)]; else if (f === O.moveText) move(a[0], a[1]); else if (f === O.setLeadingMoveText) { q.lead = a[1]; move(a[0], a[1]); } else if (f === O.setLeading) q.lead = a[0]; else if (f === O.nextLine) move(0, q.lead);
+    else if (f === O.beginText) t = row = [1, 0, 0, 1, 0, 0]; else if (f === O.setTextMatrix) t = row = [...(a.length === 1 ? a[0] : a)]; else if (f === O.moveText) move(a[0], a[1]); else if (f === O.setLeadingMoveText) { q.lead = a[1]; move(a[0], a[1]); } else if (f === O.setLeading) q.lead = -a[0]; else if (f === O.nextLine) move(0, q.lead);
     else if (f === O.showText) {
       const p = mul(m, t), F = font(q.id), unit = F && F.fontMatrix ? F.fontMatrix[0] : .001, face = F && F.name ? (faces[F.name + (F.isType3Font ? "|3" : "")] ||= { n: 0, w: {} }) : null; let w = 0, s = "";
       for (const g of a[0]) { if (typeof g === "number") { w -= g * q.z / 1000; continue; } if (!g) continue; const c = g.unicode || ""; s += c; w += g.width * unit * q.z + q.cs + (g.isSpace ? q.ws : 0); if (face && c.trim()) { face.n++; if (g.width) face.w[c] = g.width * unit; } }
-      move(w * q.hs, 0); const e = mul(m, t); said.push({ x: p[4], y: p[5], w: Math.abs(e[4] - p[4]), s, c: q.fill, b: q.mode === 2, i, hid: q.mode === 3 });
+      t = mul(t, [1, 0, 0, 1, w * q.hs, 0]); const e = mul(m, t); said.push({ x: p[4], y: p[5], w: Math.abs(e[4] - p[4]), s, c: q.fill, b: q.mode === 2, i, hid: q.mode === 3 });
     } else if (IMG.has(f)) { const X = [m[4], m[4] + m[0], m[4] + m[2], m[4] + m[0] + m[2]], Y = [m[5], m[5] + m[1], m[5] + m[3], m[5] + m[1] + m[3]], x = Math.min(...X), y = Math.min(...Y); art.push({ x, y, w: Math.max(...X) - x, h: Math.max(...Y) - y, k: "img" });
     } else if (f === O.constructPath && a[2] && a[0] !== O.endPath) {
       const b = a[2], c = [[b[0], b[1]], [b[2], b[3]]].map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]), x = Math.min(c[0][0], c[1][0]), y = Math.min(c[0][1], c[1][1]), w = Math.abs(c[0][0] - c[1][0]), h = Math.abs(c[0][1] - c[1][1]);
@@ -74,10 +84,14 @@ export function cut(items: any[], ink: Ink, v: any) {
   return out;
 }
 interface Row { x: number; x2: number; y: number; z: number }
+let gauge: CanvasRenderingContext2D | null = null; const heights: Record<string, number> = {};
+/** how high Word makes a line of Khmer: its fonts need far more room than the letters' size says */
+function highest(R: Run[]) { let h = 0; for (const r of R) if (/[\u1780-\u17ff]/.test(r.s)) { const f = (r.f || "").replace(/["!]/g, ""); if (!heights[f]) { gauge ||= document.createElement("canvas").getContext("2d")!; gauge.font = `100px "${f}","Leelawadee UI"`; const m = gauge.measureText("\u1780"); heights[f] = (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) / 100 || 1.33; } h = Math.max(h, heights[f] * r.z); } return h; }
 export function rowsIn(R: Run[]) { const L: Row[] = []; for (const r of R) { if (!r.s.trim()) continue; const end = r.x + r.w - (r.s.length - r.s.trimEnd().length - (r.pad ? 1 : 0)) * Math.min(r.w / r.s.length, r.z * .24), l = L[L.length - 1]; if (l && Math.abs(l.y - r.y) < l.z * .6) { l.x = Math.min(l.x, r.x); l.x2 = Math.max(l.x2, end); l.z = Math.max(l.z, r.z); } else L.push({ x: r.x, x2: end, y: r.y, z: r.z }); } return L; }
 const mid = (L: number[]) => [...L].sort((a, b) => a - b)[L.length >> 1], END = /[.!?:;។៕៖]\s*$/;
 /** where each block stands: its side, indent, line height, the room above it and forced page breaks. Returns the paper */
 export function place(B: Block[], P: Sheet[]): Look {
+  for (let i = B.length - 1; i >= 0; i--) if (B[i].runs && !B[i].runs!.some((r) => r.s.trim())) B.splice(i, 1); /* only spaces: it has no line to measure */
   const { w, h } = P[0], text = (b: Block) => b.runs!.map((r) => r.s).join(""), foots = (b: Block) => Math.max(b.y, ...(b.runs ? rowsIn(b.runs).map((l) => l.y) : b.cells ? b.cells.flat(2).filter((r) => r.s.trim()).map((r) => r.y) : [b.y + (b.pic?.h || 0)])), pics = B.filter((b) => b.pic);
   for (const b of B) for (const r of [...(b.runs || []), ...(b.cells || []).flat(2)]) if (r.f && /^Khmer OS /.test(r.f)) { const twin = r.f.slice(9); if (here("!" + r.f)) r.f = "!" + r.f; else if (!here(r.f) && here(twin)) r.f = twin; }
   const odd = B.flatMap((b) => [...(b.runs || []), ...(b.cells || []).flat(2)]).filter((r) => r.f === "Type3"); for (const r of odd) if (/\\[a-z]{2,}|[\^_]\{/i.test(r.s)) r.tex = true; if (odd.length) matched(odd.filter((r) => !r.tex));
@@ -99,7 +113,7 @@ export function place(B: Block[], P: Sheet[]): Look {
   const wall = right; for (const b of B) {
     const right = wall + P[b.page].w - w; if (b.float) { b.gap = 0; continue; } const fresh = b.page !== page; if (fresh) { b.brk = page >= 0 && !b.sec; page = b.page; } if (b.fixed) { low = h; continue; }
     if (b.runs) {
-      const L = rowsIn(b.runs), a = L[0], z = a.z, line = b.lh || pitch[side(b.runs)] || z * 1.25, c = (left + right) / 2; b.gap = Math.max(0, fresh ? a.y - z - tops : a.y - low - line); if (b.gap > 300) b.gap -= 4; const was0 = low; let deep0 = 0;
+      const L = rowsIn(b.runs), a = L[0], z = a.z, line = b.lh || pitch[side(b.runs)] || Math.max(z * 1.25, Math.min(highest(b.runs), fresh ? 0 : a.y - low)), c = (left + right) / 2; b.gap = Math.max(0, fresh ? a.y - z - tops : a.y - low - line); if (b.gap > 300) b.gap -= 4; const was0 = low; let deep0 = 0;
       b.lh = b.lh || line; let tabbed = false;
       if (/^(p|h\d)$/.test(b.t)) {
         const last = L[L.length - 1], stops: string[] = [], hops: Run[] = []; let mark: Run | null = null, lead0 = ""; for (const r of b.runs) { if (!r.s.trim()) continue; const label = /^\s*(((Figure|Table|Listing)\s*)?[\dIVXivx.]+|\[\d+\])\s*$/.test(lead0); lead0 += r.s; if (mark && Math.abs(mark.y - r.y) < r.z * .4 && !r.up && r.x - mark.x - mark.w > r.z * (label ? .4 : 2.5) && (Math.abs(r.y - a.y) < 2 || Math.abs(r.y - last.y) < 2)) hops.push(r); mark = r; }
@@ -107,6 +121,8 @@ export function place(B: Block[], P: Sheet[]): Look {
         const own = L.filter((l) => l.y >= a.y);
         if (!tabbed && own.every((l) => Math.abs((l.x + l.x2) / 2 - c) < 4 && l.x - left > 8)) b.al = "center"; else if (own.every((l) => Math.abs(l.x2 - right) < 4) && a.x - left > (right - left) * .25) b.al = "right";
         else { const rest = own.slice(1); b.ind = Math.min(...(rest.length ? rest : own).map((l) => l.x)) - left; b.first = rest.length ? a.x - left - b.ind : 0; if (own.length > 1 && own.slice(0, -1).every((l) => Math.abs(l.x2 - right) < (own.length > 2 ? 2.5 : 1))) b.al = "justify"; if (Math.abs(b.ind) < 2) b.ind = 0; if (Math.abs(b.first) < 2) b.first = 0; }
+        /* a row of dots drawn in pieces is one row of dots */
+        if (L.length === 1 && /\.{6,}\s*\S{1,14}\s*$/.test(text(b))) { let was: Run | null = null; b.runs = b.runs.filter((r) => { r.s = r.s.replace(/\.{2,}(?:\s*\.+)+/g, (m) => ".".repeat(Math.max(6, m.length))); if (was && /\.\s*$/.test(was.s) && /^\s*\.[\s.]*$/.test(r.s)) { was.s = was.s.trimEnd() + r.s.trim(); return false; } if (was && /\.\s*$/.test(was.s) && /^\s*\.{2,}/.test(r.s)) { was.s = was.s.trimEnd() + /^\s*(\.+)/.exec(r.s)![1]; r.s = r.s.replace(/^\s*\.+/, ""); } if (r.s.trim() || !was) was = r; return true; }); }
         const dots = b.runs.filter((r) => /\.{6,}/.test(r.s)); if (L.length === 1 && dots.length === 1 && (dots[0].s.match(/\.{6,}/g) || []).length === 1 && /\S\s*\.{6,}\s*\S{1,14}\s*$/.test(text(b))) { const k = b.runs.indexOf(dots[0]); dots[0].s = dots[0].s.replace(/\s*\.{6,}\s*/, "\t"); if (k && /^\t/.test(dots[0].s)) b.runs[k - 1].s = b.runs[k - 1].s.trimEnd(); if (b.runs[k + 1] && /\t$/.test(dots[0].s)) b.runs[k + 1].s = b.runs[k + 1].s.trimStart(); b.lead = right - left; b.al = ""; b.ind = Math.max(0, a.x - left); }
         else if (L.length === 1 && !tabbed && /\S\s*\.{6,}\s*\S.*\.{6,}\s*\S/.test(text(b))) { const stops: number[] = []; for (const [k, r] of b.runs.entries()) for (const m of [...r.s.matchAll(/\s*\.{6,}\s*/g)]) { const rest = r.s.slice(m.index + m[0].length), nx = b.runs.slice(k + 1).find((q) => q.s.trim()), wide = rest ? natural([{ ...r, s: rest }], P[b.page].kern) : 0; stops.push(rest ? r.x + r.w - (wide ?? rest.length * r.z * .5) : nx ? nx.x : right); } if (stops.length < 5) { for (const r of b.runs) { r.s = r.s.replace(/\s*\.{6,}\s*/g, "\t"); delete r.snug; } b.tabs = stops.map((x, i) => `${((i === stops.length - 1 ? Math.min(right, a.x2) : x) - left).toFixed(1)}:${i === stops.length - 1 ? "right" : "left"}:dot`).join(); b.al = ""; b.ind = Math.max(0, a.x - left); b.first = 0; } }
       }

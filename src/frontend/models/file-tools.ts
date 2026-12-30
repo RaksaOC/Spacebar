@@ -38,6 +38,10 @@ export interface ToolContext {
   _dim?: number[];
   _th?: HTMLCanvasElement;
   _raw?: Uint8Array<any>;
+  /** the same file with its Khmer letters put right, for reading its text */
+  _read?: Uint8Array;
+  /** whether anything had to be put right in it */
+  _khmer?: boolean;
   pass?: string;
   _n?: number;
   /** the first page is taller than wide */
