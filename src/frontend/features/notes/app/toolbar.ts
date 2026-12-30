@@ -186,5 +186,6 @@ NotesApp.part(function (App) {
     on("link", r && closestIn("a", r.startContainer));
     on("quote", b && closestIn("blockquote", b)); on("codeblock", b && b.tagName === "PRE");
     var swc = $("#sw-color"); if (swc && r) { var col = getComputedStyle(nodeEl(r.startContainer) as Element).color; swc.style.background = col; }
+    App.paintSize();
   }
 });

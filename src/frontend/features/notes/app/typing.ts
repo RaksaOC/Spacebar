@@ -296,6 +296,7 @@ NotesApp.part(function (App) {
   paper.addEventListener("paste", function (e: ClipboardEvent) {
     if (!App.ed.contains(e.target as Node) && e.target !== App.ed) return;
     var cd = e.clipboardData; if (!cd) return; if (guardFold()) { e.preventDefault(); return; }
+    if (cd.getData("text/x-only")) { e.preventDefault(); document.execCommand("insertText", false, cd.getData("text/plain")); onEdit(); return; } /* Paste text only */
     var ours = HubClip.of(e); if (ours && pasteOwn(ours)) { e.preventDefault(); return; }
     var ps = NoteClean.pics(cd).concat(([] as File[]).filter.call(cd.files || [], function (f) { return !/^image\//.test(f.type); }));
     if (ps.length) { e.preventDefault(); attachFiles(ps); return; }
@@ -403,10 +404,10 @@ NotesApp.part(function (App) {
   function oneBlock(r: Range) { var b1 = blockOf(r.startContainer); return !!b1 && b1 === blockOf(r.endContainer); }
   function captureAiRange() { var r = rangeIn(); App.aiRange = r && !r.collapsed && r.toString().trim() ? tidyRange(r.cloneRange()) : null; }
   function onSel(fromMouse?: boolean) {
-    paintTools(); paintFootSoon();
-    var r = rangeIn(); if (r && closestIn(".ai-sug", r.startContainer)) return; /* reading a suggestion doesn't move the spot it's for */
+    var r = rangeIn(), sug = !!r && !!closestIn(".ai-sug", r.startContainer);
+    if (r && !sug && (!App.lastSpot || App.lastSpot.startContainer !== r.startContainer || App.lastSpot.startOffset !== r.startOffset)) App.nextFs = 0; /* first: the toolbar shows the size */
+    paintTools(); paintFootSoon(); if (sug) return; /* reading a suggestion doesn't move the spot it's for */
     if (r) {
-      if (!App.lastSpot || App.lastSpot.startContainer !== r.startContainer || App.lastSpot.startOffset !== r.startOffset) App.nextFs = 0;
       App.lastSpot = r.cloneRange(); captureAiRange(); if (U.ai) App.paintScope();
       var cell = cellOf(r.startContainer);
       if (cell && !cell.classList.contains("cur")) tableTools(cell);

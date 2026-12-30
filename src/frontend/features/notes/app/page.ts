@@ -11,7 +11,7 @@ NotesApp.part(function (App) {
       titleEl = App.titleEl, toast = App.toast, words = App.words;
   /* for the other files */
   App.applyEdPrefs = applyEdPrefs; App.buildType = buildType; App.paintCrumb = paintCrumb; App.paintEmpty = paintEmpty; App.paintFoot = paintFoot;
-  App.paintMeta = paintMeta;
+  App.paintMeta = paintMeta; App.paintSize = paintSize;
 
   /* the name of a note is changed in the list, not on the page: this box, out of sight, carries it for the pages that show it in a bar of their own (canvas, slides, tasks) */
   titleEl.addEventListener("input", function () { onEdit(); var t = $(".crumb-t"); if (t) t.textContent = titleEl.value.trim() || "Untitled"; });
@@ -132,9 +132,11 @@ NotesApp.part(function (App) {
   }
   function paintType() {
     if (!fontDD) return;
-    var szi = $("#ft-size"); if (document.activeElement !== szi) (szi as HTMLInputElement).value = App.sizeNow() as unknown as string;
+    paintSize();
     fontDD.set(fontOf(U.font).v);
   }
+  /* the size of the selected text, or where the cursor is. Not while someone types a size in the box */
+  function paintSize() { var szi = $("#ft-size"); if (szi && document.activeElement !== szi) (szi as HTMLInputElement).value = App.sizeNow() as unknown as string; }
   function buildFoot() {
     var f = $("#foot");
     f.innerHTML = '<span id="ft-stats"></span><span class="sp"></span>' +

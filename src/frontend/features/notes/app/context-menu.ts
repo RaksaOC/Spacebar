@@ -40,6 +40,14 @@ NotesApp.part(function (App) {
     }).catch(function () { toast("Use " + MOD + "V to paste here."); });
     else navigator.clipboard.readText().then(function (t) { go("", t); }).catch(function () { toast("Use " + MOD + "V to paste here."); });
   }
+  /* the words alone, as they are: nothing of how they looked, and no Markdown or links made of them (the mark is read in typing.ts) */
+  function pasteText() {
+    (App.ed as HTMLElement).focus({ preventScroll: true }); if (!navigator.clipboard || !navigator.clipboard.readText) return toast("Use " + MOD + "V to paste here.");
+    navigator.clipboard.readText().then(function (t) {
+      if (!t) return toast("There is no text to paste."); var dt = new DataTransfer(); dt.setData("text/plain", t); dt.setData("text/x-only", "1");
+      App.ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }).catch(function () { toast("Use " + MOD + "V to paste here."); });
+  }
   /* [id or "home", name] of every project but this one */
   function otherProjects(but: any) { return ([["home", projName("")]] as [string, any][]).concat(App.FOLDERS.filter(function (f) { return f.p; }).map(function (f) { return [f.id, f.n]; })).filter(function (p) { return p[0] !== (but || "home"); }); }
   function noteMenuItems(id: string, at?: HTMLElement) {
@@ -142,7 +150,7 @@ NotesApp.part(function (App) {
       if (link && !ro) items.push(["link", "Edit link", function () { var rg = document.createRange(); rg.selectNodeContents(link!); sel()!.removeAllRanges(); sel()!.addRange(rg); openLink(); }], ["x", "Remove link", function () { var rg = document.createRange(); rg.selectNodeContents(link!); sel()!.removeAllRanges(); sel()!.addRange(rg); exec("unlink"); }], null);
       if (has && !ro) items.push(["cut", "Cut", function () { (App.ed as HTMLElement).focus({ preventScroll: true }); document.execCommand("cut"); onEdit(); }, MOD + "X"]);
       if (has) items.push(["copy", "Copy", function () { document.execCommand("copy"); }, MOD + "C"]);
-      if (!ro) items.push(["paste", "Paste", pasteNow, MOD + "V"]);
+      if (!ro) items.push(["paste", "Paste", pasteNow, MOD + "V"], ["paste", "Paste text only", pasteText]);
       items.push(["selall", "Select all", function () { (App.ed as HTMLElement).focus({ preventScroll: true }); var rg = document.createRange(); rg.selectNodeContents(App.ed); sel()!.removeAllRanges(); sel()!.addRange(rg); }, MOD + "A"]);
       if (ro) return ctxAt(e, items);
       if (has) {
