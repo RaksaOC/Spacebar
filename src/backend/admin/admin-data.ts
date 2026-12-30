@@ -101,6 +101,7 @@ const VIEWS: Record<string, (s: Span, q: URLSearchParams) => unknown> = {
     };
   },
   limits: () => ({ settings: allSettings() }),
+  spelling: () => ({ log: all("SELECT t, rule, word, fix, text FROM spell_reports ORDER BY id DESC LIMIT 500") }),
   log: () => ({ log: all("SELECT t, email, what, about FROM admin_log ORDER BY id DESC LIMIT 300") }),
 };
 function notes(where: string, ...a: string[]): R[] {

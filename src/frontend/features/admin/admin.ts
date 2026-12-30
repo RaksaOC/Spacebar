@@ -205,6 +205,7 @@ export interface TIMEDState {
     limits: ["Limits", "limits", function (d: { settings: { group: string }[] }) {
       var G: Record<string, HTMLElement> = {}; d.settings.forEach(function (s) { (G[s.group] || (G[s.group] = box(view, s.group))).append(limit(s)); });
     }],
+    spelling: ["Spelling", "notes", function (d: { log: { t: number; rule: string; word: string; fix: string; text: string }[] }) { type S = { t: number; rule: string; word: string; fix: string; text: string }; table(box(view, "Marks people said are wrong"), ([["When", function (l: S) { return when(l.t); }, function (l: S) { return l.t; }, 0, 1], ["Rule", function (l: S) { return l.rule; }, null, 0, 1], ["Marked", function (l: S) { return l.word + (l.fix ? " \u2192 " + l.fix : ""); }], ["Sentence", function (l: S) { return l.text; }]] as unknown) as Column[], d.log as any); }],
     log: ["Admin log", "log", function (d: { log: any[] }) { table(box(view, "What admins did"), [["When", function (l: { t: string | number | Date }) { return when(l.t); }, function (l: { t: any }) { return l.t; }, 0, 1], ["Admin", function (l: { email: any }) { return l.email; }, null, 0, 1], (["Did", function (l: { what: any }) { return l.what; }]), (["", function (l: { about: any }) { return l.about; }])], d.log); }]
   };
   /* what each page looks like while its numbers are on their way */
@@ -218,6 +219,7 @@ export interface TIMEDState {
     requests: function () { return [K.nums(["All requests", "Pages opened", "Errors", "Sent"]), K.row(K.chart("Requests"), (((K.chart) as any) as any)("Errors")), (K.table as any)("By address", [["Address"], ["Requests", 1], ["Errors", 1], ["Average time", 1], ["Sent", 1]])]; },
     storage: function () { return [K.nums(["Database", "Disk free", "Server memory", "Machine memory free", "Load", "Running for"]), K.row(K.bars("What takes the space"), (((K.bars) as any) as any)("Who uses the most"))]; },
     limits: function () { return [K.bars("AI"), K.bars("What AI costs"), K.bars("Storage")]; },
+    spelling: function () { return [(K.table as any)("Marks people said are wrong", [["When"], ["Rule"], ["Marked"], ["Sentence"]])]; },
     log: function () { return [(K.table as any)("What admins did", [["When"], ["Admin"], ["Did"], [""]])]; }
   };
   function waiting(p: string) { var w = el("div.sk"); w.setAttribute("role", "status"); w.setAttribute("aria-label", "Loading"); WAIT[p]().forEach(function (n: HTMLElement) { n.setAttribute("aria-hidden", "true"); w.append(n); }); view.replaceChildren(w); pane.scrollTop = 0; }
@@ -226,7 +228,7 @@ export interface TIMEDState {
     var gone = e === 404, off = !navigator.onLine, late = e && e.name === "TimeoutError", t = gone ? "This user is gone" : off ? "You\u2019re offline" : (e) === 429 ? "Too many requests" : late ? "The server is taking too long" : typeof e === "number" ? "The server had a problem" : e instanceof TypeError ? "Can\u2019t reach the server" : "This page didn\u2019t load";
     return A.view(gone ? "gone" : off || (e instanceof TypeError) ? "offline" : "error", t, { alert: 1, text: (e) === 429 ? "Wait a minute, then try again." : "", go: gone ? ["All users", function () { location.hash = "users"; }] : ["Try again", again] });
   }
-  var NAV = ["overview", "users", "notes", "ai", "requests", "storage", "limits", "log"], TIMED: any = { overview: 1, users: 1, user: 1, ai: 1, requests: 1 };
+  var NAV = ["overview", "users", "notes", "ai", "requests", "storage", "spelling", "limits", "log"], TIMED: any = { overview: 1, users: 1, user: 1, ai: 1, requests: 1 };
 
   function load(keep?: boolean) {
     var h = decodeURIComponent(location.hash.slice(1)).split("/"), p = PAGES[h[0] as keyof typeof PAGES] ? h[0] : "overview", my = ++turn, y = pane.scrollTop; if (p !== "user") h[1] = ""; app.classList.remove("side-open");

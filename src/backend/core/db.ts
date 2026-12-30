@@ -132,6 +132,7 @@ export function getDb(): DatabaseSync {
       provider TEXT NOT NULL, model TEXT NOT NULL, tin INTEGER, tout INTEGER, ms INTEGER NOT NULL, status INTEGER NOT NULL, fails TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS ai_log_t ON ai_log(t);
     CREATE INDEX IF NOT EXISTS ai_log_user ON ai_log(user_id);
+    CREATE TABLE IF NOT EXISTS spell_reports (id INTEGER PRIMARY KEY, t INTEGER NOT NULL, rule TEXT NOT NULL, word TEXT NOT NULL, fix TEXT NOT NULL, text TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS req_log (
       h INTEGER NOT NULL, route TEXT NOT NULL, n INTEGER NOT NULL, err INTEGER NOT NULL, ms INTEGER NOT NULL, bytes INTEGER NOT NULL,
       PRIMARY KEY (h, route)) WITHOUT ROWID;

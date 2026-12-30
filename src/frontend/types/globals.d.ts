@@ -588,6 +588,7 @@ export interface MountOptions3 {
   id: () => string;
   replace: (r: any, x: any) => void;
   menu: (rect: any, items: string[]) => void;
+  ai?: () => void;
 }
 
 export interface MountBox {

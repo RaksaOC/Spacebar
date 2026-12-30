@@ -1857,7 +1857,7 @@ export interface KEYTOOLState {
     }
     /* wrong words are underlined on a copy of the text that lies under the box; a click on one opens what it could be */
     var spT: NodeJS.Timeout | number = 0, spMs: { s: number | undefined; e: number | null | undefined; g: any }[] = [];
-    function spell() { clearTimeout(spT); if (!opt.spell || !editing || editing.type === "code") { spEl.hidden = true; spMs = []; return; } spMs = []; paintSp(); spT = setTimeout(function () { var it = editing, t = ta.value; if (!it) return; opt.spell!.check(t, function (ms) { if (editing !== it || ta.value !== t) return; spMs = ms; paintSp(); }); }, 260); }
+    function spell() { clearTimeout(spT); if (!opt.spell || !editing || editing.type === "code") { spEl.hidden = true; spMs = []; return; } spMs = []; paintSp(); spT = setTimeout(function () { var it = editing, t = ta.value; if (!it) return; opt.spell!.check(t, function (ms) { if (editing !== it || ta.value !== t) return; spMs = ms; paintSp(); if (typing && ms.length) spT = setTimeout(function () { typing = false; paintSp(); }, 1500); /* the last word too, once you stop */ }); }, 260); }
     function paintSp() {
       var t = ta.value, at: number | null | undefined = 0, f = document.createDocumentFragment(), c = document.activeElement === ta && ta.selectionStart === ta.selectionEnd ? ta.selectionStart : -1; spEl.hidden = !spMs.length;
       ["font", "lineHeight", "letterSpacing", "textAlign", "width", "height"].forEach(function (k) { (spEl.style as Record<string, any>)[k] = (ta.style as Record<string, any>)[k]; });
