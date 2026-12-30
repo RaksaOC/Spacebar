@@ -1,6 +1,6 @@
 /* Word files as HTML: .docx through viewers/office.js, .odt and .rtf read here. toHtml(blob, ext) */
 import { esc, unzip } from "./tools.js";
-export async function toHtml(blob: File, ext: string) { const b = await blob.arrayBuffer(); if (ext === "odt") return odt(b); if (ext === "rtf") return rtf(b); return (await import("/viewers/office.js")).docx(b); }
+export async function toHtml(blob: File, ext: string, say?: (t: string) => void) { const b = await blob.arrayBuffer(); if (ext === "odt") return odt(b); if (ext === "rtf") return rtf(b); const { lost, wordHtml } = await import("./docx-art.js"), r = await wordHtml(b); if (r.missed && say) say(lost(r.missed)); return r.html; }
 const url = (b: Blob) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
 async function odt(buf: ArrayBuffer) {
   const Z = await unzip(buf), get = (n: string) => Z.find((f) => f.name === n), d = new DOMParser().parseFromString(await (await get("content.xml")!.get()).text(), "application/xml"), A = (e: ChildNode, n: string) => { for (const a of (e as HTMLElement).attributes) if (a.localName === n) return a.value; return ""; }, sty: Record<string, string[]> = {}, pics: Record<string, unknown> = {};

@@ -33,6 +33,7 @@ export interface ToolContext {
   text?: () => Promise<any>;
   look?: () => Promise<import("../features/files/docx-look.ts").WordLook>;
   /** the text is not Markdown: show it as it is */
+  sizes?: Map<string, number>;
   plain?: boolean;
   _snd?: AudioBuffer;
   _dim?: number[];

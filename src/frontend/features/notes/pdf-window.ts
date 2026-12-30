@@ -27,8 +27,8 @@ export function openPdf(o: PdfWindowOptions) {
     { k: "page", t: "select", n: "Page", o: [["a4", "A4"], ["letter", "Letter"], ["legal", "Legal"], ["a5", "A5"], ["a3", "A3"]] },
     { k: "land", t: "seg", n: "Orientation", o: [[false, "Portrait", SHEET(7, 4, 10, 16)], [true, "Landscape", SHEET(4, 7, 16, 10)]] as never },
     { k: "m", t: "range", n: "Margins", min: 5, max: 40, u: " mm" },
-    { k: "head", t: "text", n: "Header", p: "{title}" },
-    { k: "foot", t: "text", n: "Footer", p: "{date}" },
+    { k: "head", t: "text", n: "Header", p: "Your name" },
+    { k: "foot", t: "text", n: "Footer", p: "School or class" },
     { k: "num", t: "seg", n: "Page numbers", o: [["", "None"], ["1", "1"], ["n", "1 / 4"]] },
     { k: "at", t: "place", n: "Place", o: ["tl", "tc", "tr", "bl", "bc", "br"] as never, if: (x) => x.num },
     { k: "first", t: "check", n: "Skip the first page", if: (x) => x.num || x.head || x.foot }
