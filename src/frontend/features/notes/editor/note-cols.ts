@@ -3,6 +3,7 @@
    A block with data-br starts a new column.
    - NoteCols.fit(root): gives every column block its height (workspace, share page, print). Never cuts anything off: a height that is
      too small for what's inside grows to the smallest one that fits.
+   - NoteCols.heads(root): the headings of tables, repeated on every page of a print or PDF
    - NoteCols.attach(api): the bar and the drag handle in the editor */
 
 export interface NoteColsLists {
@@ -99,5 +100,12 @@ export interface ICState {
     });
     return { refresh: function () { if (busy) return; var ed = A.ed(); ([] as HTMLElement[]).forEach.call((ed as HTMLElement).querySelectorAll(".cols[data-h]"), one); if (on) { if (on.isConnected && ed.contains(on)) place(); else hide(); } }, hide: hide };
   }
-  window.NoteCols = { fit: fit, watch: watch, attach: attach };
+  /* on paper: a table whose first row is all headings has them again on every page it goes on to */
+  function heads(root: ParentNode | null) {
+    root!.querySelectorAll<HTMLTableElement>("table").forEach(function (t) {
+      var r = t.rows[0], c = r ? Array.from(r.cells) : []; if (t.tHead || t.rows.length < 2 || !c.length || c.some(function (x) { return x.nodeName !== "TH" || x.rowSpan > 1; })) return;
+      t.createTHead().appendChild(r);
+    });
+  }
+  window.NoteCols = { fit: fit, heads: heads, watch: watch, attach: attach };
 })();

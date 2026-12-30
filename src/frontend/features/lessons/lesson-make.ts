@@ -112,20 +112,20 @@ export interface HState {
 
   function open(file: FileMeta, X: OpenItem) {
     if (!document.getElementById("lm-css")) { var st = document.createElement("style"); st.id = "lm-css"; st.textContent = CSS; document.head.appendChild(st); }
-    var d = X.el("dialog", "dlg lm"), task: any = null, doc: any = null, T: string[] = [], plan: PlanState = null!, wish = "", ctrl = new AbortController(), over = false, working = false;
+    var d = X.el("dialog", "dlg lm"), task: any = null, doc: any = null, reads: Promise<{ text: (n: number, page: any) => Promise<any>; end: () => void } | null> = Promise.resolve(null), T: string[] = [], plan: PlanState = null!, wish = "", ctrl = new AbortController(), over = false, working = false;
     d.innerHTML = '<div class="dlg-h"><h3>Lesson from a ' + (file.note ? "note" : "PDF") + '</h3><button class="ib" type="button" data-x aria-label="Close">' + X.ic("x") + '</button></div><div class="dlg-b"></div>'; var body = d.querySelector(".dlg-b");
     document.body.appendChild(d); d.showModal();
     var leave = function (e: BeforeUnloadEvent) { if (working) e.preventDefault(); }; addEventListener("beforeunload", leave);
     d.addEventListener("cancel", function (e: Event) { if (working) e.preventDefault(); }); d.querySelector("[data-x]").addEventListener("click", function () { d.close(); });
-    d.addEventListener("close", function () { over = true; working = false; ctrl.abort(); removeEventListener("beforeunload", leave); if (task) task.destroy(); d.remove(); });
+    d.addEventListener("close", function () { over = true; working = false; ctrl.abort(); removeEventListener("beforeunload", leave); if (task) task.destroy(); reads.then(function (R) { if (R) R.end(); }); d.remove(); });
     var post = function (b: PostBox) { return X.post(b, ctrl.signal); };
     function fail(e: Error) { if (over || (e && e.name === "AbortError")) return; working = false; body.innerHTML = '<p class="bad"></p>'; body.firstChild.textContent = (e && e.message) || "That didn\u2019t work. Try again."; }
 
     /* ---------- the document ---------- */
     body.innerHTML = "<p>Reading the pages\u2026</p>";
     if (file.note) { (file.note as any).forEach(function (t: string, i: number) { T[i + 1] = t; }); doc = { numPages: file.note.length, getPage: function () { return Promise.reject(new Error()); } }; ask(); } else import("/viewers/pdf.js").then(function (v) { return v.open(file); }).then(function (t) { task = t; t.onPassword = function () { fail(new Error("This PDF has a password. Save a copy without one first.")); t.destroy(); }; return t.promise; }).then(function (x) {
-      doc = x; if (doc.numPages > 400) throw new Error("This PDF has " + doc.numPages + " pages. Split it into parts of up to 400.");
-      var n = 1; return (function next() { if (over || n > doc.numPages) return; return doc.getPage(n).then(function (p: { getTextContent: () => any }) { return p.getTextContent(); }).then(function (c: { items: { transform: any[]; str: string | null; hasEOL: any }[] }) { var y: number = null!, s = ""; c.items.forEach(function (i) { if (y !== null && Math.abs(i.transform[5] - y) > 2 && !/\n$/.test(s)) s += "\n"; s += i.str + (i.hasEOL ? "\n" : ""); y = i.transform[5]; }); T[n] = s.replace(/[ \t]+/g, " ").trim(); body.firstChild.textContent = "Reading page " + n + " of " + doc.numPages; n++; return next(); }); })();
+      doc = x; reads = import("/features/files/pdf-khmer.js").then(function (k) { return k.reader(file as unknown as Blob); }).catch(function () { return null; }); if (doc.numPages > 400) throw new Error("This PDF has " + doc.numPages + " pages. Split it into parts of up to 400.");
+      var n = 1; return (function next() { if (over || n > doc.numPages) return; return doc.getPage(n).then(function (p: { getTextContent: () => any }) { return reads.then(function (R) { return R && R.text(n, p); }).then(function (t) { return t || p.getTextContent(); }); }).then(function (c: { items: { transform: any[]; str: string | null; hasEOL: any }[] }) { var y: number = null!, s = ""; c.items.forEach(function (i) { /* a mark in the PDF, not text */ if (!i.transform) return; if (y !== null && Math.abs(i.transform[5] - y) > 2 && !/\n$/.test(s)) s += "\n"; s += i.str + (i.hasEOL ? "\n" : ""); y = i.transform[5]; }); T[n] = s.replace(/[ \t]+/g, " ").trim(); body.firstChild.textContent = "Reading page " + n + " of " + doc.numPages; n++; return next(); }); })();
     }).then(function () { if (!over) ask(); }).catch(fail);
     function text(a: number, b: number) { var o = ""; for (var i = a; i <= b; i++) o += "[Page " + i + "]\n" + (T[i] || "(no text on this page)") + "\n\n"; return o; }
     /* a page, or a part of it, as a picture */

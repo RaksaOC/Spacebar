@@ -1,5 +1,5 @@
 /* Our own PDF viewer: pages drawn as they come into view, text you can select and search, links, small page pictures, zoom and turn.
-   mount(host, blob, { compact, name, onError, quotes }) -> { destroy, page, pages }. compact: a file standing in a note. */
+   mount(host, blob, { compact, name, onError, quotes, reads }) -> { destroy, page, pages }. compact: a file standing in a note. reads: the text of pages whose Khmer had to be put right. */
 
 import type { FileMeta } from "@/models/file.ts";
 import type { PdfView, QuoteHost, QuoteMark } from "@/view-models/cites.ts";
@@ -29,7 +29,13 @@ export interface Page {
   divs?: HTMLElement[];
   strs?: string[];
   items?: number[][];
+  /** its text put right by o.reads; null: its own text is good */
+  fix?: any;
+  /** the text it had before, to find highlights made then */
+  was?: any[];
 }
+/** highlights made on text that was put right count from here, so they are told from older ones */
+const RIGHT = 1e6;
 
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 const HERE = import.meta.url.replace(/[^/]*$/, "").replace(/chunks\/$/, "");
@@ -63,7 +69,7 @@ function style() {
 }
 const store = (v?: string) => { try { if (v === undefined) return JSON.parse(localStorage.getItem("hub-pdf") || "{}"); localStorage.setItem("hub-pdf", JSON.stringify(v)); } catch { return {}; } };
 
-export async function mount(host: HTMLDivElement, blob: Response, o: { compact?: boolean; name?: string | undefined; onError?: (a0?: any) => void; quotes?: QuoteHost | null } = {}): Promise<PdfView> {
+export async function mount(host: HTMLDivElement, blob: Response, o: { compact?: boolean; name?: string | undefined; onError?: (a0?: any) => void; quotes?: QuoteHost | null; reads?: Promise<{ text: (n: number, page: any) => Promise<any>; end: () => void } | null> } = {}): Promise<PdfView> {
   style();
   const pref = store() || {}, el = document.createElement("div"); el.className = "pv"; if (pref.night) el.classList.add("night");
   el.innerHTML = `<div class="pv-bar">${btn("side", "Pages")}${btn("prev", "Page before")}<label class="pv-pg"><input inputmode="numeric" aria-label="Page" value="1"><span>/ …</span></label>${btn("next", "Next page")}<span class="sp"></span>${btn("out", "Smaller")}<span class="pv-z">100%</span>${btn("in", "Bigger")}${btn("fit", "Fit the width")}${btn("turn", "Turn")}${btn("dark", "Dark pages")}${btn("find", "Find")}</div><div class="pv-mid"><div class="pv-side" hidden></div><div class="pv-sc" tabindex="0" aria-label="PDF pages"></div></div><div class="pv-f" hidden><input type="text" placeholder="Find in this PDF" aria-label="Find in this PDF"><span></span>${btn("prev", "Match before")}${btn("next", "Next match")}${btn("x", "Close")}</div>`;
@@ -71,14 +77,14 @@ export async function mount(host: HTMLDivElement, blob: Response, o: { compact?:
   const $ = <E extends Element = HTMLElement>(s: string) => el.querySelector(s), sc = $(".pv-sc"), side = $(".pv-side"), num = $(".pv-pg input"), fbox = $(".pv-f"), fin = $(".pv-f input");
   let dead = false, doc: any = null, pages: Page[] = [], scale = 1, fit = true, rot = 0, cur = 1, io: IntersectionObserver = null!, sio: IntersectionObserver = null!, ro: ResizeObserver = null!, keep: number = null!;
   $('[data-p="dark"]').classList.toggle("on", !!pref.night);
-  const task = await open(blob);
+  const task = await open(blob), reads = Promise.resolve(o.reads || null).catch(() => null);
   task.onPassword = (give: (a0: string) => void, why: number) => {
     const w = document.createElement("form"); w.className = "pv-pw"; w.innerHTML = `<b>${why === 2 ? "That password isn\u2019t right" : "This PDF has a password"}</b><input type="password" autocomplete="off" aria-label="Password"><button type="submit" class="btn primary">Open</button>`; sc.replaceChildren(w); w.addEventListener("submit", (e) => { e.preventDefault(); give(w.querySelector<HTMLInputElement>("input").value); w.remove(); }); w.querySelector("input").focus();
   };
   const HL = window.CSS && CSS.highlights && window.Highlight, off = new AbortController();
   const TINT: [string, string, string][] = [["y", "Yellow", "#ffd60a"], ["g", "Green", "#34c759"], ["b", "Blue", "#32ade6"], ["p", "Pink", "#ff6fae"]];
   let kept: QuoteMark[] = [], bar: HTMLElement | null = null, pt: ReturnType<typeof setTimeout> | undefined, held = false;
-  const api = { destroy() { dead = true; io && io.disconnect(); sio && sio.disconnect(); ro && ro.disconnect(); clear(); wipe(); shut(); document.removeEventListener("keydown", keys, true); off.abort(); clearTimeout(pt); task.destroy(); el.remove(); }, get page() { return cur; }, get pages() { return pages.length; }, paint, spot, words };
+  const api = { destroy() { dead = true; io && io.disconnect(); sio && sio.disconnect(); ro && ro.disconnect(); clear(); wipe(); shut(); document.removeEventListener("keydown", keys, true); off.abort(); clearTimeout(pt); task.destroy(); reads.then((r) => r && r.end()); el.remove(); }, get page() { return cur; }, get pages() { return pages.length; }, paint, spot, words };
   try { doc = await task.promise; } catch (e) { if (!dead) { el.remove(); o.onError && o.onError(e); } return api; }
   if (dead) return api;
   /* every page starts out the size of the first; the real size is set when it is read */
@@ -98,9 +104,9 @@ export async function mount(host: HTMLDivElement, blob: Response, o: { compact?:
     try {
       p.page = p.page || await doc.getPage(p.n); const v0 = p.page.getViewport({ scale: 1 }); if (Math.abs(v0.width - p.w) > 1 || Math.abs(v0.height - p.h) > 1) { p.w = v0.width; p.h = v0.height; box(p); }
       const vp = p.page.getViewport({ scale, rotation: (p.page.rotate + rot) % 360 }), dpr = Math.min(3, devicePixelRatio || 1), k = Math.min(dpr, Math.sqrt(16e6 / (vp.width * vp.height))), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(vp.width * k)); c.height = Math.max(1, Math.round(vp.height * k));
-      p.job = p.page.render({ canvas: c, viewport: vp, transform: k === 1 ? null : [k, 0, 0, k, 0, 0] }); await p.job.promise; p.job = null; if (dead || p.shown !== key) return;
-      const tl = document.createElement("div"); tl.className = "textLayer"; const T = new pdfjs.TextLayer({ textContentSource: p.page.streamTextContent({ includeMarkedContent: true }), container: tl, viewport: vp }); p.el.replaceChildren(c, tl); await T.render(); p.divs = T.textDivs; p.strs = T.textContentItemsStr; if (dead || p.shown !== key) return;
-      for (const a of await p.page.getAnnotations({ intent: "display" })) if (a.subtype === "Link" && (a.url || a.dest)) { const r = vp.convertToViewportRectangle(a.rect), l = document.createElement("a"); l.className = "pv-a"; l.style.cssText = `left:${Math.min(r[0], r[2])}px;top:${Math.min(r[1], r[3])}px;width:${Math.abs(r[0] - r[2])}px;height:${Math.abs(r[1] - r[3])}px`; if (a.url) { l.href = a.url; l.target = "_blank"; l.rel = "noopener noreferrer"; } else { l.href = "#"; l.addEventListener("click", (e) => { e.preventDefault(); toDest(a.dest); }); } p.el.appendChild(l); }
+      p.job = p.page.render({ canvas: c, viewport: vp, transform: k === 1 ? null : [k, 0, 0, k, 0, 0] }); await p.job.promise; p.job = null; if (dead || p.shown !== key) return; if (!p.el.firstChild) p.el.replaceChildren(c); const fix = await better(p); if (dead || p.shown !== key) return; if (fix && !p.was && o.quotes) p.was = (await p.page.getTextContent({ includeMarkedContent: true })).items.filter((i: any) => i.str !== undefined);
+      const tl = document.createElement("div"); tl.className = "textLayer"; const T = new pdfjs.TextLayer({ textContentSource: fix || p.page.streamTextContent({ includeMarkedContent: true }), container: tl, viewport: vp }); p.el.replaceChildren(c, tl); await T.render(); p.divs = T.textDivs; p.strs = T.textContentItemsStr; if (dead || p.shown !== key) return;
+      for (const a of await p.page.getAnnotations({ intent: "display" })) if (a.subtype === "Link" && (a.url || a.dest)) { const r = [...vp.convertToViewportPoint(a.rect[0], a.rect[1]), ...vp.convertToViewportPoint(a.rect[2], a.rect[3])], l = document.createElement("a"); l.className = "pv-a"; l.style.cssText = `left:${Math.min(r[0], r[2])}px;top:${Math.min(r[1], r[3])}px;width:${Math.abs(r[0] - r[2])}px;height:${Math.abs(r[1] - r[3])}px`; if (a.url) { l.href = a.url; l.target = "_blank"; l.rel = "noopener noreferrer"; } else { l.href = "#"; l.addEventListener("click", (e) => { e.preventDefault(); toDest(a.dest); }); } p.el.appendChild(l); }
       marks(); paint();
     } catch (e: any) { if (e && e.name !== "RenderingCancelledException") p.shown = ""; }
   }
@@ -119,12 +125,20 @@ export async function mount(host: HTMLDivElement, blob: Response, o: { compact?:
   /* find: the whole document is read once, matches are marked on the pages that are drawn */
   let hits: { n: number; i: number }[] = [], at = -1, q = "", run = 0;
   function clear() { if (HL) { CSS.highlights.delete("pv-hit"); CSS.highlights.delete("pv-now"); } }
-  async function textOf(p: Page) { if (p.text == null) { p.page = p.page || await doc.getPage(p.n); const c = await p.page.getTextContent({ includeMarkedContent: true }); p.items = c.items.filter((i: { str: string }) => i.str !== undefined).map((i: { str: string }) => i.str); p.text = p.items!.join("").toLowerCase(); } return p.text; }
+  async function textOf(p: Page) { if (p.text == null) { p.page = p.page || await doc.getPage(p.n); const c = await better(p) || await p.page.getTextContent({ includeMarkedContent: true }); p.items = c.items.filter((i: { str: string }) => i.str !== undefined).map((i: { str: string }) => i.str); p.text = p.items!.join("").toLowerCase(); } return p.text; }
+  /* Khmer that the PDF names wrongly: o.reads gives the text of a page with the right letters (pdf-khmer.ts) */
+  async function better(p: Page) { if (p.fix === undefined) { const R = await reads; try { p.fix = R ? await R.text(p.n, p.page) : null; } catch { p.fix = null; } } return p.fix; }
+  /* where a highlight is in the text as it is now. One made before the text was put right is found by where its words stand on the page */
+  function place(p: Page, m: { from: number; len: number }): [number, number] | null {
+    if (!p.fix) return m.from < RIGHT ? [m.from, m.len] : null; if (m.from >= RIGHT) return [m.from - RIGHT, m.len]; let i = 0, a = -1, z = -1; const spots = (p.was || []).filter((t) => { const on = t.str.trim() && i < m.from + m.len && i + t.str.length > m.from; i += t.str.length; return on; }); i = 0;
+    for (const t of p.fix.items) { if (t.str === undefined) continue; const x = t.transform[4]; if (t.str.trim() && spots.some((s) => Math.abs(s.transform[5] - t.transform[5]) < 3 && Math.min(x + t.width, s.transform[4] + Math.max(s.width, .6)) - Math.max(x, s.transform[4]) > .3)) { if (a < 0) a = i; z = i + t.str.length; } i += t.str.length; } return a < 0 ? null : [a, z - a];
+  }
+  const placed = (p: Page, m: { from: number; len: number }) => { const w = p.divs && place(p, m); return w ? range(p, w[0], w[1]) : null; };
   function range(p: Page, from: number, len: number) { if (!p.divs) return null; const r = document.createRange(); let i = 0, n = 0, a = false; for (; n < p.divs.length; n++) { const s = p.strs![n], t = p.divs[n].firstChild; if (!a && from < i + s.length && t) { r.setStart(t, from - i); a = true; } if (a && from + len <= i + s.length && t) { r.setEnd(t, from + len - i); return r; } i += s.length; } return null; }
   function marks() { if (!HL || !q) return; const all = new Highlight(), one = new Highlight(); hits.forEach((h, i) => { const r = range(pages[h.n - 1], h.i, q.length); if (r) (i === at ? one : all).add(r); }); CSS.highlights.set("pv-hit", all); CSS.highlights.set("pv-now", one); }
   /* highlights: kept by the page around this (o.quotes), painted here */
   function wipe() { if (HL && o.quotes) TINT.forEach(([c]) => CSS.highlights.delete("pv-q-" + c)); }
-  function paint() { if (!HL || !o.quotes || dead) return; kept = o.quotes.list(); TINT.forEach(([c], k) => { const h = new Highlight(); h.priority = -1; kept.forEach((m) => { const p = pages[m.p - 1]; if (!p || (TINT.some((t) => t[0] === m.c) ? m.c !== c : k > 0)) return; const r = range(p, m.from, m.len); if (r) h.add(r); }); CSS.highlights.set("pv-q-" + c, h); }); }
+  function paint() { if (!HL || !o.quotes || dead) return; kept = o.quotes.list(); TINT.forEach(([c], k) => { const h = new Highlight(); h.priority = -1; kept.forEach((m) => { const p = pages[m.p - 1]; if (!p || (TINT.some((t) => t[0] === m.c) ? m.c !== c : k > 0)) return; const r = placed(p, m); if (r) h.add(r); }); CSS.highlights.set("pv-q-" + c, h); }); }
   function shut() { if (bar) { bar.remove(); bar = null; } }
   function pop(b: DOMRect, on: QuoteMark | null, use: (c: string) => void) {
     shut(); const w = bar = document.createElement("div"); w.className = "pv-q"; w.setAttribute("role", "toolbar"); w.setAttribute("aria-label", "Highlight");
@@ -135,17 +149,17 @@ export async function mount(host: HTMLDivElement, blob: Response, o: { compact?:
   /* what is selected, page by page: where it starts in the text of the page, and its words with the line breaks taken out */
   function chosen() {
     const s = getSelection(), out: { m: QuoteMark; text: string }[] = []; if (!s || !s.rangeCount || s.isCollapsed) return out; const r = s.getRangeAt(0); if (!sc.contains(r.commonAncestorContainer)) return out;
-    for (const p of pages) { if (!p.divs || !r.intersectsNode(p.el)) continue; let i = 0, from = -1, to = 0, text = "", y = NaN; p.divs.forEach((d, n) => { const t = d.firstChild, len = p.strs![n].length; if (t && len && r.intersectsNode(t)) { const a = r.startContainer === t ? r.startOffset : 0, b = r.endContainer === t ? r.endOffset : len; if (b > a) { const q = d.getBoundingClientRect(), mid = q.top + q.height / 2, bit = p.strs![n].slice(a, b); if (text && Math.abs(mid - y) > q.height * 0.6) text = /\p{Ll}[-\u00ad\u2010]$/u.test(text) && /^\p{Ll}/u.test(bit) ? text.slice(0, -1) : text + " "; y = mid; if (from < 0) from = i + a; to = i + b; text += bit; } } i += len; });
-      text = text.replace(/\s+/g, " ").trim(); if (from >= 0 && text) out.push({ m: { p: p.n, from, len: to - from, c: "y" }, text }); }
+    for (const p of pages) { if (!p.divs || !r.intersectsNode(p.el)) continue; let i = 0, from = -1, to = 0, text = "", y = NaN; p.divs.forEach((d, n) => { const t = d.firstChild, len = p.strs![n].length; if (t && len && r.intersectsNode(t)) { const a = r.startContainer === t ? r.startOffset : 0, b = r.endContainer === t ? r.endOffset : len; if (b > a) { const q = d.getBoundingClientRect(), mid = q.top + q.height / 2, bit = p.strs![n].slice(a, b); if (text && Math.abs(mid - y) > q.height * 0.6 && !(/[\u1780-\u17ff]$/.test(text) && /^[\u1780-\u17ff]/.test(bit))) text = /\p{Ll}[-\u00ad\u2010]$/u.test(text) && /^\p{Ll}/u.test(bit) ? text.slice(0, -1) : text + " "; y = mid; if (from < 0) from = i + a; to = i + b; text += bit; } } i += len; });
+      text = text.replace(/\s+/g, " ").trim(); if (from >= 0 && text) out.push({ m: { p: p.n, from: from + (p.fix ? RIGHT : 0), len: to - from, c: "y" }, text }); }
     return out;
   }
   function picked() { clearTimeout(pt); pt = setTimeout(() => { if (dead || held) return; const L = chosen(); if (!L.length) { if (bar && !bar.dataset.at) shut(); return; } pop(getSelection()!.getRangeAt(0).getBoundingClientRect(), null, (c) => { L.forEach((x) => { if (!kept.some((k) => k.p === x.m.p && k.from === x.m.from && k.len === x.m.len)) o.quotes!.add({ ...x.m, c }, x.text); }); getSelection()!.removeAllRanges(); }); }, 120); }
   if (o.quotes && HL) {
     document.addEventListener("selectionchange", picked, { signal: off.signal }); sc.addEventListener("pointerdown", () => { held = true; shut(); }); document.addEventListener("pointerup", () => { if (held) { held = false; picked(); } }, { signal: off.signal }); document.addEventListener("pointercancel", () => { held = false; }, { signal: off.signal }); sc.addEventListener("scroll", shut, { passive: true });
-    sc.addEventListener("click", (e) => { const s = getSelection(); if ((s && !s.isCollapsed) || (e.target as HTMLElement).closest(".pv-a")) return; for (const m of kept) { const p = pages[m.p - 1], r = p && range(p, m.from, m.len), b = r && [...r.getClientRects()].find((q) => e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom); if (b) { pop(b, m, (c) => o.quotes!.tint(m, c)); bar!.dataset.at = "1"; clearTimeout(pt); return; } } });
+    sc.addEventListener("click", (e) => { const s = getSelection(); if ((s && !s.isCollapsed) || (e.target as HTMLElement).closest(".pv-a")) return; for (const m of kept) { const p = pages[m.p - 1], r = p && placed(p, m), b = r && [...r.getClientRects()].find((q) => e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom); if (b) { pop(b, m, (c) => o.quotes!.tint(m, c)); bar!.dataset.at = "1"; clearTimeout(pt); return; } } });
   }
-  function spot(n: number, from: number, len: number) { const p = pages[n - 1]; if (!p) return; go(n); let k = 0; const look = () => { if (dead || k++ > 60) return; const r = range(p, from, len); if (!r) return void setTimeout(look, 80); const b = r.getBoundingClientRect(), s = sc.getBoundingClientRect(); sc.scrollTop += b.top - s.top - s.height / 3; }; look(); }
-  async function words(n: number) { const p = pages[n - 1]; if (!p) return ""; p.page = p.page || await doc.getPage(n); const c = await p.page.getTextContent(); return c.items.map((i: { str?: string; hasEOL?: boolean }) => (i.str || "") + (i.hasEOL ? "\n" : "")).join(""); }
+  function spot(n: number, from: number, len: number) { const p = pages[n - 1]; if (!p) return; go(n); let k = 0; const look = () => { if (dead || k++ > 60) return; const r = placed(p, { from, len }); if (!r) return void setTimeout(look, 80); const b = r.getBoundingClientRect(), s = sc.getBoundingClientRect(); sc.scrollTop += b.top - s.top - s.height / 3; }; look(); }
+  async function words(n: number) { const p = pages[n - 1]; if (!p) return ""; p.page = p.page || await doc.getPage(n); const c = await better(p) || await p.page.getTextContent(); return c.items.map((i: { str?: string; hasEOL?: boolean }) => (i.str || "") + (i.hasEOL ? "\n" : "")).join(""); }
   async function search(v: string) { q = v.trim().toLowerCase(); hits = []; at = -1; clear(); const my = ++run, say = $(".pv-f span"); if (!q) { say.textContent = ""; return; } for (const p of pages) { const t = await textOf(p); if (my !== run || dead) return; for (let i = t.indexOf(q); i >= 0 && hits.length < 2000; i = t.indexOf(q, i + q.length)) { hits.push({ n: p.n, i }); if (hits.length === 1) { at = 0; show(); } } } say.textContent = hits.length ? at + 1 + " / " + hits.length : "None"; marks(); }
   function show() { const h = hits[at]; if (!h) return; $(".pv-f span").textContent = at + 1 + " / " + hits.length; const p = pages[h.n - 1]; marks(); const r = range(p, h.i, q.length); if (r) { const b = r.getBoundingClientRect(), s = sc.getBoundingClientRect(); if (b.top < s.top + 40 || b.bottom > s.bottom - 40) sc.scrollTop += b.top - s.top - s.height / 3; } else { go(h.n); let n = 0; const wait = () => { if (dead || n++ > 30 || hits[at] !== h) return; if (p.divs) show(); else setTimeout(wait, 80); }; setTimeout(wait, 80); } }
   const step = (d: number) => { if (hits.length) { at = (at + d + hits.length) % hits.length; show(); } }, find = (on: boolean) => { fbox.hidden = !on; $('.pv-bar [data-p="find"]').classList.toggle("on", on); if (on) { fin.focus(); (fin as HTMLInputElement).select(); } else { q = ""; run++; clear(); } };
