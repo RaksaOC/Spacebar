@@ -11,6 +11,8 @@ export interface SpacebarDesktop {
   home(): void;
   /** A newer app (main/updates.ts): what there is now, being told, and doing it. */
   update: { now(): Promise<Update>; on(heard: (what: Update) => void): void; go(): void };
+  /** Real web pages in the split view (main/web.ts). Tells which page wants a new tab, and for what address. */
+  web: { on(heard: (page: number, url: string) => void): void };
 }
 /** A sign-in under way in the browser: only this app can use the code that comes back. */
 export interface SignInAsked { verifier: string; until: number }

@@ -412,7 +412,7 @@ NotesApp.part(function (App) {
     app.classList.remove("file-mode");
   }
   function openFile(id: string) {
-    var m: AiBox = App.FILES[id] as AiBox; if (!m) return; if (App.cur) backNote = App.cur.id;
+    var m: AiBox = App.FILES[id] as AiBox; if (!m) return; if (App.tileShow) App.tileShow("note"); if (App.cur) backNote = App.cur.id;
     if (App.cur) App.leaveCurrent();
     App.cur = null!; App.teardownEmbeds(); closeViewer(); App.closeFind && App.closeFind();
     addRecent("file:" + id); U.sel = "file:" + id; if (!m.att && !m.trashed) toProject(projOf(m.folder!)); App.lastIn("file:" + id); U.cwd = spot(m.folder); folderPath(m.folder!).forEach(function (f) { U.open[f.id] = true; }); saveU();

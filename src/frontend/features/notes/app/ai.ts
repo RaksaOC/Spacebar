@@ -148,6 +148,7 @@ NotesApp.part(function (App) {
     if (aiEl.dataset.built) return; aiEl.dataset.built = 1;
     aiEl.innerHTML = '<div class="pane-h"><span>' + ic("spark") + 'AI assistant</span><span class="ph-r">' +
       '<button class="ib" type="button" data-chat="menu" aria-label="Chat menu" data-tip="Chat" aria-haspopup="menu">' + ic("more") + "</button>" +
+      '<button class="ib" type="button" data-win="min" aria-label="Minimize" data-tip="Minimize">' + ic("minus") + '</button><button class="ib" type="button" data-win="max" aria-label="Maximize" data-tip="Maximize">' + ic("winMax") + "</button>" +
       '<button class="ib" type="button" data-close="ai" aria-label="Close AI" title="Close AI (' + MOD + 'J)">' + ic("x") + "</button></span></div>" +
       '<div class="ai-chat" id="ai-chat" aria-live="polite"></div>' +
       '<div class="ai-comp">' +
@@ -198,13 +199,13 @@ NotesApp.part(function (App) {
       if ((U.aiView || "dock") !== "float" || (e.target as HTMLElement).closest("button")) return;
       e.preventDefault(); var r = aiEl.getBoundingClientRect(), x0 = e.clientX - r.left, y0 = e.clientY - r.top, h = e.currentTarget as HTMLElement;
       h.setPointerCapture(e.pointerId); document.body.classList.add("resizing");
-      var mv = function (ev: PointerEvent) { var f = U.aiFloat || {}; f.x = clamp(ev.clientX - x0, 0, innerWidth - 120); f.y = clamp(ev.clientY - y0, 0, innerHeight - 60); U.aiFloat = f; placeFloat(); };
-      var up = function () { h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); document.body.classList.remove("resizing"); saveU(); };
+      var mv = function (ev: PointerEvent) { var f = U.aiFloat || {}; f.x = clamp(ev.clientX - x0, 0, innerWidth - 120); f.y = clamp(ev.clientY - y0, 0, innerHeight - 60); U.aiFloat = f; placeFloat(); App.tileHint(ev.clientX, ev.clientY); };
+      var up = function () { App.tileHint(null); h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); document.body.classList.remove("resizing"); saveU(); };
       h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up);
     });
     aiGrip = HubResize(aiEl, { on: function () { return U.aiView === "float" && !small(); }, min: [300, 280], change: function (b) { U.aiFloat = { x: b.x, y: b.y, w: b.w, h: b.h }; placeFloat(); }, done: saveU });
     if (window.ResizeObserver) new ResizeObserver(function () {
-      if ((U.aiView || "dock") !== "float" || aiEl.hidden) return;
+      if ((U.aiView || "dock") !== "float" || aiEl.hidden || aiEl.classList.contains("tile")) return;
       var r = aiEl.getBoundingClientRect(); if (!r.width) return;
       var f = U.aiFloat || {}; if (Math.abs((f.w || 0) - r.width) > 2 || Math.abs((f.h || 0) - r.height) > 2) { f.w = Math.round(r.width); f.h = Math.round(r.height); U.aiFloat = f; saveUSoon(); }
     }).observe(aiEl);
@@ -221,7 +222,7 @@ NotesApp.part(function (App) {
   }
   var aiLent = false; /* the panel was closed before the canvas asked for it */
   function boardAi(v: boolean, keep?: boolean) {
-    var full = !isDeck() && !isCanvas(); if (v) { if ($("#ai").hidden) { aiLent = true; setPane("ai", true); U.ai = false; saveU(); } if (app.classList.contains("ai-tab")) { U.sideTab = "ai"; syncTabs(); } app.classList.add("ai-over"); app.classList.toggle("ai-board", full); if (AI.showHist) { AI.showHist = false; renderChat(); } boardRoom(); if (!AI.msgs!.length) renderChat(); paintScope(); return; }
+    var full = !isDeck() && !isCanvas(); if (v) { App.tileShow("ai"); if ($("#ai").hidden) { aiLent = true; setPane("ai", true); U.ai = false; saveU(); } if (app.classList.contains("ai-tab")) { U.sideTab = "ai"; syncTabs(); } app.classList.add("ai-over"); app.classList.toggle("ai-board", full); if (AI.showHist) { AI.showHist = false; renderChat(); } boardRoom(); if (!AI.msgs!.length) renderChat(); paintScope(); return; }
     if (!app.classList.contains("ai-over")) return; app.classList.remove("ai-over", "ai-board"); App.aiBox = null; if (!keep && App.SUG && App.SUG.box) App.sugClose(); if (!AI.msgs!.length) renderChat(); if (aiLent) { aiLent = false; setPane("ai", false); } else paintScope(); boardRoom(); if (aiAt) setTimeout(function () { if (aiAt.host.closest(".dck")) (aiAt.look as any)(); }, 60);
   }
   /* a docked panel takes its width from the canvas; on a small screen it lies over it */
@@ -240,9 +241,9 @@ NotesApp.part(function (App) {
   function aiChatMenu(cm: HTMLElement) {
     var V = U.aiView || "dock", vi = function (v: string, icon: string, name: string) { return [icon, name, function () { setAiView(v); }, V === v ? "\u2713" : ""]; };
     menuAt(cm, [["plus", "New chat", newChat], ["history", "History", function () { AI.showHist = true; renderChat(); }, allHist().length ? String(allHist().length) : ""], null, ("View"),
-      (vi("dock", "vdock", "Docked")), (vi("side", "vside", "Side panel")), (vi("float", "vfloat", "Floating") as any)], { right: true });
+      (vi("dock", "vdock", "Docked")), (vi("side", "vside", "Side panel")), (vi("float", "vfloat", "Floating") as any)].concat(App.tileOn() && !app.classList.contains("ai-board") ? [["split", "Snap", function () { App.snapMenu("ai", cm); }]] as any : []), { right: true });
   }
-  function openAi() { if (overBoard()) return boardAi(true); if ($("#ai").hidden) togglePane("ai", true); else if (app.classList.contains("ai-tab") && U.sideTab !== "ai") { U.sideTab = "ai"; saveU(); syncTabs(); } }
+  function openAi() { App.tileShow("ai"); if (overBoard()) return boardAi(true); if ($("#ai").hidden) togglePane("ai", true); else if (app.classList.contains("ai-tab") && U.sideTab !== "ai") { U.sideTab = "ai"; saveU(); syncTabs(); } }
   /* three ways to show the panel: docked (the note makes room), a side panel over the note, or a floating window */
   var saveUSoon = App.saveUSoon = debounce(saveU, 400);
   function setAiView(v: string) { U.aiView = v; saveU(); applyAiView(); }

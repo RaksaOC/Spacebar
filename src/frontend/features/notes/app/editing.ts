@@ -22,7 +22,7 @@ NotesApp.part(function (App) {
   App.colsNow = colsNow; App.curBlock = curBlock; App.editDiagram = editDiagram; App.editMath = editMath; App.editSmart = editSmart; App.exec = exec;
   App.inlineCode = inlineCode; App.insertBlockHTML = insertBlockHTML; App.insertCallout = insertCallout;
   App.insertDiagram = insertDiagram; App.insertHTML = insertHTML; App.insertMath = insertMath; App.insertSmart = insertSmart;
-  App.insertTable = insertTable; App.insertYt = insertYt; App.nodeEl = nodeEl; App.placeCaret = placeCaret; App.rangeIn = rangeIn; App.sel = sel;
+  App.insertTable = insertTable; App.turn = turn; App.insertYt = insertYt; App.nodeEl = nodeEl; App.placeCaret = placeCaret; App.rangeIn = rangeIn; App.sel = sel;
   App.setBlock = setBlock; App.setCols = setCols; App.sizeNow = sizeNow; App.sizeTyped = sizeTyped; App.stay = stay; App.textSize = textSize;
   App.toggleChecklist = toggleChecklist; App.topBlock = topBlock;
 
@@ -45,8 +45,8 @@ NotesApp.part(function (App) {
     try { return fn(); } finally { back(); requestAnimationFrame(function () { back(); requestAnimationFrame(back); }); }
   }
   function placeCaret(node: HTMLElement | null, atStart: boolean) {
-    node!.focus && node !== App.ed && (App.ed as HTMLElement).focus();
-    if (node === App.ed) (App.ed as HTMLElement).focus();
+    node!.focus && node !== App.ed && (App.ed as HTMLElement).focus({ preventScroll: true });
+    if (node === App.ed) (App.ed as HTMLElement).focus({ preventScroll: true });
     var r = document.createRange(), s = sel();
     r.selectNodeContents(node!); r.collapse(!!atStart);
     s!.removeAllRanges(); s!.addRange(r);
@@ -60,7 +60,12 @@ NotesApp.part(function (App) {
   function perCell(fn: () => void) { if (inside) return false; inside = true; try { return inCells(fn); } finally { inside = false; } }
   function exec(c: string, v?: string) {
     if (/^(bold|italic|underline|strikeThrough)$/.test(c)) { var was: boolean | null = null; if (perCell(function () { var on = document.queryCommandState(c); if (was === null) was = on; if (on === was) document.execCommand(c); })) return App.paintTools(); }
-    if (document.activeElement !== App.ed) (App.ed as HTMLElement).focus(); try { document.execCommand(c, false, (v == null ? null : v)!); } catch (e) {} onEdit(); App.paintTools(); }
+    var r = rangeIn(), kind = c === "insertUnorderedList" ? "ul" : c === "insertOrderedList" ? "ol" : "";
+    if (r && r.collapsed && (kind || c === "formatBlock") && !closestIn("pre", r.startContainer) && !(App.TBL && App.TBL.cells().length)) {
+      var li = itemAt(r.startContainer), b = curBlock(); if (kind) return turn(li && kindOf(li.parentElement!) === kind ? "p" : kind);
+      if (li || b && /^(P|H[1-3]|BLOCKQUOTE)$/.test(b.tagName) && !bareOf(b) && b.querySelector("br")) return turn(v!.replace(/[<>]/g, ""));
+    }
+    if (document.activeElement !== App.ed) (App.ed as HTMLElement).focus({ preventScroll: true }); try { document.execCommand(c, false, (v == null ? null : v)!); } catch (e) {} onEdit(); App.paintTools(); }
   function insertHTML(h: string) { exec("insertHTML", h); }
   function closestIn(sel_: string, n: Node) { var e = nodeEl(n) as HTMLElement; var r = e && e.closest(sel_); return r && App.ed.contains(r) ? r : null; }
   try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch (e) {}
@@ -120,7 +125,9 @@ NotesApp.part(function (App) {
     var r = sizeSpot(); if (!r || !App.cur || App.cur.trashed) return; var c = closestIn(".cols", r.startContainer);
     if (c) return App.change(function () { if (n > 1) c!.setAttribute("data-n", n); else { var f = c!.firstChild; $$("[data-br]", c).forEach(function (x) { x.removeAttribute("data-br"); }); while (c!.firstChild) c!.before(c!.firstChild); c!.remove(); if (f && f.nodeType === 1) placeCaret(f as HTMLElement, true); } });
     if (n < 2) return; if (r.collapsed) return App.change(function () { /* nothing selected: empty columns, ready to write in */
-      var w = el("div", "cols", "<p><br></p>" + '<p data-br="1"><br></p>'.repeat(n - 1)), t = topBlock(r!.startContainer) as HTMLElement; w.setAttribute("data-n", n); if (t && t.tagName === "P" && !t.textContent.replace(/\u200b/g, "").trim() && !t.querySelector("img,.math,.emb")) t.replaceWith(w); else if (t) t.after(w); else App.ed.appendChild(w); if (!w.nextElementSibling) w.after(el("p", "", "<br>")); placeCaret(w.firstElementChild as HTMLElement, true); App.lastSpot = rangeIn() && rangeIn()!.cloneRange(); });
+      var w = el("div", "cols", "<p><br></p>" + '<p data-br="1"><br></p>'.repeat(n - 1)), t = topBlock(r!.startContainer) as HTMLElement; w.setAttribute("data-n", n); if (t && t.tagName === "P" && !t.textContent.replace(/\u200b/g, "").trim() && !t.querySelector("img,.math,.emb")) t.replaceWith(w);
+      else if (t) { var li = nodeEl(r!.startContainer) as HTMLElement; if (/^[UO]L$/.test(t.tagName) && li !== t) { while (li.parentNode !== t) li = li.parentNode as HTMLElement; splitList(t, li); t.after(w); LISTS.sweep(li); } else { restOf(t, r!); t.after(w); } }
+      else App.ed.appendChild(w); if (!w.nextElementSibling) w.after(el("p", "", "<br>")); placeCaret(w.firstElementChild as HTMLElement, true); App.lastSpot = rangeIn() && rangeIn()!.cloneRange(); });
     var a = topBlock(r.startContainer) || (App.ed as HTMLElement).children[r.startOffset], b = topBlock(r.endContainer) || (App.ed as HTMLElement).children[r.endOffset - 1] || a; if (!a) return;
     App.change(function () { var w = el("div", "cols"); w.setAttribute("data-n", n); (a as HTMLElement).before(w); for (var x = a as HTMLElement; x;) { var nx: any = x.nextElementSibling; if (x.classList.contains("cols")) { while (x.firstChild) w.appendChild(x.firstChild); x.remove(); } else w.appendChild(x); if (x === b) break; x = nx; } if (!w.nextElementSibling) w.after(el("p", "", "<br>")); placeCaret(w.lastElementChild as HTMLElement, false); App.lastSpot = rangeIn() && rangeIn()!.cloneRange(); });
   }
@@ -134,13 +141,60 @@ NotesApp.part(function (App) {
   function setBlock(tag: string) {
     var b = curBlock();
     if (tag === "blockquote") {
-      if (b && closestIn("blockquote", b)) { exec("formatBlock", "<p>"); var bq = curBlock() && closestIn("blockquote", curBlock()!); if (bq) { while (bq.firstChild) bq.parentNode!.insertBefore(bq.firstChild, bq); bq.remove(); onEdit(); } return; }
+      var bq = b && closestIn("blockquote", b) as HTMLElement | null, r = rangeIn(); if (bq && r) { step(function () { var m = mark(r!); bq!.replaceWith.apply(bq, blocksOf(([] as ChildNode[]).slice.call(bq!.childNodes))); unmarkAt(m); onEdit(); }); return App.paintTools(); }
       exec("formatBlock", "<blockquote>"); return;
     }
     if (b && b.tagName.toLowerCase() === tag && tag !== "p") tag = "p";
     exec("formatBlock", "<" + tag + ">");
   }
+  function step(fn: () => void) { if (App.DOM.on) fn(); else App.change(fn); }
+  function bareOf(x: Node) { return !x.textContent!.replace(/[\u200b\s]/g, "") && !(x as HTMLElement).querySelector("img,.math,.emb,table,hr"); }
+  function itemAt(n: Node) { var li = closestIn("li", n) as HTMLElement | null, box = closestIn("td,th,.callout", n); return li && box && li.contains(box) ? null : li; }
+  function kindOf(l: HTMLElement) { return l.tagName === "OL" ? "ol" : l.classList.contains("checklist") ? "check" : "ul"; }
+  function mark(r: Range) { var m = el("i"), at = r.cloneRange(); at.collapse(true); at.insertNode(m); if (m.parentNode === App.ed) { var nx = m.nextElementSibling; if (nx && nx.tagName === "P") nx.prepend(m); else { var p = el("p"); m.before(p); p.appendChild(m); } } return m; }
+  function unmarkAt(m: HTMLElement) {
+    var a = m.previousSibling, z = m.nextSibling, r = document.createRange(); if (z && z.nodeType === 3 && !z.nodeValue) { z.remove(); z = m.nextSibling; } if (a && a.nodeType === 3 && !a.nodeValue) { a.remove(); a = m.previousSibling; }
+    if (a && a.nodeType === 3) { r.setStart(a, a.nodeValue!.length); if (z && z.nodeType === 3) { var n = a.nodeValue!.length; a.nodeValue += z.nodeValue!; z.remove(); r.setStart(a, n); } } else r.setStartBefore(m);
+    m.remove(); r.collapse(true); (App.ed as HTMLElement).focus({ preventScroll: true }); sel()!.removeAllRanges(); sel()!.addRange(r);
+  }
+  var BLOCKS = /^(P|H[1-3]|UL|OL|PRE|BLOCKQUOTE|TABLE|HR|DIV)$/;
+  function blocksOf(L: ChildNode[]) { var out: HTMLElement[] = [], p: HTMLElement | null = null; L.forEach(function (n) { if (BLOCKS.test(n.nodeName)) { out.push(n as HTMLElement); p = null; } else { if (!p) { if (n.nodeType === 3 && !n.nodeValue!.trim()) return; out.push(p = el("p")); } p.appendChild(n); } }); return out; }
+  function swap(x: HTMLElement, tag: string) { var n = document.createElement(tag); if (x.style.textAlign) n.style.textAlign = x.style.textAlign; if (x.hasAttribute("data-br")) n.setAttribute("data-br", "1"); while (x.firstChild) n.appendChild(x.firstChild); x.replaceWith(n); return n; }
+  function cutLine(x: HTMLElement, m: HTMLElement, below: boolean) {
+    var L = $$("br", x).filter(function (b) { return !b.closest(".math,.emb") && !!(m.compareDocumentPosition(b) & (below ? 4 : 2)); }), br = below ? L[0] : L[L.length - 1]; if (!br) return;
+    var q = document.createRange(), part = x.cloneNode(false) as HTMLElement; q.selectNodeContents(x); if (below) q.setStartAfter(br); else q.setEndBefore(br);
+    part.appendChild(q.extractContents()); br.remove(); if (bareOf(part)) return; if (below) { part.removeAttribute("data-br"); x.after(part); } else { x.removeAttribute("data-br"); x.before(part); }
+  }
+  function lineOf(m: HTMLElement, list: boolean) {
+    var x = closestIn("p,h1,h2,h3", m) as HTMLElement | null, bq = m.parentElement!.closest("blockquote"); if (!x && bq && !list && !([] as HTMLElement[]).some.call(bq.children, function (n) { return BLOCKS.test(n.tagName); })) x = bq as HTMLElement;
+    if (x) { cutLine(x, m, true); cutLine(x, m, false); return x; }
+    var c = m.parentElement!.closest("td,th,.callout,blockquote,.cols") || App.ed, a: ChildNode = m, p = el("p"), flat = function (n: ChildNode | null) { return !!n && n.nodeName !== "BR" && !BLOCKS.test(n.nodeName); }; while (a.parentNode !== c) a = a.parentNode as HTMLElement;
+    while (flat(a.previousSibling)) a = a.previousSibling!; if (a.previousSibling && a.previousSibling.nodeName === "BR") a.previousSibling.remove(); a.before(p); while (flat(p.nextSibling)) p.appendChild(p.nextSibling!); if (p.nextSibling && p.nextSibling.nodeName === "BR") p.nextSibling.remove(); return p;
+  }
+  function liftItem(li: HTMLElement, m: HTMLElement) {
+    var list = li.parentElement!; splitList(list, li, true); list.after.apply(list, blocksOf(([] as ChildNode[]).slice.call(li.childNodes))); li.remove(); if (!list.children.length) list.remove(); return lineOf(m, false);
+  }
+  function listOf(x: HTMLElement, kind: string) {
+    var l = el(kind === "ol" ? "ol" : "ul"), li = el("li"); if (kind === "check") { l.className = "checklist"; li.setAttribute("data-checked", "false"); } while (x.firstChild) li.appendChild(x.firstChild); l.appendChild(li); if (x.hasAttribute("data-br")) l.setAttribute("data-br", "1"); x.replaceWith(l);
+    var pv = l.previousElementSibling as HTMLElement | null, nx = l.nextElementSibling as HTMLElement | null, same = function (y: HTMLElement | null) { return !!y && /^[UO]L$/.test(y.tagName) && kindOf(y) === kind; };
+    if (same(nx) && !nx!.hasAttribute("data-br")) { while (nx!.firstChild) l.appendChild(nx!.firstChild); nx!.remove(); } if (same(pv) && !l.hasAttribute("data-br")) { while (l.firstChild) pv!.appendChild(l.firstChild); l.remove(); } return li;
+  }
+  function relist(l: HTMLElement, kind: string) {
+    var n = el(kind === "ol" ? "ol" : "ul"); if (kind === "check") n.className = "checklist"; if (l.hasAttribute("data-br")) n.setAttribute("data-br", "1"); while (l.firstChild) n.appendChild(l.firstChild); l.replaceWith(n);
+    ([] as HTMLElement[]).forEach.call(n.children, function (x) { if (kind === "check") x.setAttribute("data-checked", "false"); else ["data-checked", "data-due", "data-when", "class"].forEach(function (a) { x.removeAttribute(a); }); });
+  }
+  /* the line the caret is on becomes a p, h1-h3, pre, blockquote, ul, ol or check. Not execCommand: it wraps a list item instead of changing it, and can't be undone once liftLists has moved the list */
+  function turn(kind: string, one?: boolean) {
+    var r = rangeIn(); if (!r) { placeCaret(App.ed as HTMLElement, false); r = rangeIn(); } if (!r || !App.cur || App.cur.trashed) return;
+    step(function () {
+      var m = mark(r!), list = /^(ul|ol|check)$/.test(kind), li = itemAt(m), x: HTMLElement;
+      if (li && list && !one) { if (kindOf(li.parentElement!) !== kind) relist(li.parentElement!, kind); return unmarkAt(m); }
+      x = li ? liftItem(li, m) : lineOf(m, list); if (list) x = listOf(x, kind); else if (x.tagName.toLowerCase() !== kind) x = swap(x, kind);
+      if (bareOf(x) && !x.querySelector("br")) x.appendChild(el("br")); unmarkAt(m); onEdit();
+    }); App.paintTools();
+  }
   function toggleChecklist() {
+    var at = rangeIn(); if (at && at.collapsed && !closestIn("pre", at.startContainer)) { var it = itemAt(at.startContainer); return turn(it && kindOf(it.parentElement!) === "check" ? "ul" : "check"); }
     var b = curBlock(), li = b && b.closest("li"), list = li && li.parentElement;
     if (list && list.tagName === "UL" && list.classList.contains("checklist")) { list.classList.remove("checklist"); if (!list.className) list.removeAttribute("class"); ([] as HTMLElement[]).forEach.call(list.children, function (l) { l.removeAttribute("data-checked"); }); onEdit(); App.paintTools(); return; }
     if (!(list && list.tagName === "UL")) { exec("insertUnorderedList"); b = curBlock(); li = b && b.closest("li"); list = li && li.parentElement; }
@@ -156,17 +210,38 @@ NotesApp.part(function (App) {
     if (t) { var th = t.querySelector("th"); if (th) placeCaret(th, true); }
     $$("table[data-seen]", App.ed as ParentNode).forEach(function (x) { x.removeAttribute("data-seen"); });
   }
-  /* put block HTML after the current top-level block (or replace it when it's empty) and keep a paragraph after it */
-  function insertBlockHTML(h: string) {
+  function restOf(b: HTMLElement, r: Range) {
+    if (!/^(P|H[1-3]|BLOCKQUOTE)$/.test(b.tagName)) return;
+    var cut = document.createRange(), at = r.cloneRange(), line = nodeEl(r.startContainer) as HTMLElement, br: HTMLElement | undefined; at.collapse(true); cut.selectNodeContents(b);
+    while (line !== b && line.parentNode !== b) line = line.parentNode as HTMLElement;
+    if (line !== b && /^(P|H[1-3]|UL|OL|PRE|TABLE|DIV)$/.test(line.tagName)) cut.setStartAfter(line);
+    else {
+      br = $$("br", b).filter(function (x) { return !x.closest(".math,.emb") && at.comparePoint(x.parentNode!, ([] as ChildNode[]).indexOf.call(x.parentNode!.childNodes, x as ChildNode)) >= 0; })[0]; if (!br) return;
+      cut.setStartAfter(br);
+    }
+    var some = cut.cloneContents(); if (!some.textContent!.replace(/[\u200b\s]/g, "") && !some.querySelector("img,.math,.emb")) return;
+    var rest = b.cloneNode(false) as HTMLElement; rest.removeAttribute("data-br"); rest.appendChild(cut.extractContents()); if (br) br.remove(); b.after(rest);
+  }
+  function splitList(list: HTMLElement, li: HTMLElement, gone?: boolean) {
+    if (!li.nextElementSibling) return; var rest = list.cloneNode(false) as HTMLElement, n = ([] as Element[]).indexOf.call(list.children, li) + (gone || LISTS.hollow(li) ? 0 : 1); rest.removeAttribute("data-br");
+    if (list.tagName === "OL") rest.setAttribute("start", String((parseInt(list.getAttribute("start")!, 10) || 1) + n));
+    while (li.nextSibling) rest.appendChild(li.nextSibling); list.after(rest);
+  }
+  /* put block HTML after the line the caret is on (or replace an empty paragraph) and keep a paragraph after it */
+  function insertBlockHTML(h: string) { step(function () { putBlock(h); }); }
+  function putBlock(h: string) {
     var r = rangeIn(); if (!r) { placeCaret(App.ed as HTMLElement, false); r = rangeIn(); }
     var tail = r && LISTS.put(h, r); if (tail) { HubMath.drawAll(App.ed as HTMLElement, true); placeCaret(tail, false); onEdit(); return; }
-    var bul = r && (nodeEl(r.startContainer) as HTMLElement).closest("li"), tb = r && topBlock(r.startContainer); if (tb && (tb as HTMLElement).classList.contains("cols")) { var inn = nodeEl(r!.startContainer); while (inn && inn.parentNode !== tb && inn !== tb) inn = inn.parentNode; if (inn && inn !== tb) tb = inn; }
-    var empty = tb && (tb as HTMLElement).tagName === "P" && !tb.textContent!.trim() && !(tb as HTMLElement).querySelector("img");
-    var nx = tb && (tb as HTMLElement).nextElementSibling, on = nx && /^(P|H1|H2|H3|UL|OL|BLOCKQUOTE)$/.test(nx.tagName) && !nx.querySelector("img") ? nx : null, hold = document.createElement("div"); hold.innerHTML = h + (on ? "" : "<p><br></p>");
+    var hollow = function (n: Node | null | undefined) { return !!n && (n as HTMLElement).tagName === "P" && !n.textContent!.trim() && !(n as HTMLElement).querySelector("img"); };
+    var from = r!.startContainer, kids = App.ed.childNodes, o = r!.startOffset, tb = (from === App.ed ? (hollow(kids[o]) ? kids[o] : kids[o - 1]) : topBlock(from)) as HTMLElement | null | undefined;
+    while (tb && tb.matches && tb.matches(".cols,.callout") && tb !== from && tb.contains(from)) { var inn: Node = from; while (inn.parentNode !== tb) inn = inn.parentNode!; tb = inn as HTMLElement; }
+    var li = nodeEl(from) as HTMLElement, box: Node = tb ? tb.parentNode! : App.ed, after: ChildNode | null = null, empty = hollow(tb), bul: HTMLElement | null = null;
+    if (tb && /^[UO]L$/.test(tb.tagName) && tb.contains(from)) { li = li.closest("td,th") ? li.closest("table")!.closest("li")! : li.closest("li")!; bul = li && tb.contains(li) ? li : null; }
+    if (bul && (bul.parentNode !== tb || LISTS.sub(bul))) { box = bul; after = LISTS.sub(bul); }
+    else { if (bul) splitList(tb!, bul); else if (tb && !empty && tb.nodeType === 1 && tb.contains(from)) restOf(tb, r!); after = tb ? tb.nextSibling : App.ed.firstChild; }
+    var nx = after && after.nodeType === 3 ? (after as Text).nextElementSibling : after as HTMLElement | null, on = nx && /^(P|H1|H2|H3|UL|OL|BLOCKQUOTE)$/.test(nx.tagName) && !nx.querySelector("img") ? nx : null, hold = document.createElement("div"); hold.innerHTML = h + (on ? "" : "<p><br></p>");
     var nodes = ([] as ChildNode[]).slice.call(hold.childNodes);
-    if (tb && empty) { (tb as HTMLElement).replaceWith.apply(tb, nodes); }
-    else if (tb) { var after = tb.nextSibling; nodes.forEach(function (n) { tb!.parentNode!.insertBefore(n, after); }); }
-    else nodes.forEach(function (n) { App.ed.appendChild(n); });
+    if (empty) tb!.replaceWith.apply(tb, nodes); else nodes.forEach(function (n) { box.insertBefore(n, after); });
     placeCaret(((on || nodes[nodes.length - 1]) as HTMLElement), true); if (bul && bul.isConnected && App.ed.contains(bul)) LISTS.sweep(bul);
     onEdit();
   }
@@ -174,11 +249,11 @@ NotesApp.part(function (App) {
     var r = rangeIn(); if (!r) { placeCaret(App.ed as HTMLElement, false); r = rangeIn(); }
     var tb = r && topBlock(r.startContainer);
     var c = document.createElement("div"); c.className = "callout"; c.setAttribute("data-kind", kind);
-    if (tb && (tb as HTMLElement).tagName === "P") { (tb as HTMLElement).replaceWith(c); c.appendChild(tb); if (kind === "fold") c.appendChild(el("p", "", "<br>")); if (!c.nextSibling) App.ed.appendChild(el("p", "", "<br>")); placeCaret(tb as HTMLElement, false); onEdit(); return; }
-    if (tb && (tb as HTMLElement).classList && (tb as HTMLElement).classList.contains("callout")) { (tb as HTMLElement).setAttribute("data-kind", kind); (tb as HTMLElement).removeAttribute("data-shut"); onEdit(); return; }
+    if (tb && (tb as HTMLElement).tagName === "P") return step(function () { var m = mark(r!), x = lineOf(m, false); x.replaceWith(c); c.appendChild(x); if (bareOf(x) && !x.querySelector("br")) x.appendChild(el("br")); if (kind === "fold") c.appendChild(el("p", "", "<br>")); if (!c.nextSibling) App.ed.appendChild(el("p", "", "<br>")); unmarkAt(m); onEdit(); });
+    if (tb && (tb as HTMLElement).classList && (tb as HTMLElement).classList.contains("callout")) return step(function () { (tb as HTMLElement).setAttribute("data-kind", kind); (tb as HTMLElement).removeAttribute("data-shut"); onEdit(); });
     c.innerHTML = "<p><br></p>" + (kind === "fold" ? "<p><br></p>" : "");
-    insertBlockHTML(c.outerHTML);
-    var all = $$(".callout", App.ed as ParentNode); var mine = all.filter(function (x) { return x.getAttribute("data-kind") === kind && !x.textContent.trim(); }).pop();
+    var had = $$(".callout", App.ed as ParentNode); insertBlockHTML(c.outerHTML);
+    var mine = $$(".callout", App.ed as ParentNode).filter(function (x) { return had.indexOf(x) < 0; })[0];
     if (mine) placeCaret((((mine.querySelector("p") || mine) as HTMLElement)), true);
   }
   /* equations: the box opens where the caret is and puts the equation there */
@@ -187,10 +262,10 @@ NotesApp.part(function (App) {
     if (!rangeIn()) placeCaret(App.ed as HTMLElement, false);
     var r = rangeIn()!.cloneRange(), tb = topBlock(r.startContainer) as HTMLElement, pf = document.createElement("div"); pf.appendChild(r.cloneContents()); $$(".math", pf).forEach(function (m) { m.textContent = m.getAttribute("data-tex"); }); var picked = r.collapsed ? "" : pf.textContent.replace(/\u200b/g, "").trim();
     if (picked.length > 400) picked = "";
-    HubMath.edit({ onSmart: function (v) { (App.ed as HTMLElement).focus(); if (App.ed.contains(r.startContainer)) { sel()!.removeAllRanges(); sel()!.addRange(r); } insertSmart(v !== MathRead.guess(picked) ? v : undefined); }, tex: MathRead.guess(picked), block: !!(tb && tb.tagName === "P" && !tb.textContent.replace(/\u200b/g, "").trim()), onDone: function (tex, block) {
-      (App.ed as HTMLElement).focus(); if (App.ed.contains(r.startContainer)) { sel()!.removeAllRanges(); sel()!.addRange(r); } else placeCaret(App.ed as HTMLElement, false);
+    HubMath.edit({ onSmart: function (v) { (App.ed as HTMLElement).focus({ preventScroll: true }); if (App.ed.contains(r.startContainer)) { sel()!.removeAllRanges(); sel()!.addRange(r); } insertSmart(v !== MathRead.guess(picked) ? v : undefined); }, tex: MathRead.guess(picked), block: !!(tb && tb.tagName === "P" && !tb.textContent.replace(/\u200b/g, "").trim()), onDone: function (tex, block) {
+      (App.ed as HTMLElement).focus({ preventScroll: true }); if (App.ed.contains(r.startContainer)) { sel()!.removeAllRanges(); sel()!.addRange(r); } else placeCaret(App.ed as HTMLElement, false);
       if (block) insertBlockHTML("<p>" + HubMath.span(tex, true) + "</p>"); else { insertHTML(HubMath.span(tex) + "&nbsp;"); onEdit(); }
-    }, onCancel: function () { (App.ed as HTMLElement).focus(); if (App.ed.contains(r.startContainer)) { sel()!.removeAllRanges(); sel()!.addRange(r); } } });
+    }, onCancel: function () { (App.ed as HTMLElement).focus({ preventScroll: true }); if (App.ed.contains(r.startContainer)) { sel()!.removeAllRanges(); sel()!.addRange(r); } } });
   }
   /* a smart equation (smart-eq.ts): a box in the note for maths in your own words. What is selected becomes its text */
   function insertSmart(src?: string) {
@@ -207,22 +282,23 @@ NotesApp.part(function (App) {
         return App.aiFetch(q, ctrl, "/api/notes-ai", { action: "smarteq", html: text, title: titleEl.value, ask: about, bad: bad }).then(function () { return q.out; });
       },
       stop: function () { if (ctrl) ctrl.abort(); }, save: function () { onEdit(); },
-      gone: function (x) { var p = x.parentNode as HTMLElement; x.remove(); if (p && p.tagName === "P" && !p.textContent.replace(/\u200b/g, "").trim() && !p.children.length) p.innerHTML = "<br>"; onEdit(); (App.ed as HTMLElement).focus(); if (p && p.isConnected) placeCaret(p, true); },
+      gone: function (x) { var p = x.parentNode as HTMLElement; x.remove(); if (p && p.tagName === "P" && !p.textContent.replace(/\u200b/g, "").trim() && !p.children.length) p.innerHTML = "<br>"; onEdit(); (App.ed as HTMLElement).focus({ preventScroll: true }); if (p && p.isConnected) placeCaret(p, true); },
       after: function () { var tb = topBlock(m) as HTMLElement, nx = near.nextElementSibling || tb && tb.nextElementSibling; (App.ed as HTMLElement).focus({ preventScroll: true }); if (near.tagName === "LI") placeCaret(near, false); else if (nx && !nx.matches(".emb,.pics,table,hr")) placeCaret(nx as HTMLElement, true); },
       keys: function (x, cl) { if (cl) cl(); if (x.isConnected) editMath(x, true); else insertMath(); }
     });
   }
   function editMath(m: HTMLElement, keys?: boolean) {
     if (m.hasAttribute("data-src") && !keys) return editSmart(m);
+    var back = function () { if (!m.isConnected) return; var at = document.createRange(); at.setStartAfter(m); at.collapse(true); (App.ed as HTMLElement).focus({ preventScroll: true }); sel()!.removeAllRanges(); sel()!.addRange(at); };
     HubMath.edit({ onSmart: function (v) { App.change(function () { m.setAttribute("data-tex", v); if (!m.getAttribute("data-src")) m.setAttribute("data-src", v); m.setAttribute("data-block", "1"); }); editSmart(m); }, tex: m.getAttribute("data-tex")!, block: m.hasAttribute("data-block"), target: m,
-      onDone: function (tex, block) { if (!m.isConnected) return; if (tex !== m.getAttribute("data-tex")) m.removeAttribute("data-src"); m.setAttribute("data-tex", tex); if (block) m.setAttribute("data-block", "1"); else m.removeAttribute("data-block"); HubMath.draw(m); HubMath.pad(m); onEdit(); },
-      onDelete: function () { var mp = m.parentNode; App.change(function () { m.remove(); LISTS.sweep(mp); }); (App.ed as HTMLElement).focus(); } });
+      onDone: function (tex, block) { if (!m.isConnected) return; if (tex !== m.getAttribute("data-tex")) m.removeAttribute("data-src"); m.setAttribute("data-tex", tex); if (block) m.setAttribute("data-block", "1"); else m.removeAttribute("data-block"); HubMath.draw(m); HubMath.pad(m); onEdit(); back(); }, onCancel: back,
+      onDelete: function () { var mp = m.parentNode as HTMLElement, at = document.createRange(); at.setStartBefore(m); at.collapse(true); App.change(function () { m.remove(); LISTS.sweep(mp); if (mp.isConnected && mp !== App.ed && !mp.firstChild) mp.innerHTML = "<br>"; }); (App.ed as HTMLElement).focus({ preventScroll: true }); if (App.ed.contains(at.startContainer)) { sel()!.removeAllRanges(); sel()!.addRange(at); } } });
     m.scrollIntoView({ block: "center", behavior: "smooth" });
   }
   function insertYt(v: { id: string; t?: string | number }) { if (!App.cur || App.cur.trashed) return; App.change(function () { insertBlockHTML('<div class="emb" data-kind="yt" data-id="' + v.id + '"' + (v.t ? ' data-t="' + v.t + '"' : "") + "></div>"); }); }
   function askYt() {
     var r = rangeIn() && rangeIn()!.cloneRange(), box = el("div", "linkp"), inp = el("input"), ok = el("button", "btn primary", "Add"); inp.type = "url"; inp.placeholder = "Paste a YouTube link"; ok.type = "button"; box.append(inp, ok);
-    var go = function () { var v: Task = HubPlayer.yt(inp.value) as Task; if (!v) { toast("That isn't a link to a YouTube video."); return inp.focus(); } App.closePops(); (App.ed as HTMLElement).focus(); if (r) { sel()!.removeAllRanges(); sel()!.addRange(r); } insertYt(v); };
+    var go = function () { var v: Task = HubPlayer.yt(inp.value) as Task; if (!v) { toast("That isn't a link to a YouTube video."); return inp.focus(); } App.closePops(); (App.ed as HTMLElement).focus({ preventScroll: true }); if (r) { sel()!.removeAllRanges(); sel()!.addRange(r); } insertYt(v); };
     ok.addEventListener("click", go); inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } if (e.key === "Escape") App.closePops(); }); var p = App.popAt(r ? App.rangeRect(r) : App.ed, box); p.dataset.float = String(1); setTimeout(function () { inp.focus(); }, 0);
   }
   /* the round AI button in the diagram window: what they ask for, on top of what is there. A mistake in it goes back once */
@@ -233,7 +309,7 @@ NotesApp.part(function (App) {
   function insertDiagram(kind: string) {
     if (!App.cur || App.cur.trashed) return;
     if (!rangeIn()) placeCaret(App.ed as HTMLElement, false); var r = rangeIn()!.cloneRange();
-    HubDiagram.edit({ kind: typeof kind === "string" ? kind : "", ai: askDiagram, onDone: function (src: any) { (App.ed as HTMLElement).focus(); if (App.ed.contains(r.startContainer)) { sel()!.removeAllRanges(); sel()!.addRange(r); } insertBlockHTML('<div class="emb" data-kind="diagram" data-src="' + esc(src) + '"></div>'); onEdit(); } });
+    HubDiagram.edit({ kind: typeof kind === "string" ? kind : "", ai: askDiagram, onDone: function (src: any) { (App.ed as HTMLElement).focus({ preventScroll: true }); if (App.ed.contains(r.startContainer)) { sel()!.removeAllRanges(); sel()!.addRange(r); } insertBlockHTML('<div class="emb" data-kind="diagram" data-src="' + esc(src) + '"></div>'); onEdit(); } });
   }
   function editDiagram(x: HTMLElement) { HubDiagram.edit({ src: x.getAttribute("data-src"), ai: askDiagram, onDone: function (src: string) { if (!x.isConnected) return; x.setAttribute("data-src", src); HubDiagram.draw($(".dg", x), src); onEdit(); } }); }
   paper.addEventListener("click", function (e: Event) { var m = (e.target! as HTMLElement).closest && (e.target! as HTMLElement).closest(".math"); if (m && !m.classList.contains("smart-on") && App.ed.contains(m) && App.cur && !App.cur.trashed) { e.preventDefault(); editMath(m); } });

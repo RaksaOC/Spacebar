@@ -69,7 +69,7 @@ NotesApp.part(function (App) {
       small = App.small, stay = App.stay, textOf = App.textOf, titleEl = App.titleEl, toast = App.toast, toggleFull = App.toggleFull,
       topBlock = App.topBlock, uid = App.uid;
   /* for the other files */
-  App.aiEnd = aiEnd; App.aiFetch = aiFetch; App.aiMsg = aiMsg; App.aiRun = aiRun; App.forAi = forAi; App.fromAi = fromAi; App.leftOut = leftOut;
+  App.aiEnd = aiEnd; App.aiStop = aiStop; App.aiFetch = aiFetch; App.aiMsg = aiMsg; App.aiRun = aiRun; App.forAi = forAi; App.fromAi = fromAi; App.leftOut = leftOut;
   App.repaintMsg = repaintMsg; App.sugClose = sugClose; App.sugOpen = sugOpen; App.sugPaint = sugPaint;
 
   /* ================================================================ AI answers in the note
@@ -95,13 +95,21 @@ NotesApp.part(function (App) {
     if (home && !home.classList.contains("full")) toggleFull(home);
     var e = el("div", "", '<div class="sug-b"></div><div class="sug-bar"></div>'); e.setAttribute("role", "group"); e.setAttribute("aria-label", "AI suggestion");
     ["pointerdown", "mousedown", "dblclick", "wheel", "contextmenu"].forEach(function (k) { e.addEventListener(k, function (x) { x.stopPropagation(); if (k === "mousedown" && (x.target as HTMLElement).closest("button")) x.preventDefault(); }, { passive: true }); });
-    e.addEventListener("click", function (x) { x.stopPropagation(); var b = (x.target as HTMLElement).closest("[data-sg]"), k = b && b.getAttribute("data-sg"); if (!k || !App.SUG || App.SUG.m !== m) return; hideTip(); if (k === "stop") { if (AI.ctrl) AI.ctrl.abort(); } else if (k === "no") sugClose(); else if (k === "marks") { App.SUG.marks = !App.SUG.marks; sugPaint(); } else if (k === "retry") App.aiResult("retry", m.id); else sugTake(k); });
+    e.addEventListener("click", function (x) { x.stopPropagation(); var b = (x.target as HTMLElement).closest("[data-sg]"), k = b && b.getAttribute("data-sg"); if (!k || !App.SUG || App.SUG.m !== m) return; hideTip(); if (k === "stop") aiStop(); else if (k === "no") sugClose(); else if (k === "marks") { App.SUG.marks = !App.SUG.marks; sugPaint(); } else if (k === "retry") App.aiResult("retry", m.id); else sugTake(k); });
     App.SUG = { m: m, el: e, olds: [], range: null, marks: null!, box: T, rewrite: isRewrite(m) }; T!.show!(e, function () { if (App.SUG && App.SUG.m === m) sugClose(); }); sugPaint();
   }
   function boxHtml(m: AiMessage) { return clean(m.out.replace(/^\s*```(?:html)?\s*/i, "").replace(/\s*```\s*$/i, "").replace(/\\[()[\]]/g, "")); }
+  function writing(bar: HTMLElement, what: string) { if (!$('[data-sg="stop"]', bar)) bar.innerHTML = '<span class="sug-t">' + ic("spark") + what + "\u2026</span>" + sbtn("stop", "x", "Stop"); }
+  var stopped = 0;
+  function aiStop() {
+    var ctrl = AI.ctrl, on = AI.msgs!.filter(function (x) { return x.busy; }); if (!ctrl && !on.length) return; stopped = Date.now();
+    if (ctrl) ctrl.abort(); on.forEach(function (m) { aiEnd(m, ctrl as AbortController, new DOMException("Stopped", "AbortError")); (m as any).over = true; });
+  }
+  document.addEventListener("pointerdown", function (e) { if (!e.button && (e.target as HTMLElement).closest('[data-sg="stop"],[data-res="stop"]')) { e.preventDefault(); aiStop(); } }, true);
+  document.addEventListener("click", function (e) { if (e.detail && Date.now() - stopped < 500 && (e.target as HTMLElement).closest(".sug-bar,.ai-acts,[data-res]")) { e.preventDefault(); e.stopPropagation(); } }, true);
   function boxPaint() {
     var S = App.SUG, m = S!.m, b = $(".sug-b", S!.el), bar = $(".sug-bar", S!.el), html = boxHtml(m); S!.el.classList.toggle("busy", !!m.busy);
-    if (m.busy) { b.className = "sug-b new"; if (m.out.trim()) b.innerHTML = html; else b.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>'; bar.innerHTML = '<span class="sug-t">' + ic("spark") + "Writing\u2026</span>" + sbtn("stop", "x", "Stop"); return S!.box!.show!(S!.el); }
+    if (m.busy) { b.className = "sug-b new"; if (m.out.trim()) b.innerHTML = html; else b.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>'; writing(bar, "Writing"); return S!.box!.show!(S!.el); }
     var N0 = S!.rewrite ? S!.box!.build!(html) : null; if (S!.rewrite && !N0) S!.rewrite = false; b.className = "sug-b"; b.innerHTML = N0 ? N0.html : html;
     if (N0 && S!.marks !== false) { var was = el("div", "", S!.box!.was!()), test = b.cloneNode(true), like = NoteDiff.mark(was, test); if (S!.marks == null) S!.marks = like >= 0.3; if (S!.marks && like >= 0) b.replaceChildren.apply(b, ([] as ChildNode[]).slice.call(test.childNodes)); }
     bar.innerHTML = (N0 ? sbtn("ok", "tick", "Replace", 1) : S!.box!.build!(html, true) && S!.box!.type !== "table" && S!.box!.type !== "code" ? sbtn("below", "plus", "Add to it", 1) : "") + (S!.box!.type === "code" ? "" : sbtn("beside", "text", "New text box")) +
@@ -159,7 +167,7 @@ NotesApp.part(function (App) {
     S.el.classList.toggle("busy", !!m.busy);
     if (m.busy) {
       if (!m.out.trim() || pic) b.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>'; else answerInto(b, m);
-      b.className = "sug-b new"; bar.innerHTML = '<span class="sug-t">' + ic("spark") + (a === "diagram" ? "Drawing" : "Writing") + "\u2026</span>" + sbtn("stop", "x", "Stop");
+      b.className = "sug-b new"; writing(bar, a === "diagram" ? "Drawing" : "Writing");
     } else {
       var rng = S.range || (m.last.part && !S.rewrite), like = 1; b.className = "sug-b new";
       if (S.rewrite) {
@@ -206,7 +214,7 @@ NotesApp.part(function (App) {
     var b = (e.target! as HTMLElement).closest(".ai-sug [data-sg]"), S = App.SUG; if (!S) return;
     var mp = (e.target! as HTMLElement).closest(".ai-sug .mm-box"); if (mp) return App.bigMap(mp.getAttribute("data-m")!); if (!b) return; hideTip(); var k = b.getAttribute("data-sg"), m = S.m;
     if (k === "ok" || k === "below" || k === "swap") return sugTake(k);
-    if (k === "stop") { if (AI.ctrl) AI.ctrl.abort(); return; }
+    if (k === "stop") return aiStop();
     if (k === "no") { sugClose(); (App.ed as HTMLElement).focus({ preventScroll: true }); return; }
     if (k === "marks") { S.marks = !S.marks; return sugPaint(); }
     if (k === "dgtext") return HubDiagram.edit({ src: dgSrc(m), ai: askDiagram, onDone: function (src: string) { m.out = src; if (App.SUG && App.SUG.m === m) sugPaint(); } });
@@ -311,6 +319,7 @@ NotesApp.part(function (App) {
       var rd = r.body!.getReader(), dec = new TextDecoder(), buf: string | undefined = "";
       var pump = function () {
         return rd.read().then(function (x): any {
+          if (ctrl && ctrl.signal.aborted) { rd.cancel().catch(function () {}); throw new DOMException("Stopped", "AbortError"); }
           if (x.done) return;
           buf += dec.decode(x.value, { stream: true });
           var lines = buf!.split("\n"); buf = lines.pop();
@@ -331,7 +340,7 @@ NotesApp.part(function (App) {
     if (x) { m.kind = x[1].toLowerCase(); m.out = t.slice(x[0].length); if (m.kind === "whole" && App.SUG && App.SUG.m === m) sugPlace(); } else if (end || t.length > 40) m.kind = "add";
   }
   function aiEnd(m: any, ctrl: AbortController | null, e?: { name: string; message: string }) {
-    kindOf(m, true); if (m.last.action !== "diagram") m.out = m.out.replace(/<\/?[a-z]*$/i, ""); m.out = m.out.replace(/<p>\s*\[\[cursor\]\]\s*<\/p>|\[\[cursor\]\]/g, "");
+    if (m.over) return; kindOf(m, true); if (m.last.action !== "diagram") m.out = m.out.replace(/<\/?[a-z]*$/i, ""); m.out = m.out.replace(/<p>\s*\[\[cursor\]\]\s*<\/p>|\[\[cursor\]\]/g, "");
     m.busy = false; if (AI.ctrl === ctrl) { AI.ctrl = null!; AI.busy = false; }
     if (e && e.name === "AbortError") { if (!m.out.trim() || m.last.action === "diagram" || m.last.action === "conceptmap") m.err = "Stopped."; }
     else if (e) m.err = !navigator.onLine ? "You're offline. AI needs the internet." : e.message && !/fetch|network/i.test(e.message) ? e.message : "AI isn't reachable right now.";

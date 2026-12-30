@@ -192,7 +192,7 @@ NotesApp.part(function (App) {
     function choose(v: string) {
       api.chose = true;
       toggleOff(b);
-      if (saved) { (App.ed as HTMLElement).focus(); sel()!.removeAllRanges(); sel()!.addRange(saved); saved = null; }
+      if (saved) { (App.ed as HTMLElement).focus({ preventScroll: true }); sel()!.removeAllRanges(); sel()!.addRange(saved); saved = null; }
       var pick = find(v); if (pick && pick.run) return pick.run();
       var changed = v !== api.value; api.value = v; paint();
       if (changed || o.always) o.onChange(v);
@@ -238,7 +238,7 @@ NotesApp.part(function (App) {
         else if (k === "Home") { e.preventDefault(); act(0); }
         else if (k === "End") { e.preventDefault(); act(opts.length - 1); }
         else if (k === "Enter" || k === " ") { e.preventDefault(); choose(api.items[idx].v); }
-        else if (k === "Escape" || k === "Tab") { e.preventDefault(); toggleOff(b); if (!o.keepSel) b.focus(); else if (saved) { (App.ed as HTMLElement).focus(); sel()!.removeAllRanges(); sel()!.addRange(saved); } }
+        else if (k === "Escape" || k === "Tab") { e.preventDefault(); toggleOff(b); if (!o.keepSel) b.focus(); else if (saved) { (App.ed as HTMLElement).focus({ preventScroll: true }); sel()!.removeAllRanges(); sel()!.addRange(saved); } }
         else if (k.length === 1 && /\S/.test(k)) {
           clearTimeout(typedT); typed += k.toLowerCase(); typedT = setTimeout(function () { typed = ""; }, 700);
           for (var n = 1; n <= opts.length; n++) { var j = (idx + (typed.length > 1 ? 0 : n)) % opts.length; if (api.items[j].l.toLowerCase().indexOf(typed) === 0) { act(j); break; } }
@@ -297,7 +297,7 @@ NotesApp.part(function (App) {
     if (!(e.target as HTMLElement).closest("[aria-haspopup]")) closePops();
   });
   window.addEventListener("resize", function () { closePops(); });
-  scroller.addEventListener("scroll", function () { App.pops.forEach(function (p) { if (p.dataset.float) p.remove(); }); App.pops = App.pops.filter(function (p) { return p.isConnected; }); App.hideBubble(); });
+  scroller.addEventListener("scroll", function () { App.pops.forEach(function (p) { if (p.dataset.float) p.remove(); }); App.pops = App.pops.filter(function (p) { return p.isConnected; }); App.hideBubble(); if (App.slash && App.slash.node.isConnected) App.slashPaint(); });
 
   /* ================================================================ links */
   function openLink(anchorRect?: any) {
@@ -308,14 +308,14 @@ NotesApp.part(function (App) {
     box.appendChild(inp); box.appendChild(ok);
     if (a) { var rm = el("button", "btn", "Remove"); rm.type = "button"; box.appendChild(rm); rm.addEventListener("click", function () { closePops(); sel()!.removeAllRanges(); var rr = document.createRange(); rr.selectNodeContents(a!); sel()!.addRange(rr); exec("unlink"); }); }
     var apply = function () {
-      var u = inp.value.trim(); closePops(); (App.ed as HTMLElement).focus(); sel()!.removeAllRanges(); sel()!.addRange(saved);
+      var u = inp.value.trim(); closePops(); (App.ed as HTMLElement).focus({ preventScroll: true }); sel()!.removeAllRanges(); sel()!.addRange(saved);
       if (!u) return;
       if (!/^(https?:|mailto:|#)/i.test(u)) u = (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u) ? "mailto:" : "https://") + u;
       if (a) { a.setAttribute("href", u); onEdit(); return; }
       if (saved.collapsed) insertHTML('<a href="' + esc(u) + '">' + esc(u.replace(/^mailto:/, "")) + "</a>"); else exec("createLink", u);
     };
     ok.addEventListener("click", apply);
-    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); apply(); } if (e.key === "Escape") { closePops(); (App.ed as HTMLElement).focus(); sel()!.removeAllRanges(); sel()!.addRange(saved); } });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); apply(); } if (e.key === "Escape") { closePops(); (App.ed as HTMLElement).focus({ preventScroll: true }); sel()!.removeAllRanges(); sel()!.addRange(saved); } });
     var rect = anchorRect || rangeRect(saved);
     var p = popAt(rect, box); p.dataset.float = String(1);
     setTimeout(function () { inp.focus(); inp.select(); }, 0);

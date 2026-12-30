@@ -340,6 +340,10 @@ export interface FromPageOptions {
   pw?: number;
   bg?: string;
   onStep?: (i: number, n: number) => void;
+  side?: number;
+  marks?: (i: number, n: number) => { s: string; at: "l" | "c" | "r"; top: boolean }[];
+  over?: (i: number, n: number) => string;
+  under?: (i: number) => string;
 }
 
 export interface OpenArgs {
@@ -581,6 +585,7 @@ export interface MountOptions3 {
   toast: (msg: string, action?: string, fn?: () => void) => void;
   on: () => { sp: boolean; gr: boolean };
   native: () => boolean;
+  id: () => string;
   replace: (r: any, x: any) => void;
   menu: (rect: any, items: string[]) => void;
 }
@@ -1049,6 +1054,7 @@ declare global {
   var AnnTools: AnnToolsApi;
   interface AppApi {
     aiEnd: (m: AiMessage, ctrl: AbortController | null, e?: { name: string; message: string }) => void;
+    aiStop: () => void;
     aiFetch: (m: AiMessage, ctrl: { signal: AbortSignal } | AbortController | null, url: string, body: AiFetchBody | BodyState) => Promise<any>;
     aiMsg: (last: AiMsgLast, extra?: { rec?: any; photo?: unknown; thumb?: unknown }) => AppApiAiMsg;
     aiRun: (action: string, opt?: AiAsk) => void;
@@ -1202,6 +1208,7 @@ declare global {
     stay: (fn: () => void, list?: HTMLCollection | HTMLElement[]) => void;
     textSize: (v: number, stay?: boolean | undefined) => void;
     toggleChecklist: () => void;
+    turn: (kind: string, one?: boolean) => void;
     topBlock: (n: Node | null) => Node | null;
     TEXT_COLORS: string[][];
     HL_COLORS: string[][];
@@ -1281,6 +1288,7 @@ declare global {
     pops: HTMLDivElement[];
     SLASH: any[][];
     slash: { node: Node; start: number; end: number; q: string; items: any[][]; i: number; head?: string } | null;
+    slashOff: { node: Node; start: number } | null;
     toggleSide: () => void;
     dirty: boolean;
     layoutMine: boolean;
@@ -1462,6 +1470,18 @@ declare global {
     paneNames: () => void;
     panes: () => Pane[];
     setSplit: (on: boolean) => void;
+    splitAway: () => void;
+    splitBack: () => void;
+    tileUp: () => void;
+    tileOn: () => boolean;
+    tileHas: (id: string) => boolean;
+    tileHint: (x: number | null, y?: number) => void;
+    tileDrag: (e: PointerEvent, id: string, name: string, sort?: { rows: number; begin: () => void; move: (e: PointerEvent) => void; rest: () => void; drop: () => void; end: () => void } | null) => void;
+    snapMenu: (id: string, b: HTMLElement) => void;
+    untile: (id: string) => void;
+    tileShow: (id: string) => void;
+    tileMin: (id: string) => void;
+    tileMax: (id: string) => void;
     filesReady: boolean;
     mapNote: (m: { title: string; html: string; dark: boolean }) => void;
     openSteps: (block: HTMLElement, tex?: string | null) => void;
@@ -1842,6 +1862,7 @@ declare global {
     mathml: (t: string | null, b: boolean) => any;
   }
   var HubMath: HubMathApi;
+  var MathCalc: { answer: (tex: string) => { show: string; full: string } | null } | undefined;
   interface HubMusicApi {
     open: (a0?: HTMLSpanElement) => void;
     playing: () => boolean;
@@ -1855,6 +1876,8 @@ declare global {
   var HubNews: HubNewsApi;
   interface HubPdfApi {
     cuts: any;
+    breaker: (doc: Document, H: number) => { atoms: number[][]; breaks: { y: number; col: boolean }[]; next: (y: number, h: number, most: number, fresh?: boolean) => number };
+    pages: (doc: Document, o: FromPageOptions) => Promise<{ n: number; draw: (i: number, scale: number) => Promise<{ canvas: HTMLCanvasElement }> }>;
     fromPage: (doc: Document, o: FromPageOptions) => Promise<Blob>;
     fromSheets: (list: { canvas: HTMLCanvasElement }[], o: { title: string; pw?: number; onStep?: (i: number, n: number) => void }) => Promise<Blob>;
     styles: (doc: Document) => Promise<string>;

@@ -81,13 +81,13 @@ NotesApp.part(function (App) {
       onHover: function (v) {
         if (!fsel) return;
         var f = fontOf(v!) as unknown as Lesson; loadFont(f); (App.ed as HTMLElement).style.setProperty("--fpv", (f as any).stack);
-        if (!fsel.on) { (App.ed as HTMLElement).focus(); App.sel()!.removeAllRanges(); App.sel()!.addRange(fsel.r); document.execCommand("styleWithCSS", false, ((false) as unknown as (string | undefined))); document.execCommand("fontName", false, "fpv-x"); fsel.on = true; }
+        if (!fsel.on) { (App.ed as HTMLElement).focus({ preventScroll: true }); App.sel()!.removeAllRanges(); App.sel()!.addRange(fsel.r); document.execCommand("styleWithCSS", false, ((false) as unknown as (string | undefined))); document.execCommand("fontName", false, "fpv-x"); fsel.on = true; }
       },
       onClose: function (chose) { if (fsel && fsel.on && !chose) { document.execCommand("undo"); } if (!chose) { fsel = null!; (App.ed as HTMLElement).style.removeProperty("--fpv"); } },
       onChange: function (v) {
         if (fsel) {
           var f = fontOf(v!), els = $$('font[face="fpv-x"]', App.ed as ParentNode);
-          if (!fsel.on) { (App.ed as HTMLElement).focus(); App.sel()!.removeAllRanges(); App.sel()!.addRange(fsel.r); document.execCommand("styleWithCSS", false, ((false) as unknown as (string | undefined))); document.execCommand("fontName", false, "fpv-x"); els = $$('font[face="fpv-x"]', App.ed as ParentNode); }
+          if (!fsel.on) { (App.ed as HTMLElement).focus({ preventScroll: true }); App.sel()!.removeAllRanges(); App.sel()!.addRange(fsel.r); document.execCommand("styleWithCSS", false, ((false) as unknown as (string | undefined))); document.execCommand("fontName", false, "fpv-x"); els = $$('font[face="fpv-x"]', App.ed as ParentNode); }
           els.forEach(function (x) { x.removeAttribute("face"); $$("[data-font]", x).forEach(function (y) { y.removeAttribute("data-font"); }); x.setAttribute("data-font", f.v); });
           if (els.length) { var r = document.createRange(); r.setStartBefore(els[0]); r.setEndAfter(els[els.length - 1]); App.sel()!.removeAllRanges(); App.sel()!.addRange(r); }
           fsel = null!; (App.ed as HTMLElement).style.removeProperty("--fpv"); fontDD.set(fontOf(U.font).v); onEdit(); return;

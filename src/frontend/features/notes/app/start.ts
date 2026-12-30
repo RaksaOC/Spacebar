@@ -45,7 +45,7 @@ NotesApp.part(function (App) {
     Object.keys(App.N).forEach(function (k) { var n = App.N[k] as AiBox, me = App.cur && App.cur.id === k && !isDeck(); if (n.trashed || (me ? !App.ed.textContent.trim() && !titleEl.value.trim() && isBlank(n) : isBlank(n))) return; u.notes++; u.chars += me ? App.ed.textContent.length : noteText(n).length; }); return u;
   }, function (x) { return x === titleEl || (x && App.ed.contains(x as Node)); });
   loadFiles().then(function () {
-    App.filesReady = true; if (U.split) setSplit(true);
+    App.filesReady = true; if (small() ? U.split : U.away) { if (small()) App.splitAway(); else App.splitBack(); } else if (U.split) setSplit(true);
     renderSide();
     var fs = String(U.sel || ""); if (!App.cur && fs.indexOf("file:") === 0 && App.FILES[fs.slice(5)]) openFile(fs.slice(5));
     if (!HubGuest.on()) agentFiles(); sharedPics(); if (!App.PANE) setTimeout(HubFiles.sync, 1500);

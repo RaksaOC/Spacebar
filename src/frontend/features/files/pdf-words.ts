@@ -1,0 +1,89 @@
+import type { DocState } from "./pdf-core.ts";
+import * as C from "./pdf-core.js";
+
+const latin = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192) as unknown as number[]); return s; };
+const words = (b: string) => { if (b.startsWith("\xfe\xff")) { let s = ""; for (let i = 2; i + 1 < b.length; i += 2) s += String.fromCharCode(b.charCodeAt(i) << 8 | b.charCodeAt(i + 1)); return s; } return b; };
+const ESC: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f" };
+
+type Mark = string | null;
+export interface Said { marks: Mark[] | null; text: string; skia?: boolean }
+interface Font { size: number; map: Map<number, string> | null }
+interface Out { marks: Mark[]; text: string[]; fonts: Map<any, Font>; quiet: number }
+const KHMER = /[\u1780-\u17ff]/;
+async function fontOf(doc: DocState, f: any, had: Map<any, Font>): Promise<Font> {
+  if (!f) return { size: 1, map: null }; const was = had.get(f); if (was) return was;
+  const wide = C.is(doc.get(f.Subtype)!, "Type0"), u: any = doc.get(f.ToUnicode), b = u instanceof C.Sm ? await C.open(doc, u) : null, o: Font = { size: wide ? 2 : 1, map: null };
+  if (b) {
+    const s = latin(b), map = o.map = new Map<number, string>(), txt = (h: string) => { let t = ""; for (let i = 0; i + 3 < h.length; i += 4) t += String.fromCharCode(parseInt(h.substr(i, 4), 16)); return t; }, cs = /begincodespacerange\s*<([0-9a-f]+)>/i.exec(s); if (cs) o.size = cs[1].length / 2;
+    for (const m of s.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) for (const p of m[1].matchAll(/<([0-9a-f\s]+)>\s*<([0-9a-f\s]*)>/gi)) map.set(parseInt(p[1].replace(/\s/g, ""), 16), txt(p[2].replace(/\s/g, "")));
+    for (const m of s.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) for (const p of m[1].matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(?:<([0-9a-f\s]*)>|\[([^\]]*)\])/gi)) { const a = parseInt(p[1], 16), z = Math.min(parseInt(p[2], 16), a + 65535); if (p[4] != null) { [...p[4].matchAll(/<([0-9a-f\s]*)>/gi)].forEach((q, i) => map.set(a + i, txt(q[1].replace(/\s/g, "")))); continue; } const t = txt(p[3].replace(/\s/g, "")); for (let c = a; c <= z; c++) map.set(c, t.slice(0, -1) + String.fromCharCode(t.charCodeAt(t.length - 1) + c - a)); }
+  }
+  had.set(f, o); return o;
+}
+const glyphs = (s: string, f: Font) => { let o = ""; for (let i = 0; i + f.size <= s.length; i += f.size) { let c = 0; for (let k = 0; k < f.size; k++) c = c << 8 | s.charCodeAt(i + k); o += f.map ? f.map.get(c) ?? "\ufffd" : f.size === 1 ? String.fromCharCode(c) : "\ufffd"; } return o; };
+/** every marked piece of a content stream in order, with the text it stands for */
+async function marks(doc: DocState, code: string, res: any, out: Out, deep: number) {
+  let i = 0, name = "", last = "", said: Mark = null, depth = 0, font: Font = { size: 1, map: null }, held: string[] = []; const open: boolean[] = [], fonts: any = res && doc.get(res.Font), saved: Font[] = [];
+  const text = () => {
+    let s = "";
+    if (code[i] === "(") {
+      for (let open = 1, k = ++i; ; i++) { const c = code[i]; if (c === undefined) break; if (c === "\\") { const o = /^[0-7]{1,3}/.exec(code.substr(i + 1, 3)); if (o) { s += String.fromCharCode(parseInt(o[0], 8) & 255); i += o[0].length; } else { const e = code[++i]; if (e === "\r" && code[i + 1] === "\n") i++; else if (e !== "\n" && e !== "\r") s += ESC[e] || e; } continue; } if (c === "(") open++; if (c === ")" && !--open) { i++; break; } if (i >= k) s += c; }
+      return s;
+    }
+    const z = code.indexOf(">", i), h = code.slice(i + 1, z < 0 ? code.length : z).replace(/[^0-9a-f]/gi, ""); i = z < 0 ? code.length : z + 1; for (let k = 0; k < h.length; k += 2) s += String.fromCharCode(parseInt((h.substr(k, 2) + "0").slice(0, 2), 16)); return s;
+  };
+  while (i < code.length) {
+    const c = code[i];
+    if (c === "%") { while (i < code.length && !/[\r\n]/.test(code[i])) i++; continue; }
+    if (c === "<" && code[i + 1] === "<") { depth++; i += 2; continue; }
+    if (c === ">" && code[i + 1] === ">") { depth--; i += 2; continue; }
+    if (c === "(" || c === "<") { const t = text(); if (depth && last === "ActualText") said = words(t); else if (!depth) held.push(t); last = ""; continue; }
+    if (c === "/") { const m = /^\/[^\s()<>[\]{}/%]*/.exec(code.substr(i, 200))!; name = last = m[0].slice(1); i += m[0].length; continue; }
+    if (!/[A-Za-z'"]/.test(c)) { i++; continue; }
+    const op = /^[A-Za-z'"*0-9]+/.exec(code.substr(i, 40))![0]; i += op.length; if (depth) continue; const strings = held; held = [];
+    if (op === "q") saved.push(font); else if (op === "Q") font = saved.pop() || font; else if (op === "Tf") font = await fontOf(doc, fonts && doc.get(fonts[name]), out.fonts); else if (/^(Tj|TJ|'|")$/.test(op) && !out.quiet) out.text.push(...strings.map((s) => glyphs(s, font)));
+    if (op === "BDC" || op === "BMC") { const p: any = op === "BDC" && said === null && res && doc.get(res.Properties), q: any = p && doc.get(p[name]), a = q && !(q instanceof C.Sm) && doc.get(q.ActualText); const say = a instanceof C.St ? words(latin(a.b)) : said; out.marks.push(say); said = null; if (say !== null && !out.quiet) out.text.push(say); open.push(say !== null); if (say !== null) out.quiet++; }
+    else if (op === "EMC") { if (open.pop()) out.quiet--; }
+    else if (op === "ID") { const z = /\sEI(?=\s|$)/g; z.lastIndex = i; const m = z.exec(code); i = m ? m.index + 3 : code.length; }
+    else if (op === "Do" && deep < 6) { const X: any = res && doc.get(res.XObject), f: any = X && doc.get(X[name]); if (f instanceof C.Sm && C.is((f.d as any).Subtype, "Form")) { const b = await C.open(doc, f); if (b) await marks(doc, latin(b), doc.get((f.d as any).Resources) || res, out, deep + 1); } }
+  }
+}
+/** The text a PDF says its glyphs stand for ("ActualText"). Chrome and Google Docs write Khmer, Arabic and other joined scripts this way: the glyphs alone lose letters. */
+export async function spoken(bytes: Uint8Array): Promise<(page: number) => Promise<Said | null>> {
+  const none = async () => null; if (!/ActualText|FlateDecode/.test(latin(bytes))) return none; let doc: DocState; try { doc = await C.load(bytes); } catch { return none; } if ((doc.trailer as any).Encrypt) return none;
+  const fonts = new Map<any, Font>(), info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer), skia = by instanceof C.St && /Skia/.test(words(latin(by.b))); return async (page) => { try { const p: any = doc.get(doc.pages[page] as any), c: any = doc.get(p.Contents), out: Out = { marks: [], text: [], fonts, quiet: 0 }; let code = ""; for (const x of Array.isArray(c) ? c : [c]) { const s: any = doc.get(x), b = s && await C.open(doc, s); if (b) code += latin(b) + "\n"; } await marks(doc, code, doc.get(p.Resources), out, 0); return { marks: out.marks.some((x) => x !== null) ? out.marks : null, text: out.text.join(""), skia }; } catch { return null; } };
+}
+/** the text pieces of a pdf.js page, with what the PDF says put in place of its glyphs */
+export async function content(page: any, said: Said | null) { const c = await put(page, said && said.marks); return said && KHMER.test(said.text) && /[ \u00a0]/.test(said.text) ? { ...c, items: spaced(c.items, said.text) } : c; }
+/** pdf.js guesses spaces from where letters stand, which breaks Khmer; between Khmer letters only the spaces written in the PDF count */
+function spaced(L: any[], text: string) {
+  const real: boolean[] = [], after: boolean[] = []; let want = "", gap = true, was = ""; for (const c of text) { if (/[\s\u00a0]/.test(c)) gap = true; else { if (KHMER.test(was)) after.push(gap); if (KHMER.test(c)) { want += c; real.push(gap && !/[\u17b6-\u17d3\u17dd]/.test(c) && was !== "\u17d2"); } gap = false; was = c; } }
+  if ([...L.map((i) => i.str || "").join("")].filter((c) => KHMER.test(c)).join("") !== want) return L;
+  const out: any[] = []; let k = 0, prev = "";
+  for (const i of L) {
+    if (!i.str || (!KHMER.test(i.str) && !(KHMER.test(prev) && i.str.trim()))) { out.push(i); if (i.str && i.str.trim()) prev = i.str.trim().slice(-1); continue; } let s = "", glue = false, first = true;
+    for (const c of i.str) { const own = KHMER.test(c); if (own || (c.trim() && KHMER.test(prev))) { const sp = own ? real[k++] : after[k - 1]; if (!s.trim() && first) { const p = out.findLast((x) => !x.type && x.str); glue = !sp; s = sp && p && !/\s$/.test(p.str) ? " " : ""; } else if (sp) { if (!/\s$/.test(s)) s += " "; } else s = s.replace(/\s+$/, ""); } s += c; if (c.trim()) { first = false; prev = c; } }
+    if (glue) for (let j = out.length - 1; j >= 0 && (out[j].type || !out[j].str || !out[j].str.trim()); j--) if (!out[j].type) out.splice(j, 1);
+    out.push({ ...i, str: s, glue });
+  }
+  return out;
+}
+let words1: Intl.Segmenter | undefined;
+/** Chrome leaves out the space where a line wraps. It was there after a sentence mark or a number, and most likely where the words around it are all spaced one by one */
+export function wrapped(before: string, after: string) {
+  if (/[។៕៖៘.!?,;:)\]»”]$/.test(before) || /[\d\u17e0-\u17e9%៛]$/.test(before) || /^[\d\u17e0-\u17e9៛([«“]/.test(after)) return true; if (typeof Intl === "undefined" || !Intl.Segmenter) return false;
+  words1 ||= new Intl.Segmenter("km", { granularity: "word" }); const count = (s: string) => [...words1!.segment(s)].filter((q) => q.isWordLike).length, a = before.split(/\s+/).slice(-3), b = after.split(/\s+/).slice(0, 3), near = [...a.slice(0, -1), ...b.slice(1)].filter((s) => KHMER.test(s)); return near.length > 1 && [...near, a[a.length - 1], b[0]].every((s) => count(s) < 3) && near.reduce((n, s) => n + count(s), 0) / near.length < 1.6;
+}
+async function put(page: any, said: Mark[] | null) {
+  const c = await page.getTextContent({ includeMarkedContent: true }), begins = c.items.filter((i: any) => /^begin/.test(i.type || "")).length; if (!said || said.length !== begins) return c;
+  const items: any[] = []; let n = 0, last: any = null; const open: { say: Mark; got: any[] }[] = [], inside = () => open.find((o) => o.say !== null);
+  for (const i of c.items) {
+    if (/^begin/.test(i.type || "")) { const say = said[n++]; open.push({ say: inside() ? null : say, got: [] }); items.push(i); continue; }
+    if (i.type) {
+      const o = open.pop(); if (o && o.say) { const g = o.got.filter((x) => x.str); while (g.length > 1 && !g[0].str.trim() && !/^\s/.test(o.say)) items.push(g.shift()); const a = g[0] || last; if (a) { const e = g[g.length - 1], t = g.length ? a.transform : [...a.transform.slice(0, 4), a.transform[4] + a.width, a.transform[5]], one = { ...a, str: o.say, transform: t, width: g.length ? Math.max(a.width, e.transform[4] + e.width - a.transform[4]) : 0 }; items.push(one); last = one; } }
+      items.push(i); continue;
+    }
+    const o = inside(); if (o) o.got.push(i); else { items.push(i); if (i.str) last = i; }
+  }
+  return { ...c, items };
+}

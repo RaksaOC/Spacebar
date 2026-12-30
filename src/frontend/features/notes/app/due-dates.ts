@@ -10,7 +10,7 @@ NotesApp.part(function (App) {
   }
   function pickDue(li?: HTMLElement | null) {
     li = li || item(); if (!li) { App.toggleChecklist(); li = item(); } if (!li) return;
-    var set = function (v: string) { App.closePops(); App.change(function () { if (v) li.setAttribute("data-due", v); else li.removeAttribute("data-due"); li.removeAttribute("data-when"); }); paintDue(); (App.ed as HTMLElement).focus(); };
+    var set = function (v: string) { App.closePops(); App.change(function () { if (v) li.setAttribute("data-due", v); else li.removeAttribute("data-due"); li.removeAttribute("data-when"); }); paintDue(); (App.ed as HTMLElement).focus({ preventScroll: true }); };
     var box = el("div", "menu due-m"), row = function (icon: string, label: string, n: number | null) { var b = el("button", "mi", (icon ? '<span class="ic">' + ic(icon) + "</span>" : "") + "<span>" + label + "</span>"); b.type = "button"; b.addEventListener("click", function () { set(n == null ? "" : HubDue.iso(HubDue.day(n))); }); box.appendChild(b); };
     row("", "Today", 0); row("", "Tomorrow", 1); row("", "Next week", 7);
     var i = el("input"); i.type = "date"; i.setAttribute("aria-label", "Day"); i.value = li.getAttribute("data-due") || ""; i.addEventListener("change", function () { if (/^\d{4}-\d\d-\d\d$/.test(i.value) && i.value > "2000") set(i.value); }); i.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); if (i.value) set(i.value); } }); box.appendChild(i);

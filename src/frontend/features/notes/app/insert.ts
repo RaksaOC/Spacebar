@@ -18,7 +18,7 @@ NotesApp.part(function (App) {
       insertDiagram = App.insertDiagram, insertHTML = App.insertHTML, insertMath = App.insertMath,
       insertSmart = App.insertSmart, insertTable = App.insertTable, onEdit = App.onEdit, openLink = App.openLink, placeCaret = App.placeCaret,
       popAt = App.popAt, rangeIn = App.rangeIn, rangeRect = App.rangeRect, saveBlob = App.saveBlob, scroller = App.scroller, sel = App.sel,
-      setBlock = App.setBlock, setCols = App.setCols, sizeBoard = App.sizeBoard, toast = App.toast, toggleChecklist = App.toggleChecklist,
+      setBlock = App.setBlock, setCols = App.setCols, sizeBoard = App.sizeBoard, toast = App.toast,
       topBlock = App.topBlock, unhydrate = App.unhydrate;
   /* for the other files */
   App.addImages = addImages; App.cellOf = cellOf; App.imgCropped = imgCropped; App.imgDo = imgDo; App.imgWidth = imgWidth; App.liftImages = liftImages;
@@ -46,7 +46,7 @@ NotesApp.part(function (App) {
     files = ([] as File[]).slice.call(files || []).filter(function (f) { return /^image\//.test(f.type); });
     if (!files.length || !App.cur || App.cur.trashed) return false;
     Promise.all(files.map(function (f) { return f.type === "image/gif" ? new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(f); }) : shrink(f); })).then(function (urls) { /* GIFs stay animated */
-      (App.ed as HTMLElement).focus();
+      (App.ed as HTMLElement).focus({ preventScroll: true });
       if (range) { sel()!.removeAllRanges(); sel()!.addRange(range); } else if (!rangeIn()) placeCaret(App.ed as HTMLElement, false);
       if (urls.length > 1) { /* several at once: side by side, three to a row */
         var h = ""; for (var i = 0; i < urls.length; i += 3) { var g = urls.slice(i, i + 3); h += g.length > 1 ? '<div class="pics">' + g.map(function (u) { return '<img src="' + u + '" alt="">'; }).join("") + "</div>" : '<p><img src="' + g[0] + '" alt="" data-w="l"></p>'; }
@@ -162,9 +162,9 @@ NotesApp.part(function (App) {
     ["h1", "Heading 1", "H1", "Big section title", function () { exec("formatBlock", "<h1>"); }, "title"],
     ["h2", "Heading 2", "H2", "Medium heading", function () { exec("formatBlock", "<h2>"); }, "subtitle"],
     ["h3", "Heading 3", "H3", "Small heading", function () { exec("formatBlock", "<h3>"); }, ""],
-    ["ul", "Bullet list", "ul", "A simple list", function () { exec("insertUnorderedList"); }, "bullets unordered"],
-    ["ol", "Numbered list", "ol", "Steps in order", function () { exec("insertOrderedList"); }, "ordered numbers"],
-    ["check", "Checklist", "check", "Tick things off", toggleChecklist, "todo to-do task checkbox"],
+    ["ul", "Bullet list", "ul", "A simple list", function () { App.turn("ul"); }, "bullets unordered"],
+    ["ol", "Numbered list", "ol", "Steps in order", function () { App.turn("ol"); }, "ordered numbers"],
+    ["check", "Checklist", "check", "Tick things off", function () { App.turn("check"); }, "todo to-do task checkbox"],
     ["quote", "Quote", "quote", "Quote or aside", function () { setBlock("blockquote"); }, "blockquote"],
     ["code", "Code block", "codeblock", "Code with spacing kept", function () { exec("formatBlock", "<pre>"); }, "pre snippet"],
     ["key", "Key idea", "callout", "A blue box for what matters", function () { insertCallout("key"); }, "callout important box"],
@@ -180,12 +180,12 @@ NotesApp.part(function (App) {
     ["steps", "Steps", "steps", "Solve it, step by step", function () { App.insertSteps(); }, "solve derivative maths math equation formula rearrange photomath"],
     ["smarteq", "Smart equation", "spark", "Type maths your own way", function () { insertSmart(); }, "math formula ai words equation smart"],
     ["diagram", "Diagram", "diagram", "Flowchart, timeline, mind map and more", insertDiagram, "mermaid flowchart mindmap"],
-    ["chart", "Chart", "chart", "Bars, lines, a pie or a radar", function () { insertDiagram("Bar chart"); }, "graph bar line pie radar plot data"],
+    ["chart", "Chart", "chart", "Bars, lines, a pie or a radar", function () { insertDiagram("Bar chart"); }, "graph bar lines pie radar plot data"],
     ["yt", "YouTube video", "yt", "Or just paste its link", askYt, "video embed"],
-    ["cols2", "2 columns", "wide", "Side by side", function () { (App.ed as HTMLElement).focus(); setCols(2); }, "columns split layout"],
-    ["cols3", "3 columns", "wide", "Side by side", function () { (App.ed as HTMLElement).focus(); setCols(3); }, "columns split layout"],
+    ["cols2", "2 columns", "wide", "Side by side", function () { (App.ed as HTMLElement).focus({ preventScroll: true }); setCols(2); }, "columns split layout"],
+    ["cols3", "3 columns", "wide", "Side by side", function () { (App.ed as HTMLElement).focus({ preventScroll: true }); setCols(3); }, "columns split layout"],
     ["hr", "Divider", "hr", "A line across", function () { insertBlockHTML("<hr>"); }, "line rule separator"],
-    ["image", "Image", "image", "Upload a picture", function () { $("#file-img").click(); }, "picture photo"],
+    ["image", "Image", "image", "Upload a picture", function () { $("#file-img").click(); }, "img picture photo"],
     ["link", "Link", "link", "Add a web link", function () { openLink(); }, "url"],
     ["note", "Link to a note", "notes", "Or type [[", function () { document.execCommand("insertText", false, "[["); slashCheck(); }, "wiki backlink page"],
     ["ai-sum", "AI: create summary", "spark", "A summary section at the bottom", function () { App.aiRun("summary"); }, "ai"],
@@ -193,13 +193,13 @@ NotesApp.part(function (App) {
     ["ai-dg", "AI: create a diagram", "spark", "A picture of what the note says", function () { App.aiRun("diagram"); }, "ai mermaid flowchart chart"],
     ["ai-map", "AI: concept map", "spark", "The note as a mind map", function () { App.aiRun("conceptmap"); }, "ai mind map"],
     ["ai-eq", "AI: clean up equations", "spark", "Typed maths to real equations", function () { App.aiRun("equations"); }, "ai math latex"],
-    ["voice", "Voice note", "mic", "Record, get the words and a summary", function () { App.openAi(); App.recordVoice(); }, "audio lecture transcript"],
+    ["voice", "Voice note", "mic", "Record, get the words and a summary", function () { App.openAi(); App.recordVoice(); }, "audio record recording lecture transcript"],
     ["photo", "Photo to text", "camera", "Read a whiteboard or handwriting", function () { App.openAi(); $("#file-ocr").click(); }, "ocr scan picture"],
     ["teach", "Teach it back", "teach", "Explain it out loud to an astronaut", function () { App.teachNote(); }, "ai explain feynman study speak"],
     ["turn", "Turn into", "turn", "Slides, a lesson, a podcast, a poster or a video", function () { App.turnNote(); }, "ai podcast audio poster video slides lesson make"],
     ["ai-quiz", "AI: practice questions", "spark", "Test yourself on it", function () { App.aiRun("quiz"); }, "ai quiz"]
   ];
-  App.slash = null;
+  App.slash = null; App.slashOff = null;
   function slashCheck() {
     var s = sel();
     if (!s!.rangeCount || !s!.isCollapsed) return slashClose();
@@ -208,9 +208,11 @@ NotesApp.part(function (App) {
     var lk = App.noteLinks(n.nodeValue!.slice(0, off), n, off); if (lk === true) return slashClose();
     if (lk) { if (App.slash && App.slash.node === n && App.slash.start === lk.start && App.slash.q === lk.q) return; App.slash = { node: n, start: lk.start, end: off, q: lk.q, items: lk.items, i: 0, head: "Link to a note" }; return slashPaint(); }
     var before = n.nodeValue!.slice(0, off), m = before.match(/(^|\s)\/([\w\- ]{0,24})$/);
-    if (!m) return slashClose();
+    if (!m) { App.slashOff = null; return slashClose(); }
     var q = m[2].toLowerCase().trim(), start = off - m[2].length - 1;
-    var items = SLASH.filter(function (it) { return !q || (it[1] + " " + it[5] + " " + it[0]).toLowerCase().indexOf(q) >= 0; }); if (q) { var first = function (it: any[]) { return it[1].toLowerCase().indexOf(q) === 0 ? 0 : 1; }; items.sort(function (a, b) { return first(a) - first(b); }); }
+    if (App.slashOff && App.slashOff.node === n && App.slashOff.start === start) return slashClose();
+    var rank = function (it: any[]) { var name = it[1].toLowerCase().replace(/:/g, ""), all = " " + it[0] + " " + name + " " + it[5] + " "; return name === q || it[0] === q ? 0 : (name + " ").indexOf(q + " ") === 0 ? 1 : all.indexOf(" " + q + " ") >= 0 ? 2 : (" " + name).indexOf(" " + q) >= 0 ? 3 : all.indexOf(" " + q) >= 0 ? 4 : all.indexOf(q) >= 0 ? 5 : 9; };
+    var items = q ? SLASH.filter(function (it) { return rank(it) < 9; }).sort(function (a, b) { return rank(a) - rank(b); }) : SLASH.slice();
     if (!items.length || (/\s$/.test(m[2]) && m[2].trim().split(" ").length > 2)) return slashClose();
     if (App.slash && App.slash.node === n && App.slash.start === start && App.slash.q === q) return;
     App.slash = { node: n, start: start, end: off, q: q, items: items, i: 0 };

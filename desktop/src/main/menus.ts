@@ -1,13 +1,14 @@
 /* The menu, and the timer by the clock. */
 import path from "node:path";
-import { app, ipcMain, Menu, nativeImage, Tray } from "electron";
+import { app, ipcMain, Menu, nativeImage, Tray, webContents } from "electron";
 import { APP, MAC, offlinePage, ours, outside, QUICK, ROOT } from "./config";
 import { state } from "./state";
 import { update, updates } from "./updates";
+import { isWeb } from "./web";
 import { front, newNote, open } from "./windows";
 
 export function menus(): void {
-  const to = (p: string) => () => front().loadURL(APP + p), hist = (d: number) => () => { const h = state.win && state.win.webContents.navigationHistory; if (h) d < 0 ? h.canGoBack() && h.goBack() : h.canGoForward() && h.goForward(); };
+  const to = (p: string) => () => front().loadURL(APP + p), hist = (d: number) => () => { const at = webContents.getFocusedWebContents(), h = at && isWeb(at) ? at.navigationHistory : state.win && state.win.webContents.navigationHistory; if (h) d < 0 ? h.canGoBack() && h.goBack() : h.canGoForward() && h.goForward(); };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(MAC ? [{ role: "appMenu" } as const] : []),
     { label: "File", submenu: [{ label: "New Note", accelerator: "CommandOrControl+N", click: newNote }, { label: "New Window", accelerator: "CommandOrControl+Shift+N", click: () => open() }, { type: "separator" }, { role: MAC ? "close" : "quit" }] },

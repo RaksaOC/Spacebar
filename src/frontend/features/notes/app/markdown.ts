@@ -147,10 +147,13 @@ NotesApp.part(function (App) {
       else if (t === "IMG") s += "![" + (c.getAttribute("alt") || "") + "](" + (c.getAttribute("src") || "") + ")";
       else if (t === "MARK" || (t === "SPAN" && c.style.backgroundColor && !/transparent/.test(c.style.backgroundColor))) s += wrapMd("==", inner());
       else if (t === "UL" || t === "OL") s += "\n" + mdList(c, 1);
+      else if (t === "SUP" || t === "SUB") s += raised(inner(), t);
       else s += inner();
     }
     return s;
   }
+  var RAISED = { SUP: "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207a\u207b\u207c\u207d\u207e\u207f", SUB: "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089\u208a\u208b\u208c\u208d\u208e\u2099" };
+  function raised(x: string, t: "SUP" | "SUB") { return /^[0-9+=()n-]+$/.test(x) ? x.replace(/./g, function (c) { return RAISED[t]["0123456789+-=()n".indexOf(c)]; }) : x; }
   function wrapMd(m: string, x: string) { var a = x.match(/^\s*/)![0], b = x.match(/\s*$/)![0], core = x.trim(); return core ? a + m + core + m + b : x; }
   function mdList(list: ChildNode, depth: number) {
     var s = "", n = parseInt((list as HTMLElement).getAttribute("start")!, 10) || 1, chk = (list as HTMLElement).classList.contains("checklist");
@@ -168,7 +171,15 @@ NotesApp.part(function (App) {
     return s;
   }
   function mdTable(t: ChildNode) {
-    var rows = ([] as HTMLElement[]).slice.call((t as HTMLTextAreaElement).rows).map(function (r) { return ([] as HTMLElement[]).slice.call((r as HTMLTableRowElement).cells).map(function (c) { return mdInl(c).trim().replace(/\|/g, "\\|").replace(/\n/g, " "); }); });
+    var rows: string[][] = [];
+    ([] as HTMLTableRowElement[]).slice.call((t as HTMLTableElement).rows).forEach(function (r, y) {
+      var x = 0, row = rows[y] = rows[y] || [];
+      ([] as HTMLTableCellElement[]).slice.call(r.cells).forEach(function (c) {
+        while (row[x] !== undefined) x++;
+        for (var j = 0; j < Math.max(1, c.rowSpan); j++) for (var k = 0; k < Math.max(1, c.colSpan); k++) { if (y + j < (t as HTMLTableElement).rows.length) (rows[y + j] = rows[y + j] || [])[x + k] = ""; }
+        row[x] = mdInl(c).trim().replace(/\|/g, "\\|").replace(/\s*\n/g, " ");
+      });
+    });
     if (!rows.length) return "";
     var w = Math.max.apply(null, rows.map(function (r) { return r.length; }));
     var line = function (r: string[]) { var a = []; for (var i = 0; i < w; i++) a.push(r[i] || ""); return "| " + a.join(" | ") + " |"; };

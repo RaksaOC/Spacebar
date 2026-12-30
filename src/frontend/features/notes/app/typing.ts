@@ -126,7 +126,7 @@ NotesApp.part(function (App) {
       if (k === "ArrowDown") { App.slash.i = (App.slash.i + 1) % App.slash.items.length; slashPaint(); e.preventDefault(); return; }
       if (k === "ArrowUp") { App.slash.i = (App.slash.i - 1 + App.slash.items.length) % App.slash.items.length; slashPaint(); e.preventDefault(); return; }
       if (k === "Enter" || k === "Tab") { e.preventDefault(); slashApply(); return; }
-      if (k === "Escape") { slashClose(); e.preventDefault(); return; }
+      if (k === "Escape") { App.slashOff = { node: App.slash.node, start: App.slash.start }; slashClose(); e.preventDefault(); return; }
     }
     if (App.selImg && (k === "Backspace" || k === "Delete")) { App.IMG!.remove(App.selImg as HTMLElement); closePops(); e.preventDefault(); return; }
     if (mod && !e.altKey) {
@@ -230,7 +230,7 @@ NotesApp.part(function (App) {
           if (k === ">") { exec("formatBlock", "<blockquote>"); return; }
           if (/^H[1-3]$/.test(tn)) exec("formatBlock", "<p>");
           if (k[0] === "[") { toggleChecklist(); if (/x/i.test(k)) { var cl0 = curBlock() && curBlock()!.closest("li"); if (cl0) cl0.setAttribute("data-checked", "true"); } return; }
-          exec(num ? "insertOrderedList" : "insertUnorderedList"); var st0 = parseInt(k, 10), ol0 = num && curBlock() && curBlock()!.closest("ol"); if (ol0 && st0 > 1 && ol0.children.length === 1) ol0.setAttribute("start", st0); return;
+          App.turn(num ? "ol" : "ul", true); var st0 = parseInt(k, 10), ol0 = num && curBlock() && curBlock()!.closest("ol"); if (ol0 && st0 > 1 && ol0.children.length === 1) ol0.setAttribute("start", st0); return;
         }
       }
     }
@@ -283,7 +283,7 @@ NotesApp.part(function (App) {
   function pasteOwn(h: ClipHead) {
     var r = rangeIn(), id = App.cur.id; if (h.kind === "tasks" || (r && closestIn("pre", r.startContainer))) return false;
     HubClip.get().then(function (c) {
-      if (!c || !App.cur || App.cur.id !== id || App.cur.trashed) return; (App.ed as HTMLElement).focus(); if (r) { sel()!.removeAllRanges(); sel()!.addRange(r); }
+      if (!c || !App.cur || App.cur.id !== id || App.cur.trashed) return; (App.ed as HTMLElement).focus({ preventScroll: true }); if (r) { sel()!.removeAllRanges(); sel()!.addRange(r); }
       if (c.kind === "list") {
         var L = c.data as ClipRow[], F = L.filter(function (x) { return x.k === "file" && App.FILES[x.id]; }), N = L.filter(function (x) { return x.k === "note" && App.N[x.id]; });
         if (N.length) document.execCommand("insertHTML", false, N.map(function (x) { return App.linkHtml(x.id, App.N[x.id].title.trim() || "Untitled"); }).join(", ") + "\u200b"); if (F.length) insertBlockHTML(F.map(function (x) { return '<div class="emb" data-kind="file" data-file="' + x.id + '"></div>'; }).join("")); return onEdit();
@@ -385,7 +385,7 @@ NotesApp.part(function (App) {
   function webPic(u: string, at?: Range | null) {
     if (!App.cur || App.cur.trashed) return; var id = App.cur.id, bz = App.busy("Adding the picture"), here = function () { return App.cur && App.cur.id === id; };
     WebPics.get(u).then(function (f) { bz.done(); if (here()) App.addImages([f], at); }, function () {
-      var im = new Image(); im.onload = function () { bz.done(); if (!here()) return; if (at) { (App.ed as HTMLElement).focus(); sel()!.removeAllRanges(); sel()!.addRange(at); } else if (!rangeIn()) placeCaret(App.ed as HTMLElement, false); insertHTML('<img src="' + esc(u) + '" alt="" data-w="l">'); };
+      var im = new Image(); im.onload = function () { bz.done(); if (!here()) return; if (at) { (App.ed as HTMLElement).focus({ preventScroll: true }); sel()!.removeAllRanges(); sel()!.addRange(at); } else if (!rangeIn()) placeCaret(App.ed as HTMLElement, false); insertHTML('<img src="' + esc(u) + '" alt="" data-w="l">'); };
       im.onerror = function () { bz.done("That picture can\u2019t be taken from its site. Copy it there and paste it here."); }; im.src = /^https:/i.test(u) ? u : "data:,";
     });
   }

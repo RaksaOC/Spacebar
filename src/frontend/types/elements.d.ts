@@ -9,6 +9,7 @@ declare global {
     _fit?: () => void;
     _home?: () => void;
     _newTab?: (u?: string) => void;
+    _opened?: (page: number, url: string) => boolean;
     _hist?: () => void;
     _copied?: () => boolean;
     _live?: () => void;

@@ -7,7 +7,7 @@ import { state } from "./state";
 
 const STATE = (): string => path.join(app.getPath("userData"), "window.json");
 function lastState(): WindowState { try { const s = JSON.parse(fs.readFileSync(STATE(), "utf8")); return s.width > 300 && s.height > 300 ? s : {}; } catch { return {}; } }
-export const PREFS: WebPreferences = { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true };
+export const PREFS: WebPreferences = { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true, webviewTag: true };
 
 const RGB = /^rgb\(\d+, \d+, \d+\)$/, BACK = "[document.body, document.documentElement].map((x) => getComputedStyle(x).backgroundColor).find((c) => c.startsWith('rgb('))";
 

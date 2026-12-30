@@ -4,7 +4,7 @@ NotesApp.part(function (App) {
   "use strict";
   var $ = App.$, el = App.el, esc = App.esc, ic = App.ic, dlg: HTMLDialogElement = null!, soon: NodeJS.Timeout | number = 0;
   App.paintCards = paintCards; App.studyCards = studyCards; App.insertCards = insertCards;
-  function insertCards() { App.insertBlockHTML("<table><thead><tr><th>Front</th><th>Back</th></tr></thead><tbody>" + "<tr><td><br></td><td><br></td></tr>".repeat(4) + "</tbody></table>"); var t = App.$$("table", App.ed as ParentNode).filter(function (x) { return !x.querySelector("td").textContent.trim(); }).pop(); if (t) App.placeCaret(t.querySelector("td") as HTMLElement, true); }
+  function insertCards() { var had = App.$$("table", App.ed as ParentNode); App.insertBlockHTML("<table><thead><tr><th>Front</th><th>Back</th></tr></thead><tbody>" + "<tr><td><br></td><td><br></td></tr>".repeat(4) + "</tbody></table>"); var t = App.$$("table", App.ed as ParentNode).filter(function (x) { return had.indexOf(x) < 0; })[0]; if (t) App.placeCaret(t.querySelector("td") as HTMLElement, true); }
   function paintCards() {
     clearTimeout(soon); soon = setTimeout(function () {
       var box = $("#cardbar"), L = App.cur && !App.cur.trashed && !App.cur.kind ? HubDue.cards((App.ed as HTMLElement).innerHTML) : []; box.hidden = !L.length; if (!L.length) return;

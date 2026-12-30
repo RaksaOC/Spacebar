@@ -31,8 +31,10 @@ NotesApp.part(function (App) {
     setPane(which, v!);
   }
   function setPane(which: string, v: boolean) {
+    if (v == null && which === "ai" && U.aiMin && !$("#ai").hidden) return App.tileShow("ai");
     var pane = $("#" + which), btn = which === "ai" ? $("#ai-btn") : $("#ol-btn");
     if (v == null) { if (which === "ai" && app.classList.contains("ai-tab") && U.sideTab !== "ai") return sideTab("ai"); v = pane.hidden as boolean; }
+    if (which === "ai" && ready) { if (v && App.tileShow) App.tileShow("ai"); U.aiMin = false; }
     if (which === "ai" && v && ready) U.sideTab = "ai";
     if (v && small()) { var other = which === "ai" ? "outline" : "ai"; if (!$("#" + other).hidden) setPane(other, false); }
     pane.hidden = !v; btn.setAttribute("aria-pressed", v ? "true" : "false");
@@ -42,8 +44,9 @@ NotesApp.part(function (App) {
   /* split view and a docked AI panel share one column, as two tabs. Only when both are open; the panels stay where they are in the page */
   var ready = false; setTimeout(function () { ready = true; }, 0);
   function syncTabs() {
-    var on = !!U.split && !!$("#split") && !$("#ai").hidden && (U.aiView || "dock") === "dock" && !small(), ai = on && U.sideTab === "ai"; app.classList.toggle("ai-tab", on); app.classList.toggle("tab-ai", ai);
+    var on = !!U.split && !!$("#split") && !$("#ai").hidden && (U.aiView || "dock") === "dock" && !small() && !(App.tileHas && App.tileHas("ai")), ai = on && U.sideTab === "ai"; app.classList.toggle("ai-tab", on); app.classList.toggle("tab-ai", ai);
     $$("#split .sp-tabs button").forEach(function (b) { b.setAttribute("aria-selected", (b.getAttribute("data-sp") === "tab-ai") === ai); }); var x = $('#split .sp-top [data-sp="close"]'); if (x) { x.setAttribute("aria-label", ai ? "Close AI" : "Close split view"); x.setAttribute("data-tip", ai ? "Close AI" : "Close split view"); }
+    if (App.tileUp) App.tileUp();
   }
   function sideTab(t: string) { U.sideTab = t; saveU(); syncTabs(); if (t === "ai") { App.paintScope(); var a = $("#ai-ask"); if (a) a.focus({ preventScroll: true }); } }
   addEventListener("resize", syncTabs);
