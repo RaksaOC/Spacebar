@@ -7,6 +7,18 @@ const near = (a: Area, b: Area, d: number) => a.x < b.x + b.w + d && b.x < a.x +
 export const inside = (F: Area[] | undefined, x: number, y: number) => !!F && F.some((f) => x > f.x - 1 && x < f.x + f.w + 1 && y > f.y - 1 && y < f.y + f.h + 3);
 
 /** the pictures and drawings of a page, each as one area, and whether a picture fills the page behind the text */
+function charts(bars: Ink["bars"], art: Area[], page: number) {
+  const O: Area[] = [], fits = (a: number, b: number) => Math.abs(a - b) < 1; let left = bars.slice(0, 3000);
+  while (left.length > 2) {
+    const a = left[0], same = left.filter((b) => b.c === a.c), row = same.filter((b) => fits(b.x, a.x) && fits(b.h, a.h)), col = same.filter((b) => fits(b.y + b.h, a.y + a.h) && fits(b.w, a.w)), up = col.length > row.length, at = (b: Area) => (up ? b.x : b.y), all = (up ? col : row).sort((p, q) => at(p) - at(q)), wide = up ? a.w : a.h; left = left.filter((b) => b !== a && !all.includes(b));
+    const step = all.slice(1).map((b, i) => at(b) - at(all[i])), mid = [...step].sort((p, q) => p - q)[step.length >> 1], sets: Area[][] = [[]]; all.forEach((b, i) => { if (i && step[i - 1] > mid * 3.5) sets.push([]); sets[sets.length - 1].push(b); });
+    for (const S of sets) {
+      const long = S.map((b) => (up ? b.h : b.w)).sort((p, q) => p - q); if (S.length < 3 || wide < 2.5 || long[long.length - 1] < 25 || long[long.length - 1] < long[0] * 1.3 || S.some((b, i) => i && at(b) - at(S[i - 1]) < wide + 1)) continue;
+      const x = Math.min(...S.map((b) => b.x)), y = Math.min(...S.map((b) => b.y)), x2 = Math.max(...S.map((b) => b.x + b.w)), y2 = Math.max(...S.map((b) => b.y + b.h)), F = art.filter((f) => f.x < x - 8 && f.y < y - 3 && f.x + f.w > x2 + 3 && f.y + f.h > y2 + 3 && f.w * f.h < page * .7).sort((p, q) => p.w * p.h - q.w * q.h)[0]; if (F && !O.some((o) => o.x === F.x && o.y === F.y)) O.push({ x: F.x, y: F.y, w: F.w, h: F.h });
+    }
+  }
+  return O;
+}
 export function artIn(ink: Ink, w: number, h: number, L: LL[]): { back: boolean; figs: (Area & { img: boolean })[] } {
   const letter = (a: Area & { k: string }) => a.k === "fancy" && L.some((l) => a.h < l.z * 1.4 && a.w < l.z * 1.6 && a.x > l.x - 2 && a.x + a.w < l.x2 + 2 && a.y > l.y - l.z * 1.1 && a.y + a.h < l.y + l.z * .4);
   const on = ink.art.map((a) => { const x = Math.max(0, a.x), y = Math.max(0, a.y); return { ...a, x, y, w: Math.min(w, a.x + a.w) - x, h: Math.min(h, a.y + a.h) - y }; }).filter((a) => a.w > .1 && a.h > .1 && !letter(a)), big = (a: Area) => a.w * a.h > w * h * .5;
@@ -15,6 +27,8 @@ export function artIn(ink: Ink, w: number, h: number, L: LL[]): { back: boolean;
   let G = join(on.filter((a) => a.k !== "plain" && !big(a)).map((a) => ({ x: a.x, y: a.y, w: a.w, h: a.h, n: 1, img: a.k === "img" })), 8).filter((g) => (g.img ? g.w > 8 && g.h > 8 : (g.n > 3 && g.w > 30 && g.h > 30) || bare(g)));
   G.push(...join(on.filter((a) => a.k !== "img" && !big(a)).map((a) => ({ x: a.x, y: a.y, w: a.w, h: a.h, n: a.k === "fancy" ? 1 : 0, img: false })), 4).filter((g) => g.n > 2 && g.w > 60 && g.h > 60).map((g) => ({ ...g, n: Math.max(4, g.n) })));
   const rest = on.filter((a) => a.k === "plain" && !big(a)); for (let n = 0; n < 6; n++) { let grew = false; for (const g of G) if (g.n > 3) for (const a of rest) { if (!near(g, a, 3)) continue; const x = Math.min(g.x, a.x), y = Math.min(g.y, a.y), x2 = Math.max(g.x + g.w, a.x + a.w), y2 = Math.max(g.y + g.h, a.y + a.h); if (x < g.x - .5 || y < g.y - .5 || x2 > g.x + g.w + .5 || y2 > g.y + g.h + .5) { Object.assign(g, { x, y, w: x2 - x, h: y2 - y }); grew = true; } } if (!grew) break; }
+  for (const g of G) if (!g.img && g.w > 30 && Math.abs(g.w - g.h) < g.w * .25) { const F = on.filter((f) => f.k === "plain" && f.x < g.x - 3 && f.y < g.y - 3 && f.x + f.w > g.x + g.w + 3 && f.y + f.h > g.y + g.h + 3 && f.w * f.h < w * h * .4).sort((p, q) => p.w * p.h - q.w * q.h)[0]; if (F && L.reduce((n, l) => n + l.r.reduce((m, r) => m + (inside([F], r.x + r.w / 2, r.y - r.z * .3) ? r.s.trim().length : 0), 0), 0) < 90) Object.assign(g, { x: F.x, y: F.y, w: F.w, h: F.h, n: 9 }); }
+  for (const g of charts(ink.bars, on, w * h)) G.push({ ...g, n: 9, img: false });
   G = join(G, 0); return { back: on.some((a) => a.k === "img" && big(a)), figs: G.filter((g) => !big(g) || g.n > 3) };
 }
 const KHMER = /[\u1780-\u17b3]/g, WRONG = /\u17d2(?![\u1780-\u17b3])|[\u17b6-\u17c5]{2}|(?:^|\s)[\u17b6-\u17d3]/g;
