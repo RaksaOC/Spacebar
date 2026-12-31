@@ -95,7 +95,10 @@ async function put(page: any, said: Mark[] | null) {
   for (const i of c.items) {
     if (/^begin/.test(i.type || "")) { const say = said[n++]; open.push({ say: inside() ? null : say, got: [] }); items.push(i); continue; }
     if (i.type) {
-      const o = open.pop(); if (o && o.say) { const g = o.got.filter((x) => x.str); while (g.length > 1 && !g[0].str.trim() && !/^\s/.test(o.say)) { drawn(g[0]); items.push(g.shift()); } const a = g[0] || last; if (a) { const e = g[g.length - 1], t = g.length ? a.transform : [...a.transform.slice(0, 4), a.transform[4] + a.width, a.transform[5]], one = { ...a, str: o.say, transform: t, width: g.length ? Math.max(a.width, e.transform[4] + e.width - a.transform[4]) : 0 }; drawn(one); items.push(one); last = one; bare = g.length > 0 && /\S\s$/.test(o.say) && !/\s$/.test(e_(g)) ? one : null; } }
+      const o = open.pop(); if (o && o.say) { const g = o.got.filter((x) => x.str); while (g.length > 1 && !g[0].str.trim() && !/^\s/.test(o.say)) { drawn(g[0]); items.push(g.shift()); }
+        /* the letter of a label ("គ.") that pdf.js drops belongs to the dot after it, not to the line before */ const next = !g.length && /^\S{1,3}\s*$/.test(o.say) && c.items.slice(c.items.indexOf(i) + 1).find((x: any) => x.str?.trim()), z = next ? Math.abs(next.transform[3]) : 0, lead = next && /^\s*[.)]/.test(next.str) && (!last || Math.abs(last.transform[5] - next.transform[5]) > z * .6) ? z * (KHMER.test(o.say) ? 1 : .5) : 0;
+        if (lead) { const one = { ...next, str: o.say, width: lead, hasEOL: false, transform: [...next.transform.slice(0, 4), next.transform[4] - lead, next.transform[5]] }; drawn(one); items.push(one); last = one; items.push(i); continue; }
+        const a = g[0] || last; if (a) { const e = g[g.length - 1], t = g.length ? a.transform : [...a.transform.slice(0, 4), a.transform[4] + a.width, a.transform[5]], one = { ...a, str: o.say, transform: t, width: g.length ? Math.max(a.width, e.transform[4] + e.width - a.transform[4]) : 0 }; drawn(one); items.push(one); last = one; bare = g.length > 0 && /\S\s$/.test(o.say) && !/\s$/.test(e_(g)) ? one : null; } }
       items.push(i); continue;
     }
     const o = inside(); if (o) o.got.push(i); else { drawn(i); items.push(i); if (i.str) last = i; }
