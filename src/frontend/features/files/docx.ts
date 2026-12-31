@@ -5,7 +5,12 @@ import type { MadeFile } from "@/view-models/file-tools.ts";
 /** an empty header or footer that takes no room: a plain empty paragraph pushes the text of every page down */
 const NONE = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>';
 /** a font to use where a Khmer font isn't installed: Word would take DaunPenh, whose letters are half the size */
-const standIn = (f: string) => (/^Khmer OS ./.test(f) ? "!" + f : /khmer|^(kh |nida|battambang|siemreap|content|hanuman|kantumruy|nokora|bokor|koulen|moul|dangrek|suwannaphum|bayon|angkor|freehand|fasthand|metal|taprom|odor)/i.test(f) && !/^khmer (os|ui)$/i.test(f) ? "Leelawadee UI" : "");
+/** Word reads only one name here, and knows some fonts by a name with "!" that Chrome only finds as local() */
+const local = (f: string) => new FontFace("local", `local("${f}")`).load().then(() => true, () => false);
+async function alike(f: string) {
+  const own = f.replace(/^!/, ""), all = ["!" + own, own, ...(/Muol|Bokor|Metal|hand/.test(own) ? [] : ["!Khmer OS Siemreap", "Khmer OS Siemreap"])].filter((n) => n !== f); for (const n of all) if (await local(n)) return n; return own === "Khmer OS" ? "Leelawadee UI" : all[0];
+}
+const standIn = async (f: string) => (/^!?Khmer OS\b/.test(f) ? alike(f) : /khmer|^(kh |nida|battambang|siemreap|content|hanuman|kantumruy|nokora|bokor|koulen|moul|dangrek|suwannaphum|bayon|angkor|freehand|fasthand|metal|taprom|odor)/i.test(f) && !/^khmer ui$/i.test(f) ? "Leelawadee UI" : "");
 export interface RunState {
   track?: number;
   code?: number;
@@ -97,7 +102,7 @@ export async function docx(html: string, o: { title?: string; font?: string; siz
     ["_rels/.rels", `${HD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
     ["docProps/core.xml", `${HD}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${x(o.title || "")}</dc:title></cp:coreProperties>`],
     ["word/_rels/document.xml.rels", `${HD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${R}/numbering" Target="numbering.xml"/><Relationship Id="rId3" Type="${R}/fontTable" Target="fontTable.xml"/>${rel.map((r) => `<Relationship Id="rId${r[0]}" Type="${R}/${r[1]}" Target="${x(r[2])}"${r[3] ? ' TargetMode="External"' : ""}/>`).join("")}</Relationships>`],
-    ["word/fontTable.xml", `${HD}<w:fonts xmlns:w="${W}">${[...new Set([...body.matchAll(/w:ascii="([^"]+)"/g)].map((m) => m[1]))].map((f) => [f, standIn(f)]).filter((f) => f[1]).map(([f, y]) => `<w:font w:name="${f}"><w:altName w:val="${y}"/></w:font>`).join("")}</w:fonts>`], ["word/styles.xml", styles], ["word/numbering.xml", num], ["word/document.xml", `${HD}<w:document xmlns:w="${W}" xmlns:m="${M}" xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${(body || "<w:p/>").replace(/<!--sec(\d+)-->/g, (_, i) => sect(+i))}${sect(pg ? pg.secs.length - 1 : 0)}</w:body></w:document>`]];
+    ["word/fontTable.xml", `${HD}<w:fonts xmlns:w="${W}">${(await Promise.all([...new Set([...body.matchAll(/w:ascii="([^"]+)"/g)].map((m) => m[1]))].map(async (f) => [f, await standIn(f)]))).filter((f) => f[1]).map(([f, y]) => `<w:font w:name="${f}"><w:altName w:val="${y}"/></w:font>`).join("")}</w:fonts>`], ["word/styles.xml", styles], ["word/numbering.xml", num], ["word/document.xml", `${HD}<w:document xmlns:w="${W}" xmlns:m="${M}" xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${(body || "<w:p/>").replace(/<!--sec(\d+)-->/g, (_, i) => sect(+i))}${sect(pg ? pg.secs.length - 1 : 0)}</w:body></w:document>`]];
   barXml.forEach(([k, h]) => F.push([`word/${k}.xml`, `${HD}<w:${/^h/.test(k) ? "hdr" : "ftr"} xmlns:w="${W}" xmlns:r="${R}">${h || NONE}</w:${/^h/.test(k) ? "hdr" : "ftr"}>`]));
   const b = await zip([...F.map(([name, blob]) => ({ name, blob })), ...media]); return new Blob([b], { type: CT + "document" });
 }
