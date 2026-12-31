@@ -257,12 +257,20 @@ async function tagged(page: any, links: any[], n: number, said: Said | null, she
   walk(tree); if (all && seen >= all * .9) return B; sheet.edge = []; return null;
 }
 /** lines of cells as rows: a column is where text of different rows overlaps, narrow pieces first; a piece that would join two columns of one row holds two cells */
+function parted(R: Run[], first: string): [Run[], Run[]] {
+  const bare = (s: string) => s.replace(/\s/g, "").length, A: Run[] = [], Z: Run[] = []; let left = bare(first);
+  for (const r of R) {
+    if (left <= 0) { Z.push(r); continue; } const n = bare(r.s); if (n <= left) { A.push(r); left -= n; continue; }
+    let at = 0; while (bare(r.s.slice(0, at)) < left) at++; const w = r.w * at / r.s.length; A.push({ ...r, s: r.s.slice(0, at), w }); Z.push({ ...r, s: r.s.slice(at).trimStart(), x: r.x + w, w: r.w - w }); left = 0;
+  }
+  return [A, Z];
+}
 function grid(own: LL[], runs: Run[][][] = [], spread: { a: number; b: number }[] = [], whole = false) {
   let cols: { a: number; b: number; rows: Set<number> }[] = []; const wide: { s: string; a: number; b: number; n: number; r?: Run[] }[] = [], P = own.flatMap((l, n) => l.cells!.map((c) => ({ ...c, n }))).sort((x, y) => x.b - x.a - (y.b - y.a));
   for (const c of P) { const hit = cols.filter((k) => c.a <= k.b && c.b >= k.a); if (hit.some((k, i) => hit.some((q, j) => j > i && [...k.rows].some((r) => q.rows.has(r))))) { wide.push(c); continue; } cols = cols.filter((k) => !hit.includes(k)); cols.push({ a: Math.min(c.a, ...hit.map((k) => k.a)), b: Math.max(c.b, ...hit.map((k) => k.b)), rows: new Set([c.n, ...hit.flatMap((k) => [...k.rows])]) }); }
   cols.sort((x, y) => x.a - y.a); spread.push(...cols); own.forEach(() => runs.push(cols.map(() => []))); const rows = own.map(() => cols.map(() => "")), add = (n: number, s: string, at: number, r: Run[] = []) => { let j = cols.findIndex((k) => at <= k.b); if (j < 0) j = cols.length - 1; rows[n][j] = (rows[n][j] + " " + s.trim()).trim(); runs[n][j].push(...(runs[n][j].length ? r.map((q, i) => (i || /^\s/.test(q.s) ? q : { ...q, s: " " + q.s })) : r)); };
   for (const c of P.filter((c) => !wide.includes(c)).sort((x, y) => x.a - y.a)) add(c.n, c.s, c.a, c.r);
-  for (const c of wide) { const per = (c.b - c.a) / c.s.length, cut = whole || !/[\d\u17e0-\u17e9]/.test(c.s) ? 0 : [...c.s.matchAll(/\s(?=\S)/g)].map((m) => m.index! + 1).find((i) => cols.some((k) => k.a > c.a + per && Math.abs(c.a + i * per - k.a) < own[c.n].z * .6)); const lead = c.r && c.r[0]; if (cut) { const x2 = cols.find((k) => Math.abs(c.a + cut * per - k.a) < own[c.n].z * .6)!.a; add(c.n, c.s.slice(0, cut), c.a, lead ? [{ ...lead, s: c.s.slice(0, cut) }] : []); add(c.n, c.s.slice(cut), x2, lead ? [{ ...lead, s: c.s.slice(cut), x: x2 }] : []); } else add(c.n, c.s, c.a, c.r); }
+  for (const c of wide) { const per = (c.b - c.a) / c.s.length, cut = whole || !/[\d\u17e0-\u17e9]/.test(c.s) ? 0 : [...c.s.matchAll(/\s(?=\S)/g)].map((m) => m.index! + 1).filter((i) => !/[·⋅×=+*/±]\s*$/.test(c.s.slice(0, i)) && !/^\s*[·⋅×=+*/±]/.test(c.s.slice(i))).find((i) => cols.some((k) => k.a > c.a + per && Math.abs(c.a + i * per - k.a) < own[c.n].z * .6)); const lead = c.r && c.r[0]; if (cut) { const x2 = cols.find((k) => Math.abs(c.a + cut * per - k.a) < own[c.n].z * .6)!.a; const [A, Z] = c.r && c.r.length > 1 ? parted(c.r, c.s.slice(0, cut)) : lead ? [[{ ...lead, s: c.s.slice(0, cut) }], [{ ...lead, s: c.s.slice(cut), x: x2 }]] : [[], []]; add(c.n, c.s.slice(0, cut), c.a, A); add(c.n, c.s.slice(cut), x2, Z); } else add(c.n, c.s, c.a, c.r); }
   return rows;
 }
 /** the document as blocks: { t: h1-h6 p li ol pre table pic, runs | rows | pic } */
