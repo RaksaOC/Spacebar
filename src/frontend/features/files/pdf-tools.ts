@@ -8,7 +8,7 @@ import type { Said } from "./pdf-words.ts";
 import { readable } from "./pdf-khmer.js";
 import { content, spoken, wrapped } from "./pdf-words.js";
 import type { Look as PageLook, Pen, Sheet } from "./pdf-look.ts";
-import { artIn, boxesOf, crop, designed, garbled, inside, shows, sick, small as slim, stepsOf, type Fixed } from "./pdf-fixed.js";
+import { artIn, boxesOf, crop, designed, garbled, inside, shows, sick, small as slim, stepsOf, type Fixed, unframed } from "./pdf-fixed.js";
 import { type Ink, columns, cut, edges, family, heavy, paint, place, rims, rowsIn } from "./pdf-look.js";
 import { belts, filled, net, seams, stands, striped, walled } from "./pdf-grid.js";
 export interface ResState {
@@ -17,7 +17,7 @@ export interface ResState {
   Font: { Fw: { Type: C.Nm; Subtype: C.Nm; BaseFont: C.Nm; Encoding: C.Nm } };
 }
 export interface LL {
-  x: any;
+  before?: LL[]; x: any;
   y: number;
   z: number;
   x2: number;
@@ -149,7 +149,7 @@ export async function lines(page: any, links: any[] = [], said: Said | null = nu
   L.forEach(dress); for (const l of paired) l.gaps = Math.max(l.gaps!, l.cells!.length - 1);
   const wide = L.filter((l) => l.cells!.length > 1); if (word) for (const m of [...L]) {
     if (m.cells!.length > 1 || m.r[0].side) continue; const long = (q: LL) => q.x2 - q.x > v.width * .3; if (long(m) && L.some((q) => q !== m && long(q) && Math.abs(q.x - m.x) < 2 && Math.abs(q.y - m.y) < m.z * 1.5)) continue; const off = (q: LL) => Math.abs(q.y - m.y) > m.z * .35 && Math.abs(q.y - m.y) < m.z * 1.3, free = (q: LL) => q.cells!.every((c) => m.x > c.b + 2 || m.x2 < c.a - 2), up = wide.find((q) => q.y < m.y && off(q) && free(q)), low = up && wide.find((q) => q !== up && q.y > m.y && off(q) && free(q) && q.y - up.y < m.z * 2.4 && q.x < up.x2 && up.x < q.x2);
-    if (!up || !low) continue; up.r.push(...m.r.map((r) => ({ ...r, y: up.y }))); up.x = Math.min(up.x, m.x); up.x2 = Math.max(up.x2, m.x2); dress(up); up.gaps = Math.max(up.gaps!, up.cells!.length - 1); low.gaps = Math.max(low.gaps!, low.cells!.length - 1); L.splice(L.indexOf(m), 1);
+    if (!up || !low) continue; (up.before ||= [{ ...up, r: [...up.r] }]).push(m); up.r.push(...m.r.map((r) => ({ ...r, y: up.y }))); up.x = Math.min(up.x, m.x); up.x2 = Math.max(up.x2, m.x2); dress(up); up.gaps = Math.max(up.gaps!, up.cells!.length - 1); low.gaps = Math.max(low.gaps!, low.cells!.length - 1); L.splice(L.indexOf(m), 1);
   }
   return { L, w: v.width, h: v.height };
 }
@@ -295,9 +295,9 @@ export async function blocks(ctx: ToolContext, say: (a0: number) => void, pics?:
   for (let i = 1; i <= d.numPages; i++) {
     const p = await d.getPage(i), links = await p.getAnnotations().catch(() => []), own = await saidOn(i - 1), ink = inks[i - 1], maker = String((await d.getMetadata().catch(() => null))?.info?.Producer || ""), by = { tex: /tex|dvips/i.test(maker), kern: !/microsoft/i.test(maker) }; let x = await lines(p, links, own, ink, bold, !!look); sheets.push({ w: x.w, h: x.h, edge: [], ink, ...by }); pictures.push([]);
     if (look && !ghost(ink)) {
-      const art = artIn(ink, x.w, x.h, x.L), bad = garbled(x.L, ill, ctx._khmer);
-      /* a page of drawings only, between pages with text, comes along as a picture */ const whole = designed(x.L, art, ink, bad, x.w) || (!x.L.length && ink.art.length > 0); if (whole || art.figs.length) await renumber(V1, p, ink);
-      if (whole) { const all = stepsOf(ink, x.L, x.L), bare = await V1.draw(p, 1, { bare: true, keep: (n: number) => !all.has(n) }), full = await V1.draw(p, 1, { bare: true }), good = x.L.filter((l) => !bad.has(l) && !l.r.some((r) => r.side) && shows(full, bare, l)), hide = stepsOf(ink, good, x.L); for (const l of x.L) { if (!good.includes(l) || !x.L.some((q) => q !== l && q.x < l.x2 && l.x < q.x2 && q.y - q.z < l.y + l.z * .3 && l.y - l.z < q.y + q.z * .3)) continue; const own = stepsOf(ink, [l], x.L), less = await V1.draw(p, 1, { bare: true, keep: (n: number) => !own.has(n) }); if (!shows(full, less, l)) { good.splice(good.indexOf(l), 1); own.forEach((n) => hide.delete(n)); } } pictures[i - 1].push({ t: "fixed", page: i - 1, y: 0, fixed: { w: x.w, h: x.h, mute: !x.L.length, src: slim(await V1.draw(p, 2.5, { bare: true, keep: (n: number) => !hide.has(n) })), boxes: boxesOf(good, x.w, ink) } }); P.push({ ...x, L: [] }); tags.push(null); if (say) say(i / d.numPages); continue; }
+      const art = artIn(ink, x.w, x.h, x.L); let bad = garbled(x.L, ill, ctx._khmer);
+      /* a page of drawings only, between pages with text, comes along as a picture */ const whole = designed(x.L, art, ink, bad, x.w) || (!x.L.length && ink.art.length > 0); if (whole || art.figs.length) await renumber(V1, p, ink); if (whole && x.L.some((l) => l.before)) { x = { ...x, L: x.L.flatMap((l) => l.before || [l]) }; bad = garbled(x.L, ill, ctx._khmer); }
+      if (whole) { const all = stepsOf(ink, x.L, x.L), bare = await V1.draw(p, 1, { bare: true, keep: (n: number) => !all.has(n) }), full = await V1.draw(p, 1, { bare: true }), good = x.L.filter((l) => !bad.has(l) && !l.r.some((r) => r.side) && shows(full, bare, l)), hide = stepsOf(ink, good, x.L); for (const l of x.L) { if (!good.includes(l) || !x.L.some((q) => q !== l && q.x < l.x2 && l.x < q.x2 && q.y - q.z < l.y + l.z * .3 && l.y - l.z < q.y + q.z * .3)) continue; const own = stepsOf(ink, [l], x.L), less = await V1.draw(p, 1, { bare: true, keep: (n: number) => !own.has(n) }); if (!shows(full, less, l)) { good.splice(good.indexOf(l), 1); own.forEach((n) => hide.delete(n)); } } ink.said.forEach((e) => { if (e.big) hide.delete(e.i); }); pictures[i - 1].push({ t: "fixed", page: i - 1, y: 0, fixed: { w: x.w, h: x.h, mute: !x.L.length, src: slim(await V1.draw(p, 2.5, { bare: true, keep: (n: number) => !hide.has(n) })), boxes: boxesOf(good.flatMap(unframed), x.w, ink) } }); P.push({ ...x, L: [] }); tags.push(null); if (say) say(i / d.numPages); continue; }
       if (art.figs.length && ink.said.some((e) => !e.hid)) { ink.figs = art.figs; const hide = new Set(ink.said.filter((e) => !inside(art.figs, e.x + e.w / 2, e.y)).map((e) => e.i)), shot = await V1.draw(p, 3, { bare: true, keep: (n: number) => !hide.has(n) }); for (const a of art.figs) pictures[i - 1].push({ t: "pic", page: i - 1, y: a.y, pic: { src: crop(shot, a, 3), w: Math.round(a.w * 96 / 72), h: a.h, x: a.x } }); x = await lines(p, links, own, ink, bold, !!look); }
     }
     P.push(x); for (const l of x.L) Z[Math.round(l.z * 2) / 2] = (Z[Math.round(l.z * 2) / 2] || 0) + l.s!.length; tags.push(await tagged(p, links, i - 1, own, sheets[i - 1], bold));
