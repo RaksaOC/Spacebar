@@ -57,6 +57,15 @@ export function belts(ink: Ink, r: { x: number; x2: number; y: number; z: number
   return null;
 }
 
+export function striped(ink: Ink, r: { x: number; x2: number; y: number; z: number }): { t: number; b: number } | null {
+  const rows: { y: number; a: number; b: number }[] = []; for (const f of [...ink.flat].sort((p, q) => p.x - q.x)) { const e = rows.find((q) => Math.abs(q.y - f.y) < 1.5 && f.x <= q.b + 3 && f.x + f.w >= q.a - 3); if (e) e.b = Math.max(e.b, f.x + f.w); else rows.push({ y: f.y, a: f.x, b: f.x + f.w }); }
+  for (const f of rows.filter((q) => q.a <= r.x + 2 && q.b >= r.x2 - 2 && q.y < r.y && r.y - q.y < r.z * 5)) {
+    const Y = apart(rows.filter((q) => Math.abs(q.a - f.a) < 3 && Math.abs(q.b - f.b) < 3).map((q) => q.y), 3), t = Y[0], b = Y[Y.length - 1];
+    if (Y.length > 3 && Math.abs(t - f.y) < 3 && !ink.ups.some((u) => u.x > f.a + 3 && u.x < f.b - 3 && u.y < b - 2 && u.y + u.h > t + 2)) return { t, b };
+  }
+  return null;
+}
+
 const bare = (s: string) => s.replace(/\s/g, "").length;
 function split(r: Run, X: number[], ink: Ink): Run[] {
   for (const x of X) {
