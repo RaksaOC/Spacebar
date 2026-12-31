@@ -109,6 +109,11 @@ function split(r: Run, X: number[], ink: Ink): Run[] {
   }
   return [r];
 }
+export function tiers(N: Net, R: Run[]): Run[][] {
+  const O: Run[][] = []; let last: Area | undefined;
+  for (const r of R) { const a = r.s.trim() ? N.at(...spot(r)) : last; if (O.length && (!a || !last || a === last || a.j !== last.j)) O[O.length - 1].push(r); else O.push([{ ...r, s: r.s.trimStart() }]); last = a; }
+  return O;
+}
 export function walled(N: Net, own: Run[][], ink: Ink): Run[][] {
   return own.flatMap((R) => { const O: Run[][] = []; let last: Area | undefined; for (const r of R.flatMap((q) => split(q, N.X, ink))) { const a = r.s.trim() ? N.at(...spot(r)) : last; if (!O.length || a !== last) O.push([]); O[O.length - 1].push(r); last = a; } return O; });
 }
