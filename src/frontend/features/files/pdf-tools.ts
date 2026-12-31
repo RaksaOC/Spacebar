@@ -6,7 +6,7 @@ import type { FileMeta, StoredFile } from "@/models/file.ts";
 import type { FileTool, MadeFile, ToolContext, ToolValues } from "@/view-models/file-tools.ts";
 import type { Said } from "./pdf-words.ts";
 import { readable } from "./pdf-khmer.js";
-import { content, spoken, wrapped } from "./pdf-words.js";
+import { accented, content, spoken, wrapped } from "./pdf-words.js";
 import type { Look as PageLook, Pen, Sheet } from "./pdf-look.ts";
 import { artIn, boxesOf, crop, designed, garbled, inside, shoot, shows, sick, small as slim, stepsOf, type Fixed, unframed } from "./pdf-fixed.js";
 import { fits, local, type Ink, columns, cut, edges, evenly, family, heavy, paint, place, rims, rowsIn } from "./pdf-look.js";
@@ -132,7 +132,7 @@ const rimKey = (s: string) => s.replace(/[\d\s\u17e0-\u17e9]+/g, "") || "#";
 const CLEAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 const SUM = /^[\d\u17e0-\u17e9.,%()\s\u2010-\u2015-]+$/;
 export async function lines(page: any, links: any[] = [], said: Said | null = null, ink?: Sheet["ink"], bold?: Set<string>, word = false) {
-  const c = said ? await content(page, said) : await page.getTextContent(), v = page.getViewport({ scale: 1 }), L: LL[] = [], of = reader(page, c.styles, links, bold);
+  const c = said ? await content(page, said) : await page.getTextContent().then((q: any) => (accented(q.items), q)), v = page.getViewport({ scale: 1 }), L: LL[] = [], of = reader(page, c.styles, links, bold);
   const all = ink ? [...pieces(page, c.items, ink)] : c.items; for (const [n, i] of all.entries()) {
     if (!i.str) continue; const r = of(i); /* TeX hangs a root sign from the line above what it covers */ if (word && /^\s*√\s*$/.test(r.s)) { const q = all.slice(n + 1, n + 5).filter((e: any) => e.str?.trim()).map((e: any) => of(e)).find((e: Run) => e.x > r.x && e.x < r.x + r.w + 3 && e.y - r.y > r.z * .3 && e.y - r.y < r.z * 1.2); if (q) r.y = q.y; } const { x, y, z } = r; if (i.transform && Math.abs(i.transform[1]) > Math.abs(i.transform[0])) r.side = true; if (ink && (inside(ink.figs, r.side ? x : x + r.w / 2, y) || ink.out.some((e) => Math.abs(e.x - x) < 1.5 && Math.abs(e.y - y) < 1.5))) continue; const last = L[L.length - 1], over = last?.r.findLast((q) => q.s.trim()); if (!r.s.trim() && r.w > z * .6) continue;
     if (word && last && r.s.trim() && last.z < z * .8 && y - last.y > z * .2 && y - last.y < z * .6 && x > last.x2 - 1 && x - last.x2 < z * .5 && /^[\d*†‡§¶∗]{1,3}$/.test(last.r.map((q) => q.s).join("").trim())) { for (const q of last.r) q.up = "sup"; Object.assign(last, { y, z, x2: x + r.w }); last.r.push(r); continue; }

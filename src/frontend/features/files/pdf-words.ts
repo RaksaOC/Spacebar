@@ -53,8 +53,20 @@ export async function spoken(bytes: Uint8Array): Promise<(page: number) => Promi
   const none = async () => null; if (!/ActualText|FlateDecode/.test(latin(bytes))) return none; let doc: DocState; try { doc = await C.load(bytes); } catch { return none; } if ((doc.trailer as any).Encrypt) return none;
   const fonts = new Map<any, Font>(), info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer), skia = by instanceof C.St && /Skia/.test(words(latin(by.b))); return async (page) => { try { const p: any = doc.get(doc.pages[page] as any), c: any = doc.get(p.Contents), out: Out = { marks: [], text: [], fonts, quiet: 0 }; let code = ""; for (const x of Array.isArray(c) ? c : [c]) { const s: any = doc.get(x), b = s && await C.open(doc, s); if (b) code += latin(b) + "\n"; } await marks(doc, code, doc.get(p.Resources), out, 0); return { marks: out.marks.some((x) => x !== null) ? out.marks : null, text: out.text.join(""), skia }; } catch { return null; } };
 }
+const ACCENT: Record<string, string> = { "\u00b4": "\u0301", "`": "\u0300", "\u00a8": "\u0308", "\u02c6": "\u0302", "^": "\u0302", "\u02dc": "\u0303", "~": "\u0303", "\u02c7": "\u030c", "\u00b8": "\u0327", "\u02da": "\u030a", "\u00af": "\u0304", "\u02d8": "\u0306", "\u02dd": "\u030b", "\u02d9": "\u0307", "\u02db": "\u0328" };
+export function accented(L: any[]): any[] {
+  let last: any = null;
+  for (const i of L) {
+    if (i.type || !i.str) continue; const p = last; last = i; if (!p || !i.transform || Math.abs(i.transform[1]) > .01 || Math.abs(p.transform[5] - i.transform[5]) > .5) continue;
+    const back = p.transform[4] + p.width - i.transform[4], z = Math.abs(i.transform[3]) || i.height; if (back < z * .15 || back > z * .8) continue;
+    const mark = ACCENT[p.str.slice(-1)], under = ACCENT[i.str[0]], one = (c: string, m: string) => { const s = ((c === "\u0131" ? "i" : c === "\u0237" ? "j" : c) + m).normalize("NFC"); return [...s].length === 1 ? s : ""; };
+    const a = mark && one(i.str[0], mark), b = !a && (i.str[0] === "\u00b8" || i.str[0] === "\u02db") && one(p.str.slice(-1), under);
+    if (a) { p.str = p.str.slice(0, -1); p.width -= back; i.str = a + i.str.slice(1); } else if (b) { p.str = p.str.slice(0, -1) + b; i.str = i.str.slice(1); }
+  }
+  return L;
+}
 /** the text pieces of a pdf.js page, with what the PDF says put in place of its glyphs */
-export async function content(page: any, said: Said | null) { const c = await put(page, said && said.marks);
+export async function content(page: any, said: Said | null) { const c = await put(page, said && said.marks); accented(c.items);
   /* a marked space can come twice: without a width, and as pdf.js saw it */
   c.items = c.items.filter((i: any, n: number, L: any[]) => { if (!i.str || i.str.trim() || i.width) return true; let a = n - 1, z = n + 1; while (a >= 0 && !L[a].str) a--; while (z < L.length && !L[z].str) z++; /* spaces left over where a line wraps: one is enough */ if (!L[z] || Math.abs(L[z].transform[5] - i.transform[5]) > Math.abs(i.transform[3] || i.height || 8) * .7) { const more = L[a] && /[\s\u00a0]$/.test(L[a].str); i.str = more ? "" : " "; return !more || i.hasEOL; } return i.hasEOL || !((L[z] && /^[\s\u00a0]/.test(L[z].str) && L[z].width) || (L[a] && /[\s\u00a0]$/.test(L[a].str) && L[a].width)); });
   return said && KHMER.test(said.text) && /[ \u00a0]/.test(said.text) ? { ...c, items: spaced(c.items, said.text) } : c; }

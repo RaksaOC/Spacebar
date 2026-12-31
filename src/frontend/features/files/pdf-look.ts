@@ -49,7 +49,7 @@ export function matched(R: Run[]) {
 }
 export const evenly = (r: Run) => r.z * Math.min(1.15, Math.max(.8, (r.wide || .6) * 1.8233));
 /** how wide Word will set these letters, or null when this computer doesn't have the font */
-function natural(R: Run[], kern?: boolean) {
+export function natural(R: Run[], kern?: boolean) {
   pen ||= document.createElement("canvas").getContext("2d")!; pen.fontKerning = kern ? "normal" : "none"; let w = 0; const J: Run[] = []; for (const r of R) { const p = J[J.length - 1]; if (p && p.f === r.f && p.z === r.z && !p.b === !r.b && !p.i === !r.i && p.up === r.up) p.s += r.s; else J.push({ ...r }); } for (const r of J) { const mono = r.m && !/consolas|courier|cascadia/i.test(r.f || ""), f = mono ? "Consolas" : /^Helvetica/.test(r.f || "") && !here(r.f!) ? "Arial" : /^!?Khmer OS\b/.test(r.f || "") && !here(r.f!) && !/Muol|Bokor|Metal|hand/.test(r.f!) ? ["!Khmer OS Siemreap", "Khmer OS Siemreap"].find(here) || r.f! : r.f || "", z = mono ? evenly(r) : r.z; if (!f || /\t/.test(r.s) || !here(f)) return null; pen.font = `${r.i ? "italic " : ""}${r.b ? "bold " : ""}${z * 10}px "${f}"`; w += pen.measureText(r.s).width / 10 * (r.up ? .65 * Math.max(...R.map((q) => q.z)) / r.z : 1); } return w;
 }
 /** what a page's drawing says about its text: colour, underline, bold drawn as an outline. In the page's own points from the top left */
