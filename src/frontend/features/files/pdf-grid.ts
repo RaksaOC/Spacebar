@@ -130,6 +130,6 @@ export function filled(N: Net, own: Run[][], alone: boolean): Joined | null {
 }
 
 export function stands(b: Block, i: number, j: number) {
-  const t = b.tall?.[i]?.[j] || 1, T = b.cells![i][j].filter((r) => r.s.trim()), B = b.bands?.slice(i, i + t); if (t < 2 || !T.length || !B || B.some((q) => !q)) return "";
+  const t = b.tall?.[i]?.[j] || 1, T = b.cells![i][j].filter((r) => r.s.trim()), own = t === 1 && !b.bands ? b.cells![i].flatMap((R, k) => ((b.tall?.[i]?.[k] ?? 1) === 1 ? R.filter((r) => r.s.trim()) : [])) : [], y0 = Math.min(...own.map((r) => r.y - r.z * .75)), B = own.length ? [{ y: y0, h: Math.max(...own.map((r) => r.y)) - y0 }] : b.bands?.slice(i, i + t); if (!T.length || !B?.length || B.some((q) => !q)) return "";
   const top = B[0]!.y, low = B[t - 1]!.y + B[t - 1]!.h, off = (Math.min(...T.map((r) => r.y - r.z * .75)) + Math.max(...T.map((r) => r.y))) / 2 - (top + low) / 2; return off < -5 ? "top" : off > 5 ? "bottom" : "";
 }
