@@ -16,7 +16,7 @@ function wall(ink: Ink, x: number, y: number) {
   return t <= y && b >= y ? { t, b } : null;
 }
 
-function netIn(ink: Ink, x0: number, x1: number, t: number, b: number): Net | null {
+export function netIn(ink: Ink, x0: number, x1: number, t: number, b: number): Net | null {
   const U = ink.ups.filter((u) => u.x > x0 - 3 && u.x < x1 + 3 && Math.min(b, u.y + u.h) - Math.max(t, u.y) > 4), X = apart(U.map((u) => u.x), 3), flat = ink.flat.filter((f) => f.y > t - 3 && f.y < b + 3 && f.x < x1 + 3 && f.x + f.w > x0 - 3);
   const over = (y: number, j: number) => [.1, .3, .5, .7, .9].every((k) => { const x = X[j] + (X[j + 1] - X[j]) * k; return flat.some((f) => Math.abs(f.y - y) <= 3 && f.x <= x && f.x + f.w >= x); });
   const w = X.length - 1, Y = apart(flat.map((f) => f.y), 3).filter((y) => X.slice(1).some((_, j) => over(y, j))), n = Y.length - 1;
@@ -44,7 +44,7 @@ export function net(ink: Ink, r: { x: number; x2: number; y: number; z: number }
 
 /** level lines that are drawn in one piece for each column, as whole lines */
 const long = new WeakMap<Ink, Ink["flat"]>();
-function whole(ink: Ink) {
+export function whole(ink: Ink) {
   const old = long.get(ink); if (old) return old; const O: Ink["flat"] = []; for (const f of [...ink.flat].sort((p, q) => p.x - q.x)) { const e = O.find((q) => Math.abs(q.y - f.y) < .3 && f.x - q.x - q.w < 2 && f.x > q.x); if (e) e.w = Math.max(e.w, f.x + f.w - e.x); else O.push({ ...f }); }
   long.set(ink, O); return O;
 }
