@@ -42,10 +42,16 @@ export function net(ink: Ink, r: { x: number; x2: number; y: number; z: number }
   return null;
 }
 
+/** level lines that are drawn in one piece for each column, as whole lines */
+const long = new WeakMap<Ink, Ink["flat"]>();
+function whole(ink: Ink) {
+  const old = long.get(ink); if (old) return old; const O: Ink["flat"] = []; for (const f of [...ink.flat].sort((p, q) => p.x - q.x)) { const e = O.find((q) => Math.abs(q.y - f.y) < .3 && f.x - q.x - q.w < 2 && f.x > q.x); if (e) e.w = Math.max(e.w, f.x + f.w - e.x); else O.push({ ...f }); }
+  long.set(ink, O); return O;
+}
 export function belts(ink: Ink, r: { x: number; x2: number; y: number; z: number }): Net | null {
-  const y = r.y - r.z * .3, own = ink.flat.filter((f) => f.x <= r.x + 2 && f.x + f.w >= r.x2 - 2);
+  const y = r.y - r.z * .3, flat = whole(ink), own = flat.filter((f) => f.x <= r.x + 2 && f.x + f.w >= r.x2 - 2);
   for (const f of own.filter((q) => q.y < y && y - q.y < r.z * 5)) {
-    const x0 = f.x, x1 = f.x + f.w, all = apart(ink.flat.filter((q) => Math.abs(q.x - x0) < 2 && Math.abs(q.x + q.w - x1) < 2).map((q) => q.y), 3), k = all.findIndex((v) => Math.abs(v - f.y) <= 3); let a = k, b = k;
+    const x0 = f.x, x1 = f.x + f.w, all = apart(flat.filter((q) => Math.abs(q.x - x0) < 2 && Math.abs(q.x + q.w - x1) < 2).map((q) => q.y), 3), k = all.findIndex((v) => Math.abs(v - f.y) <= 3); let a = k, b = k;
     while (a > 0 && all[a] - all[a - 1] < r.z * 6) a--; while (b < all.length - 1 && all[b + 1] - all[b] < r.z * 6) b++;
     const Y = all.slice(a, b + 1), n = Y.length - 1; if (n < 3 || y > Y[n] || ink.ups.some((u) => u.x > x0 + 3 && u.x < x1 - 3 && u.y < Y[n] - 2 && u.y + u.h > Y[0] + 2)) continue;
     const row = (v: number) => Y.findIndex((q, i) => i < n && v >= q && v < Y[i + 1]), T = pieces(ink).map((e) => ({ a: e.x, b: e.x + e.w, y: e.y, i: row(e.y - r.z * .3) })).filter((e) => e.i >= 0 && e.b > x0 && e.a < x1).sort((p, q) => p.a - q.a); if (!T.length) continue;

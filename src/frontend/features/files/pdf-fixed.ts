@@ -49,8 +49,13 @@ function sided(L: LL[], ink: Ink, w: number) {
   return starts.map((a) => far.filter((q) => Math.abs(q.a - a) < 2)).some((G) => { if (G.length < 5) return false; const at = G[0].a, top = Math.min(...G.map((t) => t.y)) - 2, low = Math.max(...G.map((t) => t.y)) + 2, on = T.filter((t) => t.y > top && t.y < low); if (on.some((t) => t.a < at - 6 && t.b > at + 6) || /* rules of a table reach the middle; a rule under the heading of one column doesn't */ ink.flat.filter((q) => q.y > top && q.y < low && q.w > 20 && q.x < at - 2.5 && q.x + q.w > at - 9).length > 2) return false; return on.filter((t) => t.b < at - 4 && t.b - t.a > w * .2).length > 4; });
 }
 /** a page that is designed rather than written: text on a picture, pictures side by side, signatures, unreadable letters */
+/** boxes with words in them that stand apart, joined by lines that aren't level: an organisation chart */
+function charted(L: LL[], ink: Ink, w: number) {
+  const O: Area[] = []; for (const a of ink.art) if (a.k !== "img" && a.w > 40 && a.h > 20 && a.w < w * .6 && a.h < 160 && !O.some((q) => Math.abs(q.x - a.x) < 3 && Math.abs(q.y - a.y) < 3 && Math.abs(q.w - a.w) < 4 && Math.abs(q.h - a.h) < 4)) O.push(a);
+  const own = O.filter((a) => !O.some((q) => q !== a && near(q, a, 3)) && L.some((l) => l.r.some((r) => r.s.trim() && inside([a], r.x + r.w / 2, r.y - r.z * .3)))); return own.length > 3;
+}
 export function designed(L: LL[], art: ReturnType<typeof artIn>, ink: Ink, bad: Set<LL>, w: number) {
-  const seen = ink.said.filter((e) => !e.hid).length; if (!seen || seen < ink.said.length / 2) return false; if (bad.size || (art.back && L.length) || sided(L, ink, w)) return true; const P = art.figs.filter((f) => f.img && f.w < w * .6);
+  const seen = ink.said.filter((e) => !e.hid).length; if (!seen || seen < ink.said.length / 2) return false; if (bad.size || (art.back && L.length) || sided(L, ink, w) || charted(L, ink, w)) return true; const P = art.figs.filter((f) => f.img && f.w < w * .6);
   return P.some((a, i) => P.some((b, j) => j > i && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > Math.min(a.h, b.h) * .5) || (a.h > 14 && [1, 2, 3, 4].includes(L.filter((l) => l.y > a.y + 3 && l.y - l.z * .4 < a.y + a.h && !inside([a], (l.x + l.x2) / 2, l.y)).length)));
 }
 /** the text of a designed page as boxes, each where it stands */
