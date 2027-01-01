@@ -5,7 +5,7 @@ import type { Ink } from "./pdf-look.js";
 import type { Run } from "./pdf-tools.js";
 
 /** a line to write on; z: the size of the text it belongs to; y: where that text stands */
-export interface Blank { x: number; y: number; w: number; z: number; c?: string; dots?: boolean; /** a box to tick: the sign for it */ s?: string; /** how many boxes side by side */ n?: number; /** a fraction, as a formula */ tex?: string; top?: number; low?: number }
+export interface Blank { /** stands under another one: a column of its own */ col?: boolean; x: number; y: number; w: number; z: number; c?: string; dots?: boolean; /** a box to tick: the sign for it */ s?: string; /** how many boxes side by side */ n?: number; /** a fraction, as a formula */ tex?: string; top?: number; low?: number }
 /** a drawn box or ring; full: filled with a colour */
 export interface Tick { x: number; y: number; w: number; h: number; round: boolean; full: boolean; c: string }
 type Line = { x: number; y: number; w: number; c?: string; dots?: boolean };
@@ -30,6 +30,8 @@ export function blanksOf(ink: Ink, width: number): { row: Blank[]; own: Blank[] 
     const E = W.filter((e) => q.y - e.y > -e.z * .3 && q.y - e.y < e.z * .45), left = E.filter((e) => e.b < q.x + 3 && q.x - e.b < 40).sort((p, r) => r.b - p.b)[0], right = E.filter((e) => e.a > q.x + q.w - 3 && e.a - q.x - q.w < 40).sort((p, r) => p.a - r.a)[0], e = left || right;
     if (e) row.push({ ...q, y: e.y, z: e.z }); else rest.push(q);
   }
+  /* under a line of a row, as in a list of who signs: it belongs to its own row, though the name ends earlier */ for (const q of [...rest]) { const as = row.find((r) => r.w > 40 && Math.abs(r.x - q.x) < 3 && Math.abs(r.w - q.w) < 3 && Math.abs(r.y - q.y) < 60), e = as && W.filter((e) => q.y - e.y > -e.z * .3 && q.y - e.y < e.z * .45 && e.b < q.x && q.x - e.b < 150).sort((p, r) => r.b - p.b)[0]; if (e) { row.push({ ...q, y: e.y, z: e.z }); rest.splice(rest.indexOf(q), 1); } }
+  for (const q of row) if (q.w > 40 && row.some((r) => Math.abs(r.x - q.x) < 3 && Math.abs(r.w - q.w) < 3 && Math.abs(r.y - q.y) > 8 && Math.abs(r.y - q.y) < 60)) q.col = true;
   const near = (q: Line) => W.filter((e) => e.y < q.y + 40).sort((p, r) => Math.abs(p.y - q.y) - Math.abs(r.y - q.y))[0]?.z || 11, put = (q: Line, z: number) => own.push({ ...q, z, y: q.y - z * .1 }), left = new Set(rest);
   /* rows of them under a question */
   for (const q of rest) {
@@ -94,7 +96,7 @@ export function written(b: Blank, z = b.z): Run {
   if (b.tex) return { x: b.x, y: b.y, w: b.w, z, s: b.tex, b: false, i: false, m: false, u: false, k: false, tex: true, blank: true };
   if (b.n) { const r = { x: b.x, y: b.y, w: b.w, z: b.z, s: b.s!.repeat(b.n), b: false, i: false, m: false, u: false, k: false, f: "Segoe UI Symbol", blank: true }, w = natural([r]); return { ...r, ...(w != null ? { snug: Math.round((w - b.w) / b.n * 20) / 20 } : {}) }; }
   if (b.s) return { x: b.x, y: b.y, w: b.w, z, s: b.s, b: false, i: false, m: false, u: false, k: false, f: "Segoe UI Symbol", blank: true };
-  const one = Math.round(z * 2) / 2 * (b.dots ? .25 : .5), n = Math.max(3, Math.floor(b.w / one)); return { x: b.x, y: b.y, w: b.w, z, s: (b.dots ? "." : "_").repeat(n), b: false, i: false, m: false, u: false, k: false, f: "Times New Roman", c: b.c, snug: -Math.floor(Math.max(0, b.w - n * one) / n * 20) / 20, blank: true };
+  const one = Math.round(z * 2) / 2 * (b.dots ? .25 : .5), n = Math.max(3, Math.floor(b.w / one)); return { x: b.x, y: b.y, w: b.w, z, s: (b.dots ? "." : "_").repeat(n), b: false, i: false, m: false, u: false, k: false, f: "Times New Roman", c: b.c, ...(b.col ? { col: true } : {}), snug: -Math.floor(Math.max(0, b.w - n * one) / n * 20) / 20, blank: true };
 }
 
 /** the pieces of text of a page with the lines of its rows put between them */
