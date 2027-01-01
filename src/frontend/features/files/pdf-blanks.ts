@@ -5,13 +5,13 @@ import type { Ink } from "./pdf-look.js";
 import type { Run } from "./pdf-tools.js";
 
 /** a line to write on; z: the size of the text it belongs to; y: where that text stands */
-export interface Blank { x: number; y: number; w: number; z: number; c?: string; dots?: boolean; /** a box to tick: the sign for it */ s?: string; /** how many boxes side by side */ n?: number }
+export interface Blank { x: number; y: number; w: number; z: number; c?: string; dots?: boolean; /** a box to tick: the sign for it */ s?: string; /** how many boxes side by side */ n?: number; /** a fraction, as a formula */ tex?: string; top?: number; low?: number }
 /** a drawn box or ring; full: filled with a colour */
 export interface Tick { x: number; y: number; w: number; h: number; round: boolean; full: boolean; c: string }
 type Line = { x: number; y: number; w: number; c?: string; dots?: boolean };
-type Word = { a: number; b: number; y: number; z: number };
+type Word = { a: number; b: number; y: number; z: number; s: string };
 
-const words = (ink: Ink): Word[] => ink.said.filter((e) => e.s.trim() && Math.abs(e.z) > 3).map((e) => { const n = e.s.length, a = e.own ? e.own[0] : e.x + e.w * (n - e.s.trimStart().length) / n, b = e.own ? e.own[1] : e.x + e.w * e.s.trimEnd().length / n; return { a, b: Math.max(a, b), y: e.y, z: Math.abs(e.z) }; });
+const words = (ink: Ink): Word[] => ink.said.filter((e) => e.s.trim() && Math.abs(e.z) > 3).map((e) => { const n = e.s.length, a = e.own ? e.own[0] : e.x + e.w * (n - e.s.trimStart().length) / n, b = e.own ? e.own[1] : e.x + e.w * e.s.trimEnd().length / n; return { a, b: Math.max(a, b), y: e.y, z: Math.abs(e.z), s: e.s.trim() }; });
 
 /** rows of small dots or dashes are one dotted line */
 function dotted(ink: Ink): Line[] {
@@ -41,8 +41,22 @@ export function blanksOf(ink: Ink, width: number): { row: Blank[]; own: Blank[] 
     if (q.w < 50 || q.w > width * .5) continue; const pair = [...left].some((p) => p !== q && Math.abs(p.y - q.y) < 1 && p.w < width * .5 && (p.x > q.x + q.w + 15 || q.x > p.x + p.w + 15)); if (!pair && q.x < width * .45) continue;
     const up = Math.min(...W.filter((e) => over(q, e) && e.y < q.y).map((e) => (q.y - e.y) / e.z)), low = Math.min(...W.filter((e) => over(q, e) && e.y > q.y).map((e) => (e.y - q.y) / e.z)); if (up < 1.3 || (up > 8 && low > 2.4)) continue; put(q, Math.min(near(q), 14));
   }
-  for (const t of boxes(ink, W)) row.push(t);
+  for (const t of [...boxes(ink, W), ...fractions(ink, W)]) row.push(t);
   const gone = [...row, ...own]; ink.flat = ink.flat.filter((q) => !gone.some((b) => Math.abs(b.x - q.x) < 1.5 && Math.abs(b.w - q.w) < 1.5 && Math.abs(b.y - q.y) < b.z * .5)); return { row, own };
+}
+
+/** a number, a line and a number under it, in a row of text */
+function fractions(ink: Ink, W: Word[]): Blank[] {
+  const O: Blank[] = [], sum = /^[\d\u17e0-\u17e9a-z+\-\u2212\u00d7.,() ]+$/i, seen = new Set<string>();
+  for (const q of ink.flat) {
+    if (q.w < 4 || q.w > 90) continue; const key = [q.x, q.y].map((v) => Math.round(v)).join(); if (seen.has(key)) continue; seen.add(key);
+    const on = (e: Word) => e.a > q.x - 1.5 && e.b < q.x + q.w + 1.5, up = W.filter((e) => on(e) && q.y - e.y > -e.z * .05 && q.y - e.y < e.z * .9), low = W.filter((e) => on(e) && e.y - q.y > e.z * .5 && e.y - q.y < e.z * 1.5), flat = (L: Word[]) => L.length > 0 && L.every((e) => Math.abs(e.y - L[0].y) < 1), mid = (L: Word[]) => (Math.min(...L.map((e) => e.a)) + Math.max(...L.map((e) => e.b))) / 2;
+    if (!flat(up) || !flat(low) || Math.abs(mid(up) - q.x - q.w / 2) > 2.5 || Math.abs(mid(low) - q.x - q.w / 2) > 2.5) continue;
+    const say = (L: Word[]) => L.sort((p, r) => p.a - r.a).map((e) => e.s).join(""), a = say(up), b = say(low); if (!sum.test(a) || !sum.test(b) || a.length > 14 || b.length > 14) continue;
+    /* the text it stands in is as high as its line */ const e = W.filter((e) => !up.includes(e) && !low.includes(e) && e.y - q.y > e.z * .05 && e.y - q.y < e.z * .6 && (Math.abs(e.b - q.x) < 30 || Math.abs(e.a - q.x - q.w) < 30)).sort((p, r) => Math.min(Math.abs(p.b - q.x), Math.abs(p.a - q.x - q.w)) - Math.min(Math.abs(r.b - q.x), Math.abs(r.a - q.x - q.w)))[0]; if (!e) continue;
+    O.push({ x: q.x, y: e.y, w: q.w, z: e.z, tex: `\\frac{${a.replace(/[\u17e0-\u17e9]+/g, "\\text{$&}")}}{${b.replace(/[\u17e0-\u17e9]+/g, "\\text{$&}")}}`, top: up[0].y, low: low[0].y });
+  }
+  for (const f of O) ink.flat = ink.flat.filter((q) => !(Math.abs(q.x - f.x) < 1 && Math.abs(q.w - f.w) < 1 && q.y > f.top! - 2 && q.y < f.low!)); return O;
 }
 
 /** squares and rings beside a text, empty or ticked. Squares side by side are for the letters of a number, one in each: they stay as they are */
@@ -77,6 +91,7 @@ export function framesOf(ink: Ink): { x: number; y: number; w: number; h: number
 
 /** the text of a line to write on: as many signs as it is wide, and the rest as room between them */
 export function written(b: Blank, z = b.z): Run {
+  if (b.tex) return { x: b.x, y: b.y, w: b.w, z, s: b.tex, b: false, i: false, m: false, u: false, k: false, tex: true, blank: true };
   if (b.n) { const r = { x: b.x, y: b.y, w: b.w, z: b.z, s: b.s!.repeat(b.n), b: false, i: false, m: false, u: false, k: false, f: "Segoe UI Symbol", blank: true }, w = natural([r]); return { ...r, ...(w != null ? { snug: Math.round((w - b.w) / b.n * 20) / 20 } : {}) }; }
   if (b.s) return { x: b.x, y: b.y, w: b.w, z, s: b.s, b: false, i: false, m: false, u: false, k: false, f: "Segoe UI Symbol", blank: true };
   const one = Math.round(z * 2) / 2 * (b.dots ? .25 : .5), n = Math.max(3, Math.floor(b.w / one)); return { x: b.x, y: b.y, w: b.w, z, s: (b.dots ? "." : "_").repeat(n), b: false, i: false, m: false, u: false, k: false, f: "Times New Roman", c: b.c, snug: -Math.floor(Math.max(0, b.w - n * one) / n * 20) / 20, blank: true };
@@ -85,6 +100,7 @@ export function written(b: Blank, z = b.z): Run {
 /** the pieces of text of a page with the lines of its rows put between them */
 export function between(items: any[], row: Blank[], ink: Ink, v: any): any[] {
   const O = [...items], bare = (s: string) => s.replace(/\s/g, ""), at = (i: any) => { const [x, y] = v.convertToViewportPoint(i.transform[4], i.transform[5]); return { x, y, b: x + i.width }; };
+  for (const b of row) if (b.tex) for (let k = 0; k < O.length; k++) { const i = O[k]; if (!i.transform || !i.str?.trim()) continue; const p = at(i), end = p.x + i.width * i.str.trimEnd().length / i.str.length; if (p.x > b.x - 2.5 && end < b.x + b.w + 2.5 && (Math.abs(p.y - b.top!) < 1.5 || Math.abs(p.y - b.low!) < 1.5)) O[k] = { ...i, str: "", width: 0 }; }
   for (const b of [...row].sort((p, q) => p.y - q.y || p.x - q.x)) {
     const on = (i: any) => i.transform && i.str && Math.abs(i.transform[1]) < .01 && Math.abs(at(i).y - b.y) < b.z * .35; let left = -1, right = -1;
     for (let k = 0; k < O.length; k++) {
