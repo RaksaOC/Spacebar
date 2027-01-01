@@ -6,9 +6,11 @@ const words = (b: string) => { if (b.startsWith("\xfe\xff")) { let s = ""; for (
 const ESC: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f" };
 
 type Mark = string | null;
-export interface Said { marks: Mark[] | null; text: string; skia?: boolean }
+/** the room of a marked piece, in the size of its letters, as pdf-khmer.ts measured it: how wide it is, how far in its first letter stands that pdf.js can see, how far to the left pdf.js sees it */
+interface Room { SBWide: number; SBLead: number; SBLag: number }
+export interface Said { marks: Mark[] | null; rooms?: (Room | null)[]; /** parts the file calls a header or footer */ rims?: boolean[]; text: string; skia?: boolean }
 export interface Font { size: number; map: Map<number, string> | null }
-interface Out { /** told every string that is drawn, with its font */ each?: (f: Font, s: string) => void; marks: Mark[]; text: string[]; fonts: Map<any, Font>; quiet: number }
+interface Out { /** told every string that is drawn, with its font */ each?: (f: Font, s: string) => void; marks: Mark[]; rooms?: (Room | null)[]; rims?: boolean[]; text: string[]; fonts: Map<any, Font>; quiet: number }
 const KHMER = /[\u1780-\u17ff]/;
 export async function fontOf(doc: DocState, f: any, had: Map<any, Font>): Promise<Font> {
   if (!f) return { size: 1, map: null }; const was = had.get(f); if (was) return was;
@@ -23,7 +25,7 @@ export async function fontOf(doc: DocState, f: any, had: Map<any, Font>): Promis
 const glyphs = (s: string, f: Font) => { let o = ""; for (let i = 0; i + f.size <= s.length; i += f.size) { let c = 0; for (let k = 0; k < f.size; k++) c = c << 8 | s.charCodeAt(i + k); o += f.map ? f.map.get(c) ?? "\ufffd" : f.size === 1 ? String.fromCharCode(c) : "\ufffd"; } return o; };
 /** every marked piece of a content stream in order, with the text it stands for */
 async function marks(doc: DocState, code: string, res: any, out: Out, deep: number) {
-  let i = 0, name = "", last = "", said: Mark = null, depth = 0, font: Font = { size: 1, map: null }, held: string[] = []; const open: boolean[] = [], fonts: any = res && doc.get(res.Font), saved: Font[] = [];
+  let i = 0, name = "", last = "", said: Mark = null, room: Room | null = null, rim = false, depth = 0, font: Font = { size: 1, map: null }, held: string[] = []; const open: boolean[] = [], fonts: any = res && doc.get(res.Font), saved: Font[] = [];
   const text = () => {
     let s = "";
     if (code[i] === "(") {
@@ -38,11 +40,11 @@ async function marks(doc: DocState, code: string, res: any, out: Out, deep: numb
     if (c === "<" && code[i + 1] === "<") { depth++; i += 2; continue; }
     if (c === ">" && code[i + 1] === ">") { depth--; i += 2; continue; }
     if (c === "(" || c === "<") { const t = text(); if (depth && last === "ActualText") said = words(t); else if (!depth) held.push(t); last = ""; continue; }
-    if (c === "/") { const m = /^\/[^\s()<>[\]{}/%]*/.exec(code.substr(i, 200))!; name = last = m[0].slice(1); i += m[0].length; continue; }
+    if (c === "/") { const m = /^\/[^\s()<>[\]{}/%]*/.exec(code.substr(i, 200))!; name = last = m[0].slice(1); i += m[0].length; if (depth && (last === "Footer" || last === "Header")) rim = true; if (depth && (last === "SBWide" || last === "SBLead" || last === "SBLag")) (room ||= { SBWide: 0, SBLead: 0, SBLag: 0 })[last] = parseFloat(code.substr(i, 20)) || 0; continue; }
     if (!/[A-Za-z'"]/.test(c)) { i++; continue; }
     const op = /^[A-Za-z'"*0-9]+/.exec(code.substr(i, 40))![0]; i += op.length; if (depth) continue; const strings = held; held = [];
     if (op === "q") saved.push(font); else if (op === "Q") font = saved.pop() || font; else if (op === "Tf") font = await fontOf(doc, fonts && doc.get(fonts[name]), out.fonts); else if (/^(Tj|TJ|'|")$/.test(op) && (out.each || !out.quiet)) { if (out.each) for (const s of strings) out.each(font, s); else out.text.push(...strings.map((s) => glyphs(s, font))); }
-    if (op === "BDC" || op === "BMC") { const p: any = op === "BDC" && said === null && res && doc.get(res.Properties), q: any = p && doc.get(p[name]), a = q && !(q instanceof C.Sm) && doc.get(q.ActualText); const say = a instanceof C.St ? words(latin(a.b)) : said; out.marks.push(say); said = null; if (say !== null && !out.quiet) out.text.push(say); open.push(say !== null); if (say !== null) out.quiet++; }
+    if (op === "BDC" || op === "BMC") { const p: any = op === "BDC" && said === null && res && doc.get(res.Properties), q: any = p && doc.get(p[name]), a = q && !(q instanceof C.Sm) && doc.get(q.ActualText); const say = a instanceof C.St ? words(latin(a.b)) : said; if (out.rims) { const t: any = q && !(q instanceof C.Sm) && doc.get(q.Subtype); out.rims[out.marks.length] = strings.length === 0 && (rim || /^(Footer|Header)$/.test(String(t?.n ?? ""))); } rim = false; if (out.rooms) out.rooms[out.marks.length] = say === null ? null : room; room = null; out.marks.push(say); said = null; if (say !== null && !out.quiet) out.text.push(say); open.push(say !== null); if (say !== null) out.quiet++; }
     else if (op === "EMC") { if (open.pop()) out.quiet--; }
     else if (op === "ID") { const z = /\sEI(?=\s|$)/g; z.lastIndex = i; const m = z.exec(code); i = m ? m.index + 3 : code.length; }
     else if (op === "Do" && deep < 6) { const X: any = res && doc.get(res.XObject), f: any = X && doc.get(X[name]); if (f instanceof C.Sm && C.is((f.d as any).Subtype, "Form")) { const b = await C.open(doc, f); if (b) await marks(doc, latin(b), doc.get((f.d as any).Resources) || res, out, deep + 1); } }
@@ -55,7 +57,7 @@ export async function strings(doc: DocState, n: number, fonts: Map<any, Font>, e
 /** The text a PDF says its glyphs stand for ("ActualText"). Chrome and Google Docs write Khmer, Arabic and other joined scripts this way: the glyphs alone lose letters. */
 export async function spoken(bytes: Uint8Array): Promise<(page: number) => Promise<Said | null>> {
   const none = async () => null; if (!/ActualText|FlateDecode/.test(latin(bytes))) return none; let doc: DocState; try { doc = await C.load(bytes); } catch { return none; } if ((doc.trailer as any).Encrypt) return none;
-  const fonts = new Map<any, Font>(), info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer), skia = by instanceof C.St && /Skia/.test(words(latin(by.b))); return async (page) => { try { const p: any = doc.get(doc.pages[page] as any), out: Out = { marks: [], text: [], fonts, quiet: 0 }; await marks(doc, await steps(doc, p), doc.get(p.Resources), out, 0); return { marks: out.marks.some((x) => x !== null) ? out.marks : null, text: out.text.join(""), skia }; } catch { return null; } };
+  const fonts = new Map<any, Font>(), info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer), skia = by instanceof C.St && /Skia/.test(words(latin(by.b))); return async (page) => { try { const p: any = doc.get(doc.pages[page] as any), out: Out = { marks: [], rooms: [], rims: [], text: [], fonts, quiet: 0 }; await marks(doc, await steps(doc, p), doc.get(p.Resources), out, 0); return { rooms: out.rooms, rims: out.rims, marks: out.marks.some((x) => x !== null) || out.rims!.some(Boolean) ? out.marks : null, text: out.text.join(""), skia }; } catch { return null; } };
 }
 const ACCENT: Record<string, string> = { "\u00b4": "\u0301", "`": "\u0300", "\u00a8": "\u0308", "\u02c6": "\u0302", "^": "\u0302", "\u02dc": "\u0303", "~": "\u0303", "\u02c7": "\u030c", "\u00b8": "\u0327", "\u02da": "\u030a", "\u00af": "\u0304", "\u02d8": "\u0306", "\u02dd": "\u030b", "\u02d9": "\u0307", "\u02db": "\u0328" };
 export function accented(L: any[]): any[] {
@@ -69,8 +71,13 @@ export function accented(L: any[]): any[] {
   }
   return L;
 }
+/** a letter cut off at the edge of an area and drawn again with the rest of it in the next one, as in files printed to PostScript: "TH", "HE" */
+function halved(I: any[]) {
+  let a: any = null; for (const b of I) { if (!b.str?.trim()) continue; const p = a; a = b; if (!p || p.fontName !== b.fontName || p.transform[1] || b.transform[1] || Math.abs(p.transform[5] - b.transform[5]) > .3) continue;
+    const z = Math.abs(b.transform[0]), c = [...p.str].at(-1)!, lap = p.transform[4] + p.width - b.transform[4]; if (c !== [...b.str][0] || !/[^\s\p{M}]/u.test(c) || lap < z * .15 || lap > z * 1.05 || (b.transform[4] - p.transform[4] < z * .1)) continue; p.str = p.str.slice(0, -c.length); p.width = b.transform[4] - p.transform[4]; }
+}
 /** the text pieces of a pdf.js page, with what the PDF says put in place of its glyphs */
-export async function content(page: any, said: Said | null) { const c = await put(page, said && said.marks); accented(c.items);
+export async function content(page: any, said: Said | null) { const c = await put(page, said && said.marks, said?.rooms, said?.rims); halved(c.items); accented(c.items);
   /* a marked space can come twice: without a width, and as pdf.js saw it */
   if (said) loosened(c.items, said.text); c.items = c.items.filter((i: any, n: number, L: any[]) => { if (!i.str || i.str.trim() || i.width) return true; let a = n - 1, z = n + 1; while (a >= 0 && !L[a].str) a--; while (z < L.length && !L[z].str) z++; /* spaces left over where a line wraps: one is enough */ if (!L[z] || Math.abs(L[z].transform[5] - i.transform[5]) > Math.abs(i.transform[3] || i.height || 8) * .7) { const more = L[a] && /[\s\u00a0]$/.test(L[a].str); i.str = more ? "" : " "; return !more || i.hasEOL; } return i.hasEOL || !((L[z] && /^[\s\u00a0]/.test(L[z].str) && L[z].width) || (L[a] && /[\s\u00a0]$/.test(L[a].str) && L[a].width)); });
   return said && KHMER.test(said.text) && /[ \u00a0]/.test(said.text) ? { ...c, items: spaced(c.items, said.text) } : c; }
@@ -127,19 +134,22 @@ export function wrapped(before: string, after: string) {
   if (/[។៕៖៘.!?,;:)\]»”]$/.test(before) || /[\d\u17e0-\u17e9%៛]$/.test(before) || /^[\d\u17e0-\u17e9៛([«“]/.test(after)) return true; if (typeof Intl === "undefined" || !Intl.Segmenter) return false;
   words1 ||= new Intl.Segmenter("km", { granularity: "word" }); /* Chrome wraps only between words: where the two would read as one, a space stood between them */ const tail = /[^\s\u200b]*$/.exec(before)![0], head = /^[^\s\u200b]*/.exec(after)![0]; if (KHMER.test(tail.slice(-1)) && KHMER.test(head.charAt(0)) && ![...words1.segment(tail + head)].some((q) => q.index === tail.length)) return true; const count = (s: string) => [...words1!.segment(s)].filter((q) => q.isWordLike).length, a = before.split(/\s+/).slice(-3), b = after.split(/\s+/).slice(0, 3), near = [...a.slice(0, -1), ...b.slice(1)].filter((s) => KHMER.test(s)); return near.length > 1 && [...near, a[a.length - 1], b[0]].every((s) => count(s) < 3) && near.reduce((n, s) => n + count(s), 0) / near.length < 1.6;
 }
-async function put(page: any, said: Mark[] | null) {
+async function put(page: any, said: Mark[] | null, rooms: (Room | null)[] = [], rims: boolean[] = []) {
   const c = await page.getTextContent({ includeMarkedContent: true }), begins = c.items.filter((i: any) => /^begin/.test(i.type || "")).length; if (!said || said.length !== begins) return c;
-  const items: any[] = []; let n = 0, last: any = null, bare: any = null; /* a mark that ends with a space, and then the space itself */ const e_ = (g: any[]) => g[g.length - 1].str, drawn = (i: any) => { if (!bare || !i.str) return; if (/^[\s\u00a0]/.test(i.str) && i.width) bare.str = bare.str.trimEnd(); bare = null; }, open: { say: Mark; got: any[] }[] = [], inside = () => open.find((o) => o.say !== null);
+  const items: any[] = []; let n = 0, last: any = null, bare: any = null, /* how wide pdf.js saw the last piece, when it was made wider */ room = -1, /* its width is the one on the page */ sure = false, hole: any = null; /* a mark that ends with a space, and then the space itself */ const e_ = (g: any[]) => g[g.length - 1].str, /* a space whose place lies within the piece before: it stands behind it, or it is none when the next letter starts right there */ after = (i: any) => {
+      if (!last?.str || !i.str || i.transform[1] || Math.abs(last.transform[5] - i.transform[5]) >= 1) { hole = null; return; } const z = Math.abs(i.transform[3]), x = i.transform[4], end = last.transform[4] + last.width;
+      if (i.str.trim()) { if (hole && x < hole.transform[4] + z * .1) hole.str = ""; hole = null; return; }
+      if (sure && x > last.transform[4] && (x < end - z * .05 || (i.width < z * .1 && x < end + z * .05))) { i.width = Math.min(i.width, z * .35); i.transform = [...i.transform.slice(0, 4), end, i.transform[5]]; hole = i; } }, drawn = (i: any) => { after(i); /* and a piece ends where the next begins */ if (room >= 0 && i.str?.trim()) { const d = i.transform[4] - last.transform[4]; if (Math.abs(i.transform[5] - last.transform[5]) < 1 && d > Math.abs(i.transform[3]) * .3 && d < last.width) last.width = Math.max(room, d); room = -1; } if (!bare || !i.str) return; if (/^[\s\u00a0]/.test(i.str) && i.width) bare.str = bare.str.trimEnd(); bare = null; }, open: { say: Mark; got: any[]; room?: Room | null; rim?: boolean }[] = [], inside = () => open.find((o) => o.say !== null);
   for (const i of c.items) {
-    if (/^begin/.test(i.type || "")) { const say = said[n++]; open.push({ say: inside() ? null : say, got: [] }); items.push(i); continue; }
+    if (/^begin/.test(i.type || "")) { const room = rooms[n], rim = rims[n], say = said[n++]; open.push({ say: inside() ? null : say, got: [], room, rim: rim || open.some((o) => o.rim) }); items.push(i); continue; }
     if (i.type) {
-      const o = open.pop(); if (o && o.say) { const g = o.got.filter((x) => x.str); while (g.length > 1 && !g[0].str.trim() && !/^\s/.test(o.say)) { drawn(g[0]); items.push(g.shift()); }
+      const o = open.pop(); if (o && o.say) { const g = o.got.filter((x) => x.str); /* a letter that pdf.js took for a space */ if (o.room?.SBLead) while (g.length > 1 && !g[0].str.trim()) g.shift(); while (g.length > 1 && !g[0].str.trim() && !/^\s/.test(o.say)) { drawn(g[0]); items.push(g.shift()); }
         /* the letter of a label ("គ.") that pdf.js drops belongs to the dot after it, not to the line before */ const next = !g.length && /^\S{1,3}\s*$/.test(o.say) && c.items.slice(c.items.indexOf(i) + 1).find((x: any) => x.str?.trim()), z = next ? Math.abs(next.transform[3]) : 0, lead = next && /^\s*[.)]/.test(next.str) && (!last || Math.abs(last.transform[5] - next.transform[5]) > z * .6) ? z * (KHMER.test(o.say) ? 1 : .5) : 0;
         if (lead) { const one = { ...next, str: o.say, width: lead, hasEOL: false, transform: [...next.transform.slice(0, 4), next.transform[4] - lead, next.transform[5]] }; drawn(one); items.push(one); last = one; items.push(i); continue; }
-        const a = g[0] || last; if (a) { const e = g[g.length - 1], t = g.length ? a.transform : [...a.transform.slice(0, 4), a.transform[4] + a.width, a.transform[5]], face = a.str?.trim() ? a : /* a space in front may be in another font */ g.find((x) => x.str.trim()) || a, one = { ...a, fontName: face.fontName, str: o.say, transform: /* and of another size, as behind the small number of a footnote */ face !== a && !a.str?.trim() && !face.transform[1] && !t[1] ? [...face.transform.slice(0, 4), t[4], face.transform[5]] : t, width: g.length ? Math.max(a.width, e.transform[4] + e.width - a.transform[4]) : 0 }; drawn(one); items.push(one); last = one; bare = g.length > 0 && /\S\s$/.test(o.say) && !/\s$/.test(e_(g)) ? one : null; } }
+        const a = g[0] || last; if (a) { const e = g[g.length - 1], t = g.length ? a.transform : [...a.transform.slice(0, 4), a.transform[4] + a.width, a.transform[5]], face = a.str?.trim() ? a : /* a space in front may be in another font */ g.find((x) => x.str.trim()) || a, one = { ...a, fontName: face.fontName, str: o.say, transform: /* and of another size, as behind the small number of a footnote */ face !== a && !a.str?.trim() && !face.transform[1] && !t[1] ? [...face.transform.slice(0, 4), t[4], face.transform[5]] : t, width: g.length ? Math.max(a.width, e.transform[4] + e.width - a.transform[4]) : 0 }; let grew = -1; if (o.room && !one.transform[1] && g.length) { const em = Math.abs(one.transform[0]), { SBWide, SBLead, SBLag } = o.room; if (SBLead && a.str.trim()) { one.transform = [...one.transform.slice(0, 4), one.transform[4] - SBLead * em, one.transform[5]]; one.width += SBLead * em; } if (SBLag) one.transform = [...one.transform.slice(0, 4), one.transform[4] + SBLag * em, one.transform[5]]; const real = SBWide * em; if (SBLag && real > 0 && real < one.width) one.width = real; /* a start that lies within the piece before, and an end that is right */ const extra = one.width - real; if (!SBLag && real > 0 && extra > em * .3 && last?.str?.trim() && Math.abs(last.transform[5] - one.transform[5]) < 1 && one.transform[4] > last.transform[4] && last.transform[4] + last.width - one.transform[4] > em * .3) { one.transform = [...one.transform.slice(0, 4), one.transform[4] + extra, one.transform[5]]; one.width = real; } if (real > one.width && real - one.width < one.str.length * em * 1.2) { grew = one.width; one.width = real; } } drawn(one); items.push(one); last = one; room = grew; sure = !!o.room?.SBWide && !one.transform[1]; bare = g.length > 0 && /\S\s$/.test(o.say) && !/\s$/.test(e_(g)) ? one : null; } }
       items.push(i); continue;
     }
-    const o = inside(); if (o) o.got.push(i); else { drawn(i); items.push(i); if (i.str) last = i; }
+    if (i.str && open.some((q) => q.rim)) i.rim = true; const o = inside(); if (o) o.got.push(i); else { drawn(i); items.push(i); if (i.str && i !== hole) { last = i; sure = false; } }
   }
-  return { ...c, items };
+  /* nobody sees what lies beside the page, as the next page of a layout. pdf.js leaves out its letters, but not its signs */ const [x0, y0, x1, y1]: number[] = page.view || [-1e9, -1e9, 1e9, 1e9], beside = (i: any) => i.str && i.transform && (i.transform[4] > x1 + 1 || i.transform[5] > y1 + 1 || i.transform[5] < y0 - Math.abs(i.transform[3]) || (!i.transform[1] && i.transform[4] + i.width < x0 - 1)); return { ...c, items: items.filter((i) => !beside(i)) };
 }

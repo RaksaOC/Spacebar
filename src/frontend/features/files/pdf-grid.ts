@@ -2,7 +2,7 @@ import type { Block, Run } from "./pdf-tools.ts";
 import type { Ink } from "./pdf-look.ts";
 
 interface Area { i: number; j: number; tall: number; wide: number; R: Run[]; V?: number[] }
-interface Net { X: number[]; Y: number[]; areas: Area[]; loose?: boolean; open?: boolean; rims?: string[][]; at: (x: number, y: number) => Area | undefined }
+interface Net { X: number[]; Y: number[]; areas: Area[]; loose?: boolean; open?: boolean; rims?: string[][]; /** the lines round each cell, when some are not there */ sides?: string[][]; at: (x: number, y: number) => Area | undefined }
 type Joined = Pick<Block, "cells" | "spans" | "tall" | "bands" | "cols" | "ruled" | "open" | "laned" | "rims"> & { rows: string[][] };
 
 const pieces = (ink: Ink) => ink.said.flatMap((e) => (e.parts ? e.parts.map((q) => ({ ...e, ...q })) : [e]));
@@ -18,6 +18,10 @@ function wall(ink: Ink, x: number, y: number) {
 
 export function netIn(ink: Ink, x0: number, x1: number, t: number, b: number): Net | null {
   const U = ink.ups.filter((u) => u.x > x0 - 3 && u.x < x1 + 3 && Math.min(b, u.y + u.h) - Math.max(t, u.y) > 4), X = apart(U.map((u) => u.x), 3), flat = ink.flat.filter((f) => f.y > t - 3 && f.y < b + 3 && f.x < x1 + 3 && f.x + f.w > x0 - 3);
+  /* a coloured row, such as a heading, ends without a line: the edge of its colour, over the whole width, is one */
+  const tint = ink.fills.filter((f) => f.h > 6 && f.h < (b - t) * .6 && f.w > 6 && f.x < x1 - 3 && f.x + f.w > x0 + 3 && f.y > t - 4 && f.y + f.h < b + 4 && !/^#f{6}$/i.test(f.c)), rim: typeof flat = []; for (const y of apart(tint.flatMap((f) => [f.y, f.y + f.h]), 2)) {
+    if (y < t + 6 || y > b - 6 || flat.some((f) => Math.abs(f.y - y) <= 4) || rim.some((f) => Math.abs(f.y - y) <= 6)) continue; let to = x0 + 3; for (const f of tint.filter((f) => Math.abs(f.y - y) < 2 || Math.abs(f.y + f.h - y) < 2).sort((p, q) => p.x - q.x)) if (f.x <= to + 3) to = Math.max(to, f.x + f.w); if (to > x1 - 4) rim.push({ x: x0, y, w: x1 - x0 }); }
+  flat.push(...rim);
   const over = (y: number, j: number) => [.1, .3, .5, .7, .9].every((k) => { const x = X[j] + (X[j + 1] - X[j]) * k; return flat.some((f) => Math.abs(f.y - y) <= 3 && f.x <= x && f.x + f.w >= x); });
   const w = X.length - 1, Y = apart(flat.map((f) => f.y), 3).filter((y) => X.slice(1).some((_, j) => over(y, j))), n = Y.length - 1;
   if (w < 2 || n < 2 || w > 40 || n > 400) return null; for (const y of [Y[0], Y[n]]) if (!X.slice(1).every((_, j) => over(y, j))) return null;
@@ -33,11 +37,17 @@ export function netIn(ink: Ink, x0: number, x1: number, t: number, b: number): N
   return { X, Y, areas, at: (x, y) => { const i = Y.findIndex((v, k) => k < n && y >= v && y < Y[k + 1]), j = X.findIndex((v, k) => k < w && x >= v - 1 && x < X[k + 1] - 1); return i < 0 || j < 0 ? undefined : map[i][j]; } };
 }
 
+/** a table that runs on over the end of a page: its first or last row there has no line above or below it, only its sides */
+function carried(ink: Ink, N: Net, x0: number, x1: number, t: number, b: number): Net | null {
+  const reach = (y: number) => N.X.every((x) => { const w = ink.ups.filter((u) => Math.abs(u.x - x) <= 3); return w.some((u) => Math.abs(u.y - y) < 4 || Math.abs(u.y + u.h - y) < 4); }), text = (p: number, q: number) => ink.said.some((e) => e.s.trim() && !e.hid && e.x > x0 - 2 && e.x < x1 && e.y - e.z * .3 > p && e.y - e.z * .3 < q);
+  const more = [[t, N.Y[0]], [N.Y[N.Y.length - 1], b]].flatMap(([p, q], i) => (q - p > 9 && reach(i ? q : p) && text(p, q) ? [{ x: x0, y: i ? q : p, w: x1 - x0 }] : [])); if (!more.length) return null;
+  return netIn({ ...ink, flat: [...ink.flat, ...more] }, x0, x1, t, b);
+}
 export function net(ink: Ink, r: { x: number; x2: number; y: number; z: number }, page: { w: number; h: number }, plain?: boolean): Net | null {
   const y = r.y - r.z * .3, X = apart(ink.ups.filter((u) => u.y <= y && u.y + u.h >= y).map((u) => u.x), 3); if (X.length < 2) return null;
   for (const x0 of X.filter((x) => x <= r.x + 2)) for (const x1 of X.filter((x) => x >= r.x2 - 2).reverse()) {
     const a = wall(ink, x0, y), b = wall(ink, x1, y); if (!a || !b || Math.abs(a.t - b.t) > 4 || Math.abs(a.b - b.b) > 4 || (x1 - x0 > page.w * .85 && a.b - a.t > page.h * .85)) continue;
-    const N = netIn(ink, x0, x1, a.t, a.b); if (N) return plain || N.areas.some((q) => q.tall > 1) ? N : null;
+    const N0 = netIn(ink, x0, x1, a.t, a.b), N = (N0 && carried(ink, N0, x0, x1, a.t, a.b)) || N0; if (N) return plain || N.areas.some((q) => q.tall > 1) ? N : null;
   }
   return null;
 }
@@ -63,6 +73,18 @@ export function belts(ink: Ink, r: { x: number; x2: number; y: number; z: number
   return null;
 }
 
+/** a table with lines between its columns and rows, but none at its left and right side */
+export function bays(ink: Ink, r: { x: number; x2: number; y: number; z: number }): Net | null {
+  const y = r.y - r.z * .3, rows: { y: number; a: number; b: number; c?: string }[] = []; for (const f of [...ink.flat].sort((p, q) => p.x - q.x)) { const e = rows.findLast((q) => Math.abs(q.y - f.y) < 1.5 && f.x <= q.b + 3 && f.x + f.w >= q.a - 3); if (e) e.b = Math.max(e.b, f.x + f.w); else rows.push({ y: f.y, a: f.x, b: f.x + f.w, c: f.c }); }
+  for (const f of rows.filter((q) => q.a <= r.x + 2 && q.b >= r.x2 - 2 && q.y < y).sort((p, q) => q.y - p.y).slice(0, 4)) {
+    const all = rows.filter((q) => Math.abs(q.a - f.a) < 3 && Math.abs(q.b - f.b) < 3).sort((p, q) => p.y - q.y).filter((q, i, L) => !i || q.y - L[i - 1].y > 3), k = all.findIndex((q) => Math.abs(q.y - f.y) <= 3), post = (i: number) => ink.ups.some((u) => u.x > f.a + 6 && u.x < f.b - 6 && wall(ink, u.x, (all[i].y + all[i + 1].y) / 2) && u.y < all[i].y + 4 && u.y + u.h > all[i + 1].y - 4);
+    let a = k, b = k; while (b + 1 < all.length && post(b)) b++; while (a > 0 && post(a - 1)) a--; if (b - a < 2 || y > all[b].y) continue; const t = all[a].y, low = all[b].y;
+    if (ink.ups.some((u) => (Math.abs(u.x - f.a) <= 4 || Math.abs(u.x - f.b) <= 4) && Math.min(low, u.y + u.h) - Math.max(t, u.y) > 4)) continue;
+    const N = netIn({ ...ink, ups: [...ink.ups, { x: f.a, y: t, h: low - t }, { x: f.b, y: t, h: low - t }] }, f.a, f.b, t, low); if (!N) continue; const w = N.X.length - 1, hue = (c?: string) => (/^#[\da-f]{6}$/i.test(c || "") ? c!.slice(1).toUpperCase() : ""), c0 = hue(f.c);
+    const sides = N.Y.slice(1).map(() => Array(w).fill("")); for (const q of N.areas) for (let i = q.i; i < q.i + q.tall; i++) sides[i][q.j] = (i === q.i ? "t" + c0 : "") + (i === q.i + q.tall - 1 ? "b" + c0 : "") + (q.j ? "l" + c0 : "") + (q.j + q.wide < w ? "r" + c0 : ""); return { ...N, sides };
+  }
+  return null;
+}
 /** two coloured cells side by side without any lines, one taller than the other: a heading band with a box of text beside it. What stands under the short one is in the table too */
 export function slabs(ink: Ink, r: { x: number; x2: number; y: number; z: number }): Net | null {
   const y = r.y - r.z * .3, F = ink.fills.filter((f) => f.w > r.z * 6 && f.h > r.z * 1.4), T = pieces(ink);
@@ -143,7 +165,7 @@ export function filled(N: Net, own: Run[][], alone: boolean): Joined | null {
   }
   const w = N.X.length - 1, blank = <T,>(v: () => T) => N.Y.slice(1).map(() => Array.from({ length: w }, v)), cells = blank<Run[]>(() => []), spans = blank(() => 0), tall = blank(() => 0), rows = blank(() => "");
   for (const a of N.areas) { cells[a.i][a.j] = a.R; rows[a.i][a.j] = said(a.R); tall[a.i][a.j] = a.tall; for (let k = a.i; k < a.i + a.tall; k++) spans[k][a.j] = a.wide; }
-  return { cells, spans, tall, rows, cols: N.X, ...(N.rims ? { ruled: false, laned: true, rims: N.rims } : { ruled: true, open: N.open }), bands: N.Y.slice(1).map((y, i) => ({ y: N.Y[i], h: y - N.Y[i] })) };
+  return { cells, spans, tall, rows, cols: N.X, ...(N.rims ? { ruled: false, laned: true, rims: N.rims } : { ruled: true, open: N.open, ...(N.sides ? { rims: N.sides } : {}) }), bands: N.Y.slice(1).map((y, i) => ({ y: N.Y[i], h: y - N.Y[i] })) };
 }
 
 export function stands(b: Block, i: number, j: number) {

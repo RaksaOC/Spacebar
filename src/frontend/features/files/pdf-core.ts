@@ -195,6 +195,34 @@ export async function level(b: Uint8Array) {
   }
   return turned ? await save(doc) : b;
 }
+/** a copy whose pages have their paper back: they were cut off right beside the text, and Word needs margins */
+export async function roomy(b: Uint8Array) {
+  const doc = await load(b), PAPER = [[612, 792], [595.3, 841.9]]; let any = false;
+  for (const ref of doc.pages) {
+    const { box: [u, v, w, h], media: [x, y, W, H] } = size(doc, ref as any), p: any = doc.get(ref as any); if (W < w + 40 || H < h + 40 || !PAPER.some(([a, c]) => (Math.abs(W - a) < 3 && Math.abs(H - c) < 3) || (Math.abs(W - c) < 3 && Math.abs(H - a) < 3))) continue;
+    /* what was cut off stays away: it may be a name or a path nobody was to see */ const text = (t: string) => doc.add(new Sm({} as any, bytesOf(t))), old = [].concat(p.Contents instanceof Rf && Array.isArray(doc.get(p.Contents)) ? doc.get(p.Contents) as any : p.Contents || []); p.Contents = [text(`q ${[u, v, w, h].map((n) => +n.toFixed(3)).join(" ")} re W n\n`), ...old, text("\nQ\n")];
+    any = true; p.MediaBox = [x, y, x + W, y + H]; for (const k of ["CropBox", "TrimBox", "BleedBox", "ArtBox"]) delete p[k];
+  }
+  return any ? await save(doc) : b;
+}
+/** a copy in which letters drawn in two halves are whole: some programs cut a letter where two coloured tiles meet and draw it once in each of them, which reads as two letters. The same bytes when there are none */
+export async function whole(b: Uint8Array) {
+  const doc = await load(b), N = "(-?\\d*\\.?\\d+(?:e-?\\d+)?)", piece = new RegExp(`\\bq\\s+${N} ${N} ${N} ${N} re\\s+W\\*? n\\s+BT\\s((?:(?!\\bET\\b|\\bBDC\\b|\\bBMC\\b|\\bEMC\\b)[^])*?)\\bET\\s+Q\\b`, "g"), place = new RegExp(`${N} ${N} Tm\\b`); let any = false;
+  for (const ref of doc.pages) {
+    const p: any = doc.get(ref as any), had: any[] = p.Contents instanceof Rf && Array.isArray(doc.get(p.Contents)) ? doc.get(p.Contents) as any : [].concat(p.Contents || []), L: Uint8Array[] = []; for (const c of had) { const s = await open(doc, doc.get(c) as any).catch(() => null); if (!s) { L.length = 0; break; } L.push(s, bytesOf("\n")); } if (!L.length) continue;
+    let code = ""; const all = join(L); for (let i = 0; i < all.length; i += 32768) code += String.fromCharCode(...all.subarray(i, i + 32768)); if (!/ re\s+W\*? n\s+BT\s/.test(code)) continue;
+    const cut: { from: number; to: number; s: string }[] = []; let last: { s: string; x: number; y: number; box: number[]; m: RegExpMatchArray } | null = null;
+    for (const m of code.matchAll(piece)) {
+      const box = m.slice(1, 5).map(Number), T = place.exec(m[5]), s = [...m[5].matchAll(/(\((?:\\[^]|[^\\)])*\)|<[^>]*>|\[[^\]]*\])\s*T[jJ]/g)].map((q) => q[1]).join(""); if (!T || !s || /^[\s()[\]]*$/.test(s)) { last = null; continue; } const x = +T[1], y = +T[2], a = last?.box;
+      if (last && a && last.s === s && Math.abs(last.x - x) < 1 && Math.abs(last.y - y) < 1 && Math.abs(a[0] - box[0]) + Math.abs(a[1] - box[1]) > 1 && (Math.abs(a[0] + a[2] - box[0]) < 1 || Math.abs(box[0] + box[2] - a[0]) < 1 || Math.abs(a[1] + a[3] - box[1]) < 1 || Math.abs(box[1] + box[3] - a[1]) < 1)) {
+        const l = Math.min(a[0], box[0]), t = Math.min(a[1], box[1]), all2 = [l, t, Math.max(a[0] + a[2], box[0] + box[2]) - l, Math.max(a[1] + a[3], box[1] + box[3]) - t], at = last.m.index!; cut.push({ from: at, to: at + last.m[0].indexOf(" re"), s: `q ${all2.map((v) => +v.toFixed(3)).join(" ")}` }, { from: m.index!, to: m.index! + m[0].length, s: "" }); last = null; continue;
+      }
+      last = { s, x, y, box, m };
+    }
+    if (!cut.length) continue; let out = "", i = 0; for (const c of cut) { out += code.slice(i, c.from) + c.s; i = c.to; } p.Contents = [doc.add(new Sm({} as any, bytesOf(out + code.slice(i))))]; any = true;
+  }
+  return any ? await save(doc) : b;
+}
 /** a copy in which what lies on a page (filled-in fields of a form, typed boxes, stamps, drawn lines) is part of the page; the same bytes when there is nothing like that. on: the pages (from 1) where something is written or drawn that way, which keep their look */
 export async function settle(b: Uint8Array): Promise<{ b: Uint8Array; on: Set<number> }> {
   const on = new Set<number>(), doc = await load(b), list = (a: any): any[] => { const L = doc.get(a) as any; return Array.isArray(L) ? L : []; }, nums = (a: any, n: number): number[] | null => { const L = list(a).map((x) => doc.get(x) as any); return L.length === n && L.every((x) => typeof x === "number") ? L : null; }, f = (v: number) => +v.toFixed(4), form: any = doc.get((doc.root as any)?.AcroForm), shared: any = form && doc.get(form.DR); let any = 0;
@@ -266,4 +294,14 @@ async function locks(password: string) {
   const rnd = (n: number) => crypto.getRandomValues(new Uint8Array(n)), none = new Uint8Array(0), pw = enc.encode(password.normalize("NFKC")).subarray(0, 127), file = rnd(32), zero = new Uint8Array(16), own = rnd(24), us = rnd(16), os = rnd(16), op = enc.encode(String.fromCharCode(...own.map((x) => 33 + x % 90)));
   const U = join([await hash(pw, us.subarray(0, 8), none), us]), UE = await aes(await hash(pw, us.subarray(8), none), zero, file, true), O = join([await hash(op, os.subarray(0, 8), U), os]), OE = await aes(await hash(op, os.subarray(8), U), zero, file, true), P = -4, pm = new Uint8Array(16); pm.set([P & 255, (P >> 8) & 255, (P >> 16) & 255, (P >> 24) & 255, 255, 255, 255, 255, 84, 97, 100, 98]); pm.set(rnd(4), 12);
   return { lock: async (b: Uint8Array) => { const iv = rnd(16); return join([iv, await aes(file, iv, b)]); }, dict: { Filter: nm("Standard"), V: 5, R: 6, Length: 256, P, U: new St(U), O: new St(O), UE: new St(UE), OE: new St(OE), Perms: new St(await aes(file, zero, pm, true)), CF: { StdCF: { CFM: nm("AESV3"), AuthEvent: nm("DocOpen"), Length: 32 } }, StmF: nm("StdCF"), StrF: nm("StdCF") } };
+}
+/** pdf.js draws a page in steps and waits for the screen between them, and a browser gives a tab that nobody looks at no screen: the work would stand still until they come back. The steps of this page go on by themselves */
+export function awake<T>(page: T): T {
+  const p = page as any; if (p.awake) return page; p.awake = true; const render = p.render.bind(p);
+  p.render = (o: unknown) => {
+    const task = render(o), own = task._internalRenderTask; if (!own) return task; own._useRequestAnimationFrame = false;
+    const ch = new MessageChannel(); let go: (() => void) | null = null; ch.port1.onmessage = () => { const f = go; go = null; f?.(); };
+    task.onContinue = (next: () => void) => { go = next; ch.port2.postMessage(0); }; const end = () => ch.port1.close(); task.promise.then(end, end); return task;
+  };
+  return page;
 }
