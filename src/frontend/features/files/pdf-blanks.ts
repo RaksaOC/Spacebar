@@ -1,12 +1,13 @@
 /* Lines to write on. A PDF only draws them: behind "Name:", under a question, above a signature. In Word they become rows of underscores (or dots) as wide as the drawn line,
    so an exam or a form can still be filled in, by hand or on the computer. */
+import { natural } from "./pdf-look.js";
 import type { Ink } from "./pdf-look.js";
 import type { Run } from "./pdf-tools.js";
 
 /** a line to write on; z: the size of the text it belongs to; y: where that text stands */
-export interface Blank { x: number; y: number; w: number; z: number; c?: string; dots?: boolean; /** a box to tick: the sign for it */ s?: string }
-/** a small square or ring; full: filled with a colour */
-export interface Tick { x: number; y: number; w: number; round: boolean; full: boolean; c: string }
+export interface Blank { x: number; y: number; w: number; z: number; c?: string; dots?: boolean; /** a box to tick: the sign for it */ s?: string; /** how many boxes side by side */ n?: number }
+/** a drawn box or ring; full: filled with a colour */
+export interface Tick { x: number; y: number; w: number; h: number; round: boolean; full: boolean; c: string }
 type Line = { x: number; y: number; w: number; c?: string; dots?: boolean };
 type Word = { a: number; b: number; y: number; z: number };
 
@@ -15,7 +16,7 @@ const words = (ink: Ink): Word[] => ink.said.filter((e) => e.s.trim() && Math.ab
 /** rows of small dots or dashes are one dotted line */
 function dotted(ink: Ink): Line[] {
   const D = ink.art.filter((a) => a.k === "plain" && a.h < 1.6 && a.w < 8).map((a) => ({ x: a.x, y: a.y + a.h / 2, w: a.w })).sort((p, q) => Math.abs(p.y - q.y) > .4 ? p.y - q.y : p.x - q.x), O: Line[] = []; let n = 0, last: Line | null = null;
-  const shut = () => { if (last && n > 11 && last.w > 24) O.push(last); last = null; n = 0; };
+  const shut = () => { if (last && n > 11 && last.w > 14) O.push(last); last = null; n = 0; };
   for (const d of D) { if (last && Math.abs(last.y - d.y) < .5 && d.x - last.x - last.w > -1 && d.x - last.x - last.w < 5) { last.w = Math.max(last.w, d.x + d.w - last.x); n++; } else { shut(); last = { ...d, c: "#000000", dots: true }; n = 1; } } shut(); return O;
 }
 
@@ -46,7 +47,7 @@ export function blanksOf(ink: Ink, width: number): { row: Blank[]; own: Blank[] 
 
 /** squares and rings beside a text, empty or ticked. Squares side by side are for the letters of a number, one in each: they stay as they are */
 function boxes(ink: Ink, W: Word[]): Blank[] {
-  const O: Blank[] = [], T = ink.ticks.filter((t, i, A) => A.findIndex((q) => Math.abs(q.x - t.x) < 1 && Math.abs(q.y - t.y) < 1 && Math.abs(q.w - t.w) < 2) === i), within = (a: { x: number; y: number; w: number }, t: Tick) => a.x > t.x + .4 && a.y > t.y + .4 && a.x + a.w < t.x + t.w - .4 && a.y < t.y + t.w;
+  const O: Blank[] = [], T = ink.ticks.filter((t) => t.w < 17 && Math.abs(t.w - t.h) < 1.2).filter((t, i, A) => A.findIndex((q) => Math.abs(q.x - t.x) < 1 && Math.abs(q.y - t.y) < 1 && Math.abs(q.w - t.w) < 2) === i), within = (a: { x: number; y: number; w: number }, t: Tick) => a.x > t.x + .4 && a.y > t.y + .4 && a.x + a.w < t.x + t.w - .4 && a.y < t.y + t.w;
   for (const t of T) {
     if (T.some((q) => q !== t && Math.abs(q.y - t.y) < 2 && Math.abs(q.x - t.x) < t.w + 1.5 && Math.abs(q.w - t.w) < 2) || T.some((q) => within(t, q)) || W.some((e) => e.a < t.x + t.w - 1 && e.b > t.x + 1 && e.y > t.y && e.y < t.y + t.w + 2)) continue;
     const on = ink.art.some((a) => a.k !== "img" && a.w > t.w * .25 && a.w < t.w * .9 && a.h > t.w * .2 && within(a, t)); if (t.full && !on) continue;
@@ -54,11 +55,29 @@ function boxes(ink: Ink, W: Word[]): Blank[] {
     if (t.full) for (const L of [ink.fills, ink.bars]) for (let i = L.length - 1; i >= 0; i--) if (Math.abs(L[i].x - t.x) < 2 && Math.abs(L[i].y - t.y) < 2 && Math.abs(L[i].w - t.w) < 3) L.splice(i, 1);
     O.push({ x: t.x, y: e.y, w: t.w, z: e.z, s: t.round ? (on ? "\u25c9" : "\u25cb") : on ? "\u2611" : "\u2610" });
   }
+  return [...O, ...letterboxes(ink, W)];
+}
+
+/** boxes side by side after a text, one for each letter or digit, with nothing in them yet */
+function letterboxes(ink: Ink, W: Word[]): Blank[] {
+  const O: Blank[] = [], T = ink.ticks.filter((t, i, A) => !t.full && !t.round && t.w > 8 && t.w < 30 && t.h > 8 && t.h < 32 && A.findIndex((q) => Math.abs(q.x - t.x) < 1 && Math.abs(q.y - t.y) < 1 && Math.abs(q.w - t.w) < 2) === i).sort((p, q) => Math.abs(p.y - q.y) > 1 ? p.y - q.y : p.x - q.x);
+  for (let i = 0; i < T.length;) {
+    let k = i + 1; while (k < T.length && Math.abs(T[k].y - T[i].y) < 1 && Math.abs(T[k].w - T[i].w) < 1.5 && Math.abs(T[k].h - T[i].h) < 1.5 && T[k].x - T[k - 1].x - T[k - 1].w < 6) k++;
+    const G = T.slice(i, k), a = G[0].x, b = G[G.length - 1].x + G[0].w, t = G[0]; i = k; if (G.length < 2 || W.some((e) => e.a < b - 1 && e.b > a + 1 && e.y > t.y && e.y < t.y + t.h + 2) || T.some((q) => !G.includes(q) && q.x < b && q.x + q.w > a && Math.abs(q.y - t.y) < t.h + 1.5)) continue;
+    const e = W.filter((e) => e.y > t.y + t.h * .4 && e.y < t.y + t.h + 2 && e.b < a + 2 && a - e.b < 60).sort((p, q) => q.b - p.b)[0]; if (e) O.push({ x: a, y: e.y, w: b - a, z: Math.min(t.h * 1.1, e.z * 1.5), s: "\u2610", n: G.length });
+  }
   return O;
+}
+
+/** empty frames beside the text, as for a photo: each as a picture to lie under the text */
+export function framesOf(ink: Ink): { x: number; y: number; w: number; h: number; src: string }[] {
+  const W = words(ink), T = ink.ticks.filter((t, i, A) => !t.full && !t.round && t.w > 45 && t.h > 40 && A.findIndex((q) => Math.abs(q.x - t.x) < 2 && Math.abs(q.y - t.y) < 2 && Math.abs(q.w - t.w) < 4) === i), on = (t: Tick, x: number, y: number) => x > t.x + 1 && x < t.x + t.w - 1 && y > t.y + 1 && y < t.y + t.h - 1;
+  return T.filter((t) => { const own = W.filter((e) => on(t, (e.a + e.b) / 2, e.y - 2)); return new Set(own.map((e) => Math.round(e.y / 3))).size < 4 && W.some((e) => !own.includes(e) && e.y > t.y && e.y < t.y + t.h && (e.b < t.x + 2 || e.a > t.x + t.w - 2)) && !ink.art.some((a) => on(t, a.x + a.w / 2, a.y + a.h / 2) && a.w < t.w - 3) && !T.some((q) => q !== t && q.x < t.x + t.w + 2 && q.x + q.w > t.x - 2 && q.y < t.y + t.h + 2 && q.y + q.h > t.y - 2) && !(ink.figs || []).some((f) => on({ ...t, x: f.x, y: f.y, w: f.w, h: f.h }, t.x + t.w / 2, t.y + t.h / 2)); }).map((t) => { const c = document.createElement("canvas"), g = c.getContext("2d")!; c.width = Math.round((t.w + 1) * 3); c.height = Math.round((t.h + 1) * 3); g.strokeStyle = t.c; g.lineWidth = 2; g.strokeRect(1.5, 1.5, c.width - 3, c.height - 3); return { x: t.x, y: t.y, w: t.w + 1, h: t.h + 1, src: c.toDataURL("image/png") }; });
 }
 
 /** the text of a line to write on: as many signs as it is wide, and the rest as room between them */
 export function written(b: Blank, z = b.z): Run {
+  if (b.n) { const r = { x: b.x, y: b.y, w: b.w, z: b.z, s: b.s!.repeat(b.n), b: false, i: false, m: false, u: false, k: false, f: "Segoe UI Symbol", blank: true }, w = natural([r]); return { ...r, ...(w != null ? { snug: Math.round((w - b.w) / b.n * 20) / 20 } : {}) }; }
   if (b.s) return { x: b.x, y: b.y, w: b.w, z, s: b.s, b: false, i: false, m: false, u: false, k: false, f: "Segoe UI Symbol", blank: true };
   const one = Math.round(z * 2) / 2 * (b.dots ? .25 : .5), n = Math.max(3, Math.floor(b.w / one)); return { x: b.x, y: b.y, w: b.w, z, s: (b.dots ? "." : "_").repeat(n), b: false, i: false, m: false, u: false, k: false, f: "Times New Roman", c: b.c, snug: -Math.floor(Math.max(0, b.w - n * one) / n * 20) / 20, blank: true };
 }
