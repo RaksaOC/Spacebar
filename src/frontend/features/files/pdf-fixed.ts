@@ -94,7 +94,7 @@ function loose(T: Run[], ink: Ink, x: number, x2: number, y: number) {
 }
 function fits(R: Run[], width: number) {
   const K = R.filter((r) => /[\u1780-\u17ff]/.test(r.s) && r.f && !/^Khmer (OS|UI)/.test(r.f)); if (!K.length && width >= 30 && R.some((r) => r.old && /[\u1780-\u17ff]/.test(r.s))) { /* an old font gets one of Khmer OS in its place, which can be wider */ const w = natural(R.map((r, i) => ({ ...r, s: i ? (r.pre ? " " : "") + r.s : r.s.trimStart() }))); return w != null && w > width * 1.02 ? Math.max(.85, width / w) : 1; } if (!K.length || width < 30) return 1; pen ||= document.createElement("canvas").getContext("2d")!; const wide = (f: string, r: Run) => { pen!.font = `${r.b ? "bold " : ""}100px ${f}`; return pen!.measureText(r.s).width * r.z / 100; };
-  let own = 0, other = 0; for (const r of K) { const a = wide(`"${r.f}","Leelawadee UI"`, r), b = wide('"Leelawadee UI"', r); if (Math.abs(a - b) > .5 && !/^Noto Sans Khmer/.test(r.f!)) return 1; own += r.w; other += b; } return own > 0 ? Math.max(.75, Math.min(1, own / other)) : 1;
+  let own = 0, other = 0; for (const r of K) { const old = /^(moul|muol|angkor|kh(mer)? ?m(uo|ou)l)\b/i.test(r.f!) ? '"Khmer OS Muol Light","Leelawadee UI"' : '"Leelawadee UI"', a = wide(`"${r.f}",${old}`, r), b = wide(old, r); if (Math.abs(a - b) > .5 && !/^Noto Sans Khmer/.test(r.f!)) return 1; own += r.w; other += b; } return own > 0 ? Math.max(.75, Math.min(1, own / other)) : 1;
 }
 const apart = (r: Run): Run[] => (/^\s*[\d.]+( +[\d.]+)+\s*$/.test(r.s) ? [...r.s.matchAll(/\S+/g)].map((m) => ({ ...r, s: m[0], x: r.x + r.w * m.index / r.s.length, w: r.w * m[0].length / r.s.length, pre: undefined })) : [r]);
 function gridded(O: Fixed["boxes"], T: Piece[], w: number): Fixed["boxes"] {

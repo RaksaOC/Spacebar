@@ -1,4 +1,4 @@
-/* Old Khmer fonts, from before Unicode: Limon, Khek (Sangker, Bakheing, Kirirom, Ekreach, Kbach) and others put Khmer letters in the places of Latin ones, so
+/* Old Khmer fonts, from before Unicode: Limon, Khek (Sangker, Bakheing, Kirirom, Ekreach, Kbach), AksarJhar and others put Khmer letters in the places of Latin ones, so
    "CMgW" is drawn as ជំងឺ. This finds such fonts in a PDF, also when the PDF has lost their names, and says which Khmer letter each place stands for.
    pdf-khmer.ts then puts the letters in order. The tables were read from the drawn letters of the fonts themselves. */
 import type { DocState } from "./pdf-core.ts";
@@ -17,6 +17,8 @@ const TABLES: Record<string, { like: RegExp; big: number; of: Table }> = {
     §្ស ¨្រ ©្ង «ៃ ¬ុ ¯ឿ ²ឥ ´្យ µ្ម ¸្ភ º្ប ½្ឋ ¿ៀ Â្ល Ã្វ Ä្ថ Å្ខ Æ${FOOT} Éឬ Í្ច Î្ឈ Ï្ស Ð៖ Óឧ ×បៅ Ø្ជ ß៊ á៌ äឯ æ្ទ çួ èូ éី ë្ឌ ì្ធ í្អ î: ï្ញ ð្គ õ្ព ö្ណ ú្ហ û្ក ‘្ត ’់ ”៉`) },
   khek: { like: /bakheing|kirirom|ekreach|kbach|khek/i, big: 1, of: table(LETTERS, `zថ Zធ oឲ្យ [ៀ {ៀ ]ឿ }ឿ R្រ S្ស V្វ Jពា "៉ &័ '់ (៌ )៊ *៏ !! ,្ក /? :បា ;៖ <្គ >ៗ ?ំ \\${FOOT} |្ប
     ¡្ខ ¢្ជ £% ¦្ញ ¨៉ ©្ច ¬្ព ®្រ ´់ µ្ម ¶បៅ ¾៍ Á្អ Æ្ធ Ç, Éឯ Íី Ð្ឌ Ñ្ណ Óឪ Õ● Ö្ភ Ø្ហ Úូ Üួ Þ្ទ ßឬ á្ង ä្ឆ æ្ថ ç. éៃ íិ ð្ឋ ñ្ន óឧ ÷៖ ø្ល úុ ü្យ þ្ត ‘( ’)`) },
+  aksar: { like: /aksar ?jhar/i, big: .68, of: table(LETTERS, `zថ Zធ oឧ øឪ Gឯ /អ Jញ Øឲ …ឬ \\ៀ |ៀ »ៀ ]ឿ ®្រ √្វ ¥្យ ß្ស ~ប៉ {ប៊ Sស៊ Óហ៊ \`យ៉ ◊បា "៉ '់ ‡័ —៍ ·៌ ´ៃ ¨ុ Ëូ Áួ @ៗ ,, :: (( )) ??
+    ˚្ក ≈្ខ \uf8ff្គ ©្ង ç្ច Ç្ជ Ô្ញ ƒ្ឋ Î្ឌ ˆ្ណ †្ត ∂្ត \u2126្ថ \u03a9្ថ Ê្ទ Û្ធ ñ្ន ∫្ប ÷្អ ı្ព ∏្ភ µ្ម ¬្ល ˙្ហ`) },
 };
 /** words that any longer Khmer text has; gibberish and other languages don't */
 const COMMON = /ការ|និង|ដែល|មាន|ក្នុង|អ្នក|ដោយ|បាន|សម្រាប់|សំរាប់|ប្រជា|ឆ្នាំ|កម្ពុជា|ត្រូវ|ចំនួន|របស់|ខ្មែរ|ប្រើ|លោក|ធ្វើ|នេះ|ទៅ|មួយ|នៅ|ជំងឺ|ព្រះ|ច្បាប់|ដើម្បី|ប្រទេស/g;

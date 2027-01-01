@@ -57,7 +57,7 @@ export function written(L: string[]): { s: string; from: number; to: number }[] 
   let s = ""; const from: number[] = []; L.forEach((x, i) => { let t = x; for (let m; (m = /^([\ue001-\ue004]*)(\u17d2\u179a|[\u17c1-\u17c3])/.exec(t));) t = m[1] + AHEAD[m[2]] + t.slice(m[0].length); if (t === "\u179a" && s.endsWith("\u17d2")) { s = s.slice(0, -1); from.pop(); t = "\ue004"; } s += t; for (let k = 0; k < t.length; k++) from.push(i); });
   const O: { s: string; from: number; to: number }[] = [], rest = (a: number, z: number) => { for (let i = a; i < z; i++) O.push({ s: BACK[s[i]] || s[i], from: from[i], to: from[i] }); }; let end = 0;
   for (const m of s.matchAll(GROUP)) {
-    rest(end, m.index); end = m.index + m[0].length; let base = m[2], shift = "", vowel = "", sign = ""; const below: string[] = []; for (const c of m[3].matchAll(/\u17d2.|./g)) { const x = c[0]; if (x[0] === "\u17d2") below.push(x); else if (/[\u17c9\u17ca]/.test(x)) shift += x; else if (/[\u17b6-\u17c5]/.test(x)) vowel += x; else sign += x; }
+    rest(end, m.index); end = m.index + m[0].length; let base = m[2], shift = "", vowel = "", sign = ""; const below: string[] = []; for (const c of m[3].matchAll(/\u17d2.|./g)) { const x = c[0]; if (x[0] === "\u17d2") below.push(x); else /* a sign drawn twice at one letter is one sign */ if (/[\u17b7-\u17bd\u17c6\u17c9-\u17d1]/.test(x) && (shift + vowel + sign).includes(x)) continue; else if (/[\u17c9\u17ca]/.test(x)) shift += x; else if (/[\u17b6-\u17c5]/.test(x)) vowel += x; else sign += x; }
     const pre = [...m[1]].map((c) => BACK[c]); for (const p of pre) if (p[0] === "\u17d2") below.push(p); let v = pre.find((p) => p[0] !== "\u17d2") || ""; if (!v) { v = /[\u17c1-\u17c3]/.exec(vowel)?.[0] || ""; vowel = vowel.replace(v, ""); }
     below.sort((a, b) => +(a === "\u17d2\u179a") - +(b === "\u17d2\u179a"));
     /* ញ without its foot looks like ព, or ពា */
@@ -157,6 +157,8 @@ async function mend(doc: DocState, code: string, res: any, had: Map<any, Face>, 
   if (!any) return null; const gone = (p: unknown) => typeof p === "object" && "edge" in p! && !!((p as Edge).out || (p as Edge).of?.out), G: string[] = [], at: number[] = []; const join = new Set<number>(), spot: { x: number; p: Piece; m: number; w: number }[] = [], letter = (i: number) => !!G[i] && G[i] !== " " && !SIGN.test(G[i]);
   /* on the same line, with letters of the same size (a sign may be drawn a little lower) */
   const level = (a: Piece, b: Piece) => Math.abs(a.em / b.em - 1) < .05 && Math.abs(a.y - b.y) < Math.abs(a.em) * .45, beside = (a: Piece, b: Piece) => a.turn === b.turn && level(a, b);
+  /* a bold letter may be the same letter drawn a few times, each a hair beside the last */ const inked = new Map<string, { x: number; p: Piece }[]>();
+  for (const p of P) if (typeof p === "object" && "glyphs" in p) p.glyphs.forEach((g, j) => { if (!g || g === " ") return; const x = p.x[j], L = inked.get(g) || []; if (((p.wide?.[j] ?? 1) > .1 || SIGN.test(g)) && L.some((q) => Math.abs(q.x - x) < .06 && q.p.turn === p.turn && Math.abs(q.p.em / p.em - 1) < .02 && Math.abs(q.p.y - p.y) < Math.abs(p.em) * .06)) p.glyphs[j] = ""; else { L.push({ x, p }); inked.set(g, L); } });
   /* signs whose letters are not there yet: some programs draw them first, and they wait for the letters */ const early: [Piece, number, number][] = [];
   const put = (p: Piece, n: number, j: number, again = false) => {
     let g = p.glyphs[j], k = G.length; const x = p.x[j];
