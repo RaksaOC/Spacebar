@@ -151,7 +151,7 @@ export async function lines(page: any, links: any[] = [], said: Said | null = nu
   }
   if (word && ink) {
     const D = ink.art.filter((a) => a.w > 1.2 && a.w < 7 && Math.abs(a.w - a.h) < .5), col = D.filter((a) => D.some((b) => Math.abs(b.x - a.x) < .5 && Math.abs(b.y - a.y) > a.h * 2));
-    for (const l of L) { const a = col.find((q) => q.w > l.z * .2 && q.w < l.z * .48 && q.x + q.w < l.x - 1 && q.x + q.w > l.x - l.z * 2.5 && q.y + q.h / 2 < l.y - l.z * .1 && q.y + q.h / 2 > l.y - l.z * .6); if (a && l.r.some((r) => /\p{L}/u.test(r.s))) { l.r.unshift({ ...l.r[0], s: "\u2022 ", x: a.x, w: a.w, b: false, i: false, u: false }); l.x = a.x; } }
+    for (const l of L) { const a = col.find((q) => q.w > l.z * .2 && q.w < l.z * .56 && q.x + q.w < l.x - 1 && q.x + q.w > l.x - l.z * 2.5 && q.y + q.h / 2 < l.y - l.z * .1 && q.y + q.h / 2 > l.y - l.z * .6); if (a && l.r.some((r) => /\p{L}/u.test(r.s))) { l.r.unshift({ ...l.r[0], s: "\u2022 ", x: a.x, w: a.w, b: false, i: false, u: false }); l.x = a.x; } }
   }
   L.forEach(dress); for (const l of paired) l.gaps = Math.max(l.gaps!, l.cells!.length - 1);
   const wide = L.filter((l) => l.cells!.length > 1); if (word) for (const m of [...L]) {

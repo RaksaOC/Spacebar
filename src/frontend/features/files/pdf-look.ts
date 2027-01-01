@@ -8,7 +8,7 @@ export const local = (s: string) => (/\d[.,]\d/.test(s) ? s : s.replace(/\d/g, (
 export function sign(ink: Ink, l: { x: number; y: number; z: number }): { x: number; w: number; z?: number; f?: string; c: string; big: boolean } | null {
   const E = ink.said.filter((e) => e.s.trim() && Math.abs(e.y - l.y) < 3 && e.x < l.x - 2 && e.x + e.w < l.x + 2 && e.x > l.x - l.z * 5).sort((a, b) => a.x - b.x), s = E.map((e) => e.s).join("").replace(/\s/g, ""), z = l.z;
   if (/^(\(?[\w\u1780-\u17e9]{1,5}[.)]|[•◦▪‣●○∙·■\uf0a7\uf0b7\uf0d8\u2010-\u2015\u2212-])$/.test(s)) { const a = E[0], q = E[E.length - 1]; return { x: a.x, w: q.x + q.w - a.x, z: a.z, f: a.f, c: a.c, big: /^[•●\uf0b7]$/.test(s) && a.w > z * .42 }; }
-  const d = s ? null : ink.art.find((a) => a.w > z * .2 && a.w < z * .48 && Math.abs(a.w - a.h) < .5 && a.x + a.w < l.x - 1 && a.x > l.x - z * 3 && a.y + a.h / 2 < l.y - z * .1 && a.y + a.h / 2 > l.y - z * .6);
+  const d = s ? null : ink.art.find((a) => a.w > z * .2 && a.w < z * .56 && Math.abs(a.w - a.h) < .5 && a.x + a.w < l.x - 1 && a.x > l.x - z * 3 && a.y + a.h / 2 < l.y - z * .1 && a.y + a.h / 2 > l.y - z * .6);
   return d ? { x: d.x, w: d.w, c: "#000000", big: d.w > z * .3 } : null;
 }
 export interface Pen { /** a small digit below or above the line */ off?: { y: number; k: number }; c: string; b: boolean; u: boolean; k: boolean; tilt: boolean }

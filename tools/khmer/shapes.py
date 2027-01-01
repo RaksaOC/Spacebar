@@ -7,6 +7,9 @@ Another version of a font has the same letters a little moved, so there is a sec
 which points lie on them), without where the points are. An outline that the second list names right is left out of the first.
 
     python tools/khmer/shapes.py <folder with .ttf files> [more folders]
+    python tools/khmer/shapes.py --add <.ttf file> [more files]
+
+The second way keeps the list as it is and only adds what it doesn't know: a new list from all the fonts can change letters that are read well now.
 
 Needs fontTools and uharfbuzz. The hash here and in pdf-khmer.ts must stay the same.
 """
@@ -252,7 +255,69 @@ def read(f):
     return out
 
 
+# the same outline can stand for two letters: pdf-khmer.ts tells them apart by what is around, from the first of these
+FIRST = ["ី", "ា", "ុ", "្ត", "ព", "ពា", "ពោ"]
+
+
+def pick(c):
+    return next((s for s in FIRST if s in c), None) or max((s for s in sorted(c) if s), key=lambda s: c[s], default="")
+
+
+def packed(T, at):
+    out, last, H = bytearray(), 0, sorted(T)
+    for h in H:  # the step from the number before, seven bits at a time
+        d, last = h - last, h
+        while d > 127:
+            out.append(d & 127 | 128)
+            d >>= 7
+        out.append(d)
+    return struct.pack("<II", len(H), len(out)) + bytes(at[T[h]] & 255 for h in H) + bytes(at[T[h]] >> 8 for h in H) + bytes(out)
+
+
+def save(T, way, names):
+    at, text = {s: i for i, s in enumerate(names)}, "\n".join(names).encode("utf-8")
+    data = struct.pack("<I", len(text)) + text + packed(T, at) + packed(way, at)
+    open(OUT, "wb").write(data)
+    return len(data) // 1024
+
+
+def load():
+    d = open(OUT, "rb").read()
+    p = 4 + struct.unpack("<I", d[:4])[0]
+    names, lists = d[4:p].decode("utf-8").split("\n"), []
+    for _ in range(2):
+        n, size = struct.unpack("<II", d[p:p + 8])
+        low, high, q, h, T = p + 8, p + 8 + n, p + 8 + 2 * n, 0, {}
+        p = q + size
+        for i in range(n):
+            shift = 0
+            while d[q] & 128:
+                h, shift, q = h + ((d[q] & 127) << shift), shift + 7, q + 1
+            h, q = h + (d[q] << shift), q + 1
+            T[h] = names[d[low + i] | d[high + i] << 8]
+        lists.append(T)
+    return names, *lists
+
+
+def add(files):
+    """only exact outlines: a way to build one also fits letters of other fonts, and a rare sign would take the place of a common one there"""
+    names, T, way = load()
+    votes = collections.defaultdict(collections.Counter)
+    for f in files:
+        for h, w, s, n in read(f) or ():
+            old = T.get(h) or way.get(w)
+            # one outline can be a letter alone and a part of a bigger group (ន and នៅ): what the list says stays
+            if s and h not in T and (old is None or not (set(old) <= set(s) or set(s) <= set(old))):
+                votes[h][s] += n
+    fresh = {h: pick(c) for h, c in votes.items()}
+    names += sorted(set(fresh.values()) - set(names))
+    kb = save({**fresh, **T}, way, names)
+    print(len(fresh), "outlines added,", kb, "KB")
+
+
 def main():
+    if sys.argv[1:2] == ["--add"]:
+        return add(sys.argv[2:])
     files = {}
     for f in sorted(x for d in sys.argv[1:] for x in glob.glob(os.path.join(d, "**", "*.[tT][tT][fF]"), recursive=True)):
         files.setdefault(hashlib.md5(open(f, "rb").read()).digest(), f)
@@ -264,29 +329,13 @@ def main():
             votes[h][s] += n
             ways[w][s] += n
     fonts = len(got)
-    # the same outline can stand for two letters: pdf-khmer.ts tells them apart by what is around, from the first of these
-    first = ["ី", "ា", "ុ", "្ត", "ព", "ពា", "ពោ"]
-    pick = lambda c: next((s for s in first if s in c), None) or max((s for s in c if s), key=lambda s: c[s], default="")
     T = {h: pick(c) for h, c in votes.items()}
     way = {w: pick(c) for w, c in ways.items() if w and c[pick(c)] >= 0.9 * sum(c.values())}
     built = {h: w for x in got for h, w, *_ in x}
     T = {h: s for h, s in T.items() if way.get(built[h]) != s}
     names = [s for s, _ in collections.Counter([*T.values(), *way.values()]).most_common()]
-    at, text = {s: i for i, s in enumerate(names)}, "\n".join(names).encode("utf-8")
-
-    def packed(T):
-        out, last, H = bytearray(), 0, sorted(T)
-        for h in H:  # the step from the number before, seven bits at a time
-            d, last = h - last, h
-            while d > 127:
-                out.append(d & 127 | 128)
-                d >>= 7
-            out.append(d)
-        return struct.pack("<II", len(H), len(out)) + bytes(at[T[h]] & 255 for h in H) + bytes(at[T[h]] >> 8 for h in H) + bytes(out)
-
-    data = struct.pack("<I", len(text)) + text + packed(T) + packed(way)
-    open(OUT, "wb").write(data)
-    print(fonts, "fonts,", len(T), "outlines and", len(way), "ways to build one,", len(names), "groups of letters,", len(data) // 1024, "KB")
+    kb = save(T, way, names)
+    print(fonts, "fonts,", len(T), "outlines and", len(way), "ways to build one,", len(names), "groups of letters,", kb, "KB")
 
 
 if __name__ == "__main__":
