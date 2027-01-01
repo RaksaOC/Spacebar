@@ -2,7 +2,7 @@ import type { Block, Run } from "./pdf-tools.ts";
 import type { Ink } from "./pdf-look.ts";
 
 interface Area { i: number; j: number; tall: number; wide: number; R: Run[]; V?: number[] }
-interface Net { X: number[]; Y: number[]; areas: Area[]; open?: boolean; rims?: string[][]; at: (x: number, y: number) => Area | undefined }
+interface Net { X: number[]; Y: number[]; areas: Area[]; loose?: boolean; open?: boolean; rims?: string[][]; at: (x: number, y: number) => Area | undefined }
 type Joined = Pick<Block, "cells" | "spans" | "tall" | "bands" | "cols" | "ruled" | "open" | "laned" | "rims"> & { rows: string[][] };
 
 const pieces = (ink: Ink) => ink.said.flatMap((e) => (e.parts ? e.parts.map((q) => ({ ...e, ...q })) : [e]));
@@ -59,6 +59,18 @@ export function belts(ink: Ink, r: { x: number; x2: number; y: number; z: number
     const w = X.length - 1, wide = (E: typeof T) => new Set(E.map((e) => X.findIndex((v, j) => j < w && e.a >= v - 1 && e.a < X[j + 1] - 1))).size, full = Y.slice(1).map((_, i) => wide(T.filter((e) => e.i === i))), packed = Y.slice(1).some((_, i) => { const E = T.filter((e) => e.i === i); return apart(E.map((e) => e.y).filter((v) => wide(E.filter((e) => Math.abs(e.y - v) < 2)) >= Math.min(3, w)), r.z * .6).length > 1; }); if (w < 2 || packed || full.some((c) => !c) || full.filter((c) => c > 1).length < n * .8) continue;
     const map = Y.slice(1).map((_, i) => Array.from({ length: w }, (_, j): Area => ({ i, j, tall: 1, wide: 1, R: [] })));
     return { X, Y, areas: map.flat(), open: true, at: (x, v) => { const i = row(v), j = X.findIndex((q, k) => k < w && x >= q - 1 && x < X[k + 1] - 1); return i < 0 || j < 0 ? undefined : map[i][j]; } };
+  }
+  return null;
+}
+
+/** two coloured cells side by side without any lines, one taller than the other: a heading band with a box of text beside it. What stands under the short one is in the table too */
+export function slabs(ink: Ink, r: { x: number; x2: number; y: number; z: number }): Net | null {
+  const y = r.y - r.z * .3, F = ink.fills.filter((f) => f.w > r.z * 6 && f.h > r.z * 1.4), T = pieces(ink);
+  for (const a of F) for (const b of F) {
+    if (a === b || Math.abs(a.x + a.w - b.x) > 4 || Math.abs(a.y - b.y) > 5 || Math.abs(a.h - b.h) < r.z * 2.5) continue; const top = Math.min(a.y, b.y), low = Math.max(a.y + a.h, b.y + b.h), mid = Math.min(a.y + a.h, b.y + b.h), x0 = a.x, x1 = b.x, x2 = b.x + b.w, right = b.h > a.h, big = right ? b : a;
+    if (y < top || y > mid || r.x < x0 - 1 || r.x > x2) continue; const In = T.filter((e) => e.y - r.z * .3 > top && e.y - r.z * .3 < low && e.x + e.w > x0 && e.x < x2); if (In.some((e) => e.x < x1 - 2 && e.x + e.w > x1 + 2) || apart(In.filter((e) => e.x >= big.x - 1 && e.x < big.x + big.w).map((e) => e.y), 3).length < 3 || F.some((f) => f !== a && f !== b && f.x < x2 - 2 && f.x + f.w > x0 + 2 && f.y < low - 2 && f.y + f.h > top + 2)) continue;
+    const tall: Area = { i: 0, j: right ? 1 : 0, tall: 2, wide: 1, R: [] }, one: Area = { i: 0, j: right ? 0 : 1, tall: 1, wide: 1, R: [] }, two: Area = { ...one, i: 1, R: [] }, X = [x0, x1, x2], Y = [top, mid, low];
+    return { X, Y, areas: [one, tall, two], open: true, loose: true, at: (x, v) => (v < top || v >= low || x < x0 - 1 || x >= x2 ? undefined : (x >= x1 - 1) === right ? tall : v < mid ? one : two) };
   }
   return null;
 }

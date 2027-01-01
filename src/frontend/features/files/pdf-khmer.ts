@@ -72,9 +72,9 @@ export function written(L: string[]): { s: string; from: number; to: number }[] 
 }
 
 /* ---------- the pages ---------- */
-interface Face extends Font { say: (c: number) => string; ours: boolean; step: (c: number) => number }
+interface Face extends Font { old?: boolean; say: (c: number) => string; ours: boolean; step: (c: number) => number }
 /** x: where each glyph starts, in letter sizes; y: how high; em: the letter size; turn: changes when the page is moved or turned; late: signs drawn after the letters they belong to */
-interface Piece { code: string; glyphs: string[]; say?: string; x: number[]; y: number; em: number; turn: number; late: boolean[] }
+interface Piece { code: string; glyphs: string[]; say?: string; end?: number; x: number[]; y: number; em: number; turn: number; late: boolean[] }
 /** where a marked part of the page starts or ends. InDesign gives a whole syllable as the text of its first glyph only: such a part is left out when the letters in it are known */
 interface Edge { edge: string; of?: Edge; says?: boolean; out?: boolean }
 /* what a letter group is, and its place in the alphabet: ក, ្ក, កា, កេ, ក្រ or a sign */
@@ -139,8 +139,8 @@ async function mend(doc: DocState, code: string, res: any, had: Map<any, Face>, 
         /* a space as wide as a tab, as after a bullet: the words behind it start a marked part of their own, or they would be read from where the space starts */
         const cut = op === "Tj" && S1[0] === " " && S1.length > 1 && x[1] - x[0] > .9 ? 1 : 0, raw = L1.map((c) => c.toString(16).padStart(f.size * 2, "0"));
         if (cut) { P.push({ code: ` <${raw[0]}> Tj `, glyphs: [" "], x: [x[0]], y: from0[1], em, turn, late: [false] }, { code: ` <${raw.slice(1).join("")}> Tj `, glyphs: S1.slice(1), x: x.slice(1), y: from0[1], em, turn, late: late1.slice(1) }); continue; }
-        P.push({ code: code.slice(from, i), glyphs: S1, x, y: from0[1], em, turn, late: late1 }); continue; }
-      let part = { code: "", glyphs: [] as string[] }, far = 0, pen = 0, end = 0, X: number[] = [], late: boolean[] = []; const em = wide * size || 1, x0 = from0[0] / em + along / 1000, y = from0[1], round = turn; const done = () => { if (part.code) P.push({ code: " [" + part.code + "] TJ", glyphs: part.glyphs, x: X.map((x) => x0 + x / 1000), y, em, turn: round, late }); part = { code: "", glyphs: [] }; far = 0; X = []; late = []; };
+        P.push({ code: code.slice(from, i), glyphs: S1, x, ...(f.old ? { end: at0 + along / 1000 } : {}), y: from0[1], em, turn, late: late1 }); continue; }
+      let part = { code: "", glyphs: [] as string[] }, far = 0, pen = 0, end = 0, X: number[] = [], late: boolean[] = []; const em = wide * size || 1, x0 = from0[0] / em + along / 1000, y = from0[1], round = turn; const done = () => { if (part.code) P.push({ code: " [" + part.code + "] TJ", glyphs: part.glyphs, x: X.map((x) => x0 + x / 1000), ...(f.old ? { end: x0 + end / 1000 } : {}), y, em, turn: round, late }); part = { code: "", glyphs: [] }; far = 0; X = []; late = []; };
       /* Acrobat's old Word button sorts what it draws from left to right, so a sign can come after the next letter: it belongs before the letter that starts where the sign stands */
       const add = (c: number) => { let s = f.say(c); const w = f.step(c), G = part.glyphs, back = pen < end - 100; let k = G.length; if (back && s === " ") s = ""; if (back && w === 0 && SIGN.test(s)) { let q = -1; X.forEach((x, n) => { if (Math.abs(x - pen) < 130 && G[n] && !SIGN.test(G[n]) && G[n] !== " " && (q < 0 || Math.abs(x - pen) < Math.abs(X[q] - pen))) q = n; }); if (q > 0) k = q; } const lone = w === 0 && k === G.length && SIGN.test(s) && !X.some((x, n) => n < k && G[n] && !SIGN.test(G[n]) && G[n] !== " " && x < pen && pen - x < 1300); G.splice(k, 0, s); X.splice(k, 0, pen); late.splice(k, 0, lone); pen += Math.max(0, w) + gap / size * 1000; end = Math.max(end, pen); };
       /* a space and a step back over it is no space; a wide step on starts a new piece */
@@ -152,7 +152,10 @@ async function mend(doc: DocState, code: string, res: any, had: Map<any, Face>, 
   const beside = (a: Piece, b: Piece) => a.turn === b.turn && Math.abs(a.em / b.em - 1) < .05 && Math.abs(a.y - b.y) < Math.abs(a.em) * .45;
   P.forEach((p, n) => { if (typeof p === "string" || !("glyphs" in p)) return; p.say = ""; p.glyphs.forEach((g, j) => {
     let k = G.length; const x = p.x[j];
-    /* a space with the next letter drawn on top of it is no space, nor is one before a sign */
+    /* nor is a space that comes along with a sign drawn afterwards: it stands among the letters before it */
+    if (g === " " && k && (!j ? p.late[0] : SIGN.test(p.glyphs[j - 1]) && p.late[j - 1]) && spot.slice(-12).some((s) => s.p !== p && beside(s.p, p) && s.x > x + .1)) g = "";
+    /* a space with the next letter drawn on top of it is no space, nor is one before a sign. InDesign does this within a word too */
+    if (j && g && g !== " " && !SIGN.test(g)) for (let i = k - 1; i >= 0 && (G[i] === " " || !G[i]) && beside(spot[i].p, p) && Math.abs(x - spot[i].x) < .04; i--) G[i] = "";
     if (!j && k && G[k - 1] === " " && g && g !== " " && beside(spot[k - 1].p, p) && Math.abs(x - spot[k - 1].x) < (p.late[j] ? .4 : .06)) G[k - 1] = "";
     /* a sign drawn in a step of its own, after the letters: it is read before the letter that starts where it stands, or behind the last one. A letter after a space has nothing before it that could take the sign, so that one is its own */
     if (p.late[j]) {
@@ -161,6 +164,8 @@ async function mend(doc: DocState, code: string, res: any, had: Map<any, Face>, 
       if (q < 0 && end >= 0 && x - spot[end].x < 1.3) { q = end + 1; while (q < k && SIGN.test(G[q])) q++; }
       if (q > 0 && q < k) k = q;
     }
+    /* a gap as wide as a space, left by moving the pen, is a space */
+    const q = !j && k === G.length && k ? spot[k - 1].p : null, till = q && q !== p && q.end != null && p.end != null ? Math.max(...spot.slice(-12).map((s) => (beside(s.p, p) && s.p !== p ? s.p.end ?? -1e9 : -1e9))) : NaN; if (q && g && g !== " " && !SIGN.test(g) && G[k - 1] !== " " && beside(q, p) && x - till > .28 && x - till < 1.3) { G.push(" "); at.push(n); spot.push({ x, p }); k++; }
     G.splice(k, 0, g); at.splice(k, 0, k < at.length ? at[k - 1] : n); spot.splice(k, 0, { x, p }); }); });
   /* a syllable drawn in several steps joins them into one marked part, as long as no other marked part starts or ends in between */
   for (const w of written(G)) { const a = at[w.from], z = at[w.to]; (P[a] as Piece).say += w.s; for (let n = a; n < z; n++) join.add(n); }
@@ -169,6 +174,12 @@ async function mend(doc: DocState, code: string, res: any, had: Map<any, Face>, 
       /* a reader ends a marked part where a block of text ends (ET); "ET BT" only takes the pen back to the corner, which can be said without ending the block */
       const flat = P.slice(k + 1, q).map((x) => (typeof x === "string" ? x.replace(/(^|\s)ET\s+BT(?=\s|$)/g, " 1 0 0 1 0 0 Tm") : x)); if (flat.some((x) => typeof x === "string" && /\(|(^|\s)(ET|BT|q|Q|Do|cm)(\s|$)/.test(x))) break; P.splice(k + 1, q - k - 1, ...flat); for (let j = k; j < q; j++) join.add(j); k = q; say += (P[k] as Piece).say; } o += ` /Span <</ActualText ${utf16(say)}>> BDC ${p.code}`; last = k; inside = true; } else o += p.code; if (n === last) { o += " EMC "; inside = false; } });
   return o + code.slice(kept);
+}
+/** bullets of Wingdings that a PDF only knows by the number of their drawing: that number, and the code the font has for it */
+const DINGS: Record<number, number> = { 57: 0xfc, 58: 0xfd, 59: 0xfe, 120: 0x9e, 121: 0x9f, 122: 0x6c, 131: 0xa7, 132: 0x6e, 133: 0xa8, 134: 0x6f, 137: 0x71, 153: 0x76, 190: 0xd8, 198: 0xe0 };
+function dings(doc: DocState) {
+  let n = 0; const seen = new Set<any>(); for (const p of doc.pages) { const F: any = doc.get((doc.get((doc.get(p as any) as any).Resources) as any)?.Font); for (const k in F || {}) { const f: any = doc.get(F[k]); if (!f || seen.has(f)) continue; seen.add(f); const name: any = doc.get(f.BaseFont); if (f.ToUnicode || !C.is(f.Subtype, "Type0") || !/(^|\+)Wingdings(-Regular)?$/.test(name?.n || "") || !C.is(doc.get(f.Encoding) as any, "Identity-H")) continue; const hex = (v: number) => v.toString(16).padStart(4, "0"), L = Object.entries(DINGS).map(([g, c]) => `<${hex(+g)}> <f0${c.toString(16).padStart(2, "0")}>`);
+    f.ToUnicode = doc.add(new C.Sm({} as any, C.bytesOf(`/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /D def /CMapType 2 def 1 begincodespacerange <0000> <ffff> endcodespacerange ${L.length} beginbfchar ${L.join(" ")} endbfchar endcmap end end`))); n++; } } return n > 0;
 }
 /** the first pages' drawing steps, to see how the PDF was written */
 async function sample(doc: DocState) { let s = ""; for (const p of doc.pages.slice(0, 3)) { const c: any = doc.get((doc.get(p as any) as any).Contents); for (const x of Array.isArray(c) ? c : [c]) { const q: any = doc.get(x), b = q && await C.open(doc, q); if (b) s += latin(b); } } return s; }
@@ -179,8 +190,8 @@ export async function readable(bytes: Uint8Array): Promise<Uint8Array> {
   const had = new Map<any, Face>(), words = new Map<any, Font>(), forms = new Set<any>(), mixed = new Map<any, string>(); let changed = false;
   const inner = async (res: any, deep: number): Promise<void> => { const X: any = res && doc.get(res.XObject); for (const k in X || {}) { const f: any = doc.get(X[k]); if (!(f instanceof C.Sm) || forms.has(f) || !C.is((f.d as any).Subtype, "Form")) continue; forms.add(f); const r: any = doc.get((f.d as any).Resources) || res, own: any = doc.get(r.Font) || {}, around: any = doc.get(res.Font) || {}, same = Object.keys(own).find((n) => /^[\w.+-]+$/.test(n) && around[n] && doc.get(around[n]) !== doc.get(own[n])); if (same) mixed.set(f, same); const b = await ours(doc, r, had, words) && await C.open(doc, f), t = b && await mend(doc, latin(b), r, had, words); if (t) { f.s = C.bytesOf(t); delete (f.d as any).Filter; delete (f.d as any).DecodeParms; changed = true; } if (deep < 6) await inner(r, deep + 1); } };
   try {
-    const old = await oldFonts(doc, words, written); /* Unicode Khmer that is right already stays */ if (good) { if (!old.size) return bytes; for (const [f, own] of words) had.set(f, { ...own, ours: false, step: () => -1, say: () => "" }); }
-    for (const [f, o] of old) { had.set(f, { ...(await fontOf(doc, f, words)), ours: true, say: o.say, step: o.step }); OLD.mark(doc, f, o); }
+    if (!good && dings(doc)) changed = true; const old = await oldFonts(doc, words, written); /* Unicode Khmer that is right already stays */ if (good) { if (!old.size) return bytes; for (const [f, own] of words) had.set(f, { ...own, ours: false, step: () => -1, say: () => "" }); }
+    for (const [f, o] of old) { had.set(f, { ...(await fontOf(doc, f, words)), ours: true, say: o.say, step: o.step, old: true }); OLD.mark(doc, f, o); }
     for (const p of doc.pages) { const g: any = doc.get(p as any), c: any = doc.get(g.Contents), res = doc.get(g.Resources); await inner(res, 0); if (!await ours(doc, res, had, words)) continue; let code = ""; for (const x of Array.isArray(c) ? c : [c]) { const s: any = doc.get(x), b = s && await C.open(doc, s); if (b) code += latin(b) + "\n"; } const t = await mend(doc, code, res, had, words); if (t) { g.Contents = doc.add(new C.Sm({} as any, C.bytesOf(t))); changed = true; } }
     /* pdf.js leaves out a font step that says the same name and size as the one before, also where a drawing on the page has another font by that name: its letters
        then get the widths of the page's font, and spaces between them ("D ep art m en t"). Another size first makes it look */

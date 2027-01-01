@@ -31,7 +31,7 @@ export function family(name: string) {
   name = name.replace(/#([\da-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
   const khmer = khmerName(name.replace(/^[A-Z]{6}\+/, "")); if (khmer) { const own = khmer.replace(/^Kh /, ""); return (own !== khmer && !here(khmer) && ["!Khmer OS " + own, "Khmer OS " + own, own].find(here)) || khmer; }
   const [first, style = ""] = name.replace(/^[A-Z]{6}\+/, "").split(/[-,]/), s = first.replace(/(PSMT|PS|MT)$/, ""); if (!s || /^(g_|T\d+$|F\d+$|TT[\dA-F]+o\d\d$)|[^\x20-\x7e]/.test(s)) return "";
-  const own = NAMES[s] || (WHOLE.test(s) || /\s/.test(s) ? s : s.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")), more = /^(Thin|ExtraLight|Light|Medium|Semilight|SemiBold|ExtraBold|Black)/.exec(style); return more ? own + " " + more[1] : own;
+  const own = NAMES[s] || (WHOLE.test(s) || /\s/.test(s) ? s : s.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")), more = /^(Thin|ExtraLight|Light|Medium|Semilight|SemiBold|ExtraBold|Black)/.exec(style), full = more ? own + " " + more[1] : own; /* Word knows no name of more than 31 letters */ return full.length > 31 ? full.replace(/ (Condensed|Extended|Narrow|Medium|Regular|Semi ?Bold|Extra ?(Light|Bold)|Semi ?Light|Display|Text)\b/g, "").slice(0, 31).trim() : full;
 }
 const around = (m: number[], x0: number, y0: number, x1: number, y1: number) => { const C = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]), X = C.map((c) => c[0]), Y = C.map((c) => c[1]); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
 const mul = (a: number[], b: number[]) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -80,7 +80,7 @@ export function paint(list: { fnArray: number[]; argsArray: any[] }, O: Record<s
     } else if (IMG.has(f)) { const X = [m[4], m[4] + m[0], m[4] + m[2], m[4] + m[0] + m[2]], Y = [m[5], m[5] + m[1], m[5] + m[3], m[5] + m[1] + m[3]], x = Math.min(...X), y = Math.min(...Y), p = framed({ x, y, w: Math.max(...X) - x, h: Math.max(...Y) - y }); if (p) art.push({ ...p, k: "img" });
     } else if (f === O.constructPath && a[2] && a[0] !== O.endPath) {
       const b = a[2], c = [[b[0], b[1]], [b[2], b[3]]].map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]), seen = framed({ x: Math.min(c[0][0], c[1][0]), y: Math.min(c[0][1], c[1][1]), w: Math.abs(c[0][0] - c[1][0]), h: Math.abs(c[0][1] - c[1][1]) }); if (!seen) return; const { x, y, w, h } = seen;
-      /* a white box laid over a text hides it */ if (/^#fff/i.test(q.fill) && !q.dim && h > 9 && /^(eoF|f)ill$/.test(Object.keys(O).find((k) => O[k] === a[0]) || "") && boxes(a[1], m).length === 1 && !bent(a[1], m)) for (const e of said) if (e.s.trim() && e.own && e.own[0] > x - 1 && e.own[1] < x + w + 1 && e.y - 7 > y && e.y < y + h) out.push({ x: e.x, y: e.y });
+      /* a white box laid over a text hides it */ if (/^#fff/i.test(q.fill) && !q.dim && h > 9 && /^(eoF|f)ill$/.test(Object.keys(O).find((k) => O[k] === a[0]) || "") && boxes(a[1], m).length === 1 && !bent(a[1], m)) for (const e of said) if (e.s.trim() && e.own && e.own[0] > x - 1 && e.own[1] < x + w + 1 && e.y - 7 > y && e.y < y + h) { out.push({ x: e.x, y: e.y }); if (e.own[0] > e.x + 1) out.push({ x: e.own[0], y: e.y }); }
       if (!(/^#fff/i.test(q.fill) && /^(eoF|f)ill$/.test(Object.keys(O).find((k) => O[k] === a[0]) || ""))) art.push({ x, y, w, h, k: bent(a[1], m) ? "fancy" : "plain" });
       if (/ill/.test(Object.keys(O).find((k) => O[k] === a[0]) || "") && !/^#fff/i.test(q.fill)) for (const r of boxes(a[1], m)) { const p = framed(r); if (p) bars.push({ ...r, ...p, c: q.fill }); }
       const unseen = /^#fff/i.test(q.fill) && /^(eoF|f)ill$/.test(Object.keys(O).find((k) => O[k] === a[0]) || "") && !fills.some((r) => x > r.x - 2 && y > r.y - 2 && x + w < r.x + r.w + 2 && y + h < r.y + r.h + 2);
@@ -89,9 +89,29 @@ export function paint(list: { fnArray: number[]; argsArray: any[] }, O: Record<s
     }
   });
   for (const e of said) if (!/^#[0-9a-f]{6}$/i.test(e.c)) e.c = "#000000";
-  return { stickers: seals, out, art, ups, fills, bars, lines, said: said.filter((e) => e.s.trim()), flat, faces };
+  /* Word colours a cell, and then every line of its text again in the same colour: only the cell shows */
+  const over = (a: Ink["fills"][number], b: Ink["fills"][number], d: number) => a.x < b.x + b.w + d && a.x + a.w > b.x - d && a.y < b.y + b.h + d && a.y + a.h > b.y - d, whole = fills.length > 600 ? fills : fills.filter((f, i) => { for (let j = i - 1; j >= 0; j--) { const g = fills[j]; if (g.c === f.c && g.w * g.h > f.w * f.h * 1.02 && f.x > g.x - 1 && f.y > g.y - 1 && f.x + f.w < g.x + g.w + 1 && f.y + f.h < g.y + g.h + 1) return false; if (g.c !== f.c && over(f, g, -1)) return true; } return true; });
+  return { stickers: seals, out, art, ups, fills: whole, bars, lines, said: said.filter((e) => e.s.trim()), flat, faces };
 }
 /** fonts without a bold of their own are drawn thicker: Chrome puts those letters in an outline font with the same name */
+/** the letters each font without a real name draws ("TT6A3o00": Acrobat left out the name, and whether it is bold) */
+export type Faces = Map<string, { font: any; khmer: boolean; g: Map<string, number> }>;
+export function unnamed(ops: any, O: Record<string, number>, font: (id: string) => any, all: Faces) {
+  let at: any = null; ops.fnArray.forEach((k: number, i: number) => {
+    if (k === O.setFont) { const f = font(ops.argsArray[i][0]), n = String(f?.name || "").replace(/^[A-Z]{6}\+/, ""); at = null; if (f?.loadedName && /^(TT[\dA-F]+o\d\d|[TF]\d+)(-Kh|$)/.test(n)) { at = all.get(f.name) || { font: f, khmer: /-Kh/.test(n), g: new Map() }; all.set(f.name, at); } }
+    else if (k === O.showText && at) for (const q of ops.argsArray[i][0]) if (q?.fontChar && q.unicode?.trim()) at.g.set(q.fontChar, (at.g.get(q.fontChar) || 0) + 1);
+  });
+}
+/** which of them are bold (thicker than the one most text is in) and slanted ("name|i"), from how their letters look */
+export function looks(all: Faces, out: Set<string>) {
+  if (!all.size) return; const W = 400, H = 300, c = document.createElement("canvas"); c.width = W; c.height = H; const k = c.getContext("2d", { willReadFrequently: true })!, S: { name: string; khmer: boolean; n: number; stem: number }[] = [];
+  for (const [name, { font, khmer, g }] of all) {
+    const L = [...g].sort((a, b) => b[1] - a[1]).slice(0, 14), R: number[] = []; let up = 0, lean = 0; if (L.length < 4) continue;
+    for (const [ch] of L) { k.fillStyle = "#fff"; k.fillRect(0, 0, W, H); k.fillStyle = "#000"; k.font = `200px "${font.loadedName}"`; k.fillText(ch, 60, 220); const D = k.getImageData(0, 0, W, H).data, A = new Float64Array(W), B = new Float64Array(W + 80); for (let y = 60; y < 220; y++) { let n = 0; for (let x = 0; x < W; x++) { if (D[(y * W + x) * 4] < 128) { n++; A[x]++; B[Math.round(x - (220 - y) * .2) + 40]++; } else { if (n > 3 && n < 60) R.push(n); n = 0; } } } for (const v of A) up += v * v; for (const v of B) lean += v * v; }
+    if (!R.length) continue; R.sort((a, b) => a - b); S.push({ name, khmer, n: [...g.values()].reduce((a, v) => a + v, 0), stem: R[R.length >> 1] }); if (lean > up * 1.05) out.add(name + "|i");
+  }
+  for (const s of S) { const main = S.filter((q) => q.khmer === s.khmer).sort((a, b) => b.n - a.n)[0]; if (s !== main && s.stem > main.stem * 1.18) out.add(s.name); }
+}
 export function heavy(P: Ink[]) {
   const all: Ink["faces"] = {}, bold = new Set<string>(), base = (k: string) => k.replace(/^[A-Z]{6}\+/, "").replace(/\|3$/, ""); for (const p of P) for (const k in p.faces) { const f = (all[k] ||= { n: 0, w: {} }); f.n += p.faces[k].n; Object.assign(f.w, p.faces[k].w); }
   const K = Object.keys(all); for (const k of K) { if (!k.endsWith("|3")) continue; const same = K.filter((q) => q !== k && base(q) === base(k) && all[q].n > 3); if (same.some((q) => !q.endsWith("|3"))) { bold.add(k); continue; } const main = same.sort((a, b) => all[b].n - all[a].n)[0]; if (!main || all[main].n < all[k].n) continue; const both = Object.keys(all[k].w).filter((c) => all[main].w[c]); if (both.length > 2 && both.reduce((n, c) => n + all[k].w[c] / all[main].w[c], 0) / both.length > 1.015) bold.add(k); } return bold;
@@ -173,6 +193,8 @@ function edge(R: Run[], L: Row[], right: number, full: boolean, kern?: boolean) 
     const more = wide([...T.slice(0, -1), { ...last, s: last.s.trimEnd() + (/[-\u2010-\u2014\u00ad]\s*$/.test(last.s) || (km && !/\s$/.test(last.s)) ? "" : " ") }, ...word]); if (more == null) return undefined; /* the PDF ends this line on purpose */ if (more - have < -last.z * (full ? 3 : 2)) continue; hi = Math.min(hi, more - have); long.push({ T, w: w - have, more: more - have });
   }
   if (!isFinite(lo) || !isFinite(hi)) return undefined;
+  /* the longest line leaves room for a word more on another: no edge suits both, so the PDF's own ends are kept there */
+  if (!full && lo - hi > 1.5 && R.some((r) => KM.test(r.s))) { const s = lo + 3.5; for (const { T, more } of long) { const e = R.find((r) => r === T[T.length - 1]), n = e && R[R.indexOf(e) + 1]; if (e && n && more < s + 1) { e.s = e.s.trimEnd().replace(/\u200b+$/, "") + "\n"; n.s = n.s.trimStart(); } } return s; }
   const spare = R.some((r) => KM.test(r.s)) ? Math.max(.8, Math.min(3.5, (hi - lo) / 2)) : .8, s = full ? Math.max(0, lo + spare, Math.min(1.5, hi - 1)) : hi - lo < 1.6 ? (lo + hi) / 2 : Math.max(lo + spare, Math.min(4, hi - 1));
   for (const { T, w, more } of long) { const on = T.filter((r) => R.includes(r)), n = on.reduce((q, r) => q + signs(r.s), 0), k = R.some((r) => KM.test(r.s)) ? Math.round(Math.max(1, Math.min(s - more + 3, s - (more + w) / 2)) / n * 20) / 20 : Math.ceil((s + 1 - more) / n * 20) / 20; if (k > 0 && more < s + .6 && k <= Math.max(.15, T[0].z * .03) && w + k * n < s - .3) for (const r of on) r.snug = (r.snug || 0) - k; }
   return s;
