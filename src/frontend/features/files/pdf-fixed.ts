@@ -4,7 +4,7 @@ import { natural } from "./pdf-look.js";
 import { netIn, whole } from "./pdf-grid.js";
 
 export interface Area { x: number; y: number; w: number; h: number }
-export interface Fixed { /** a page without any text */ mute?: boolean; src: string; w: number; h: number; boxes: (Area & { al: string; runs: Run[]; grid?: Grid })[] }
+export interface Fixed { /** a page without any text */ mute?: boolean; src: string; w: number; h: number; boxes: (Area & { al: string; runs: Run[]; grid?: Grid; /** the line height of a box with several lines */ lh?: number })[] }
 interface Cell { al: string; from: number; to: number; runs: Run[]; wide?: number; /** 0: goes on from the row above */ high?: number; lines?: { gap: number; h: number; from: number; runs: Run[] }[] }
 interface Grid { X: number[]; line: number; rows: { h: number; cells: Cell[] }[] }
 interface Piece { a: number; b: number; y: number; z: number; n: number; num: boolean; words: number }
@@ -124,7 +124,7 @@ function framed(G: Fixed["boxes"], O: Fixed["boxes"], T: Piece[], ink: Ink): Fix
     const rows: Grid["rows"] = []; for (let i = 0; i < N.Y.length - 1 && !bad; i++) { const C: Cell[] = []; for (const a of N.areas.filter((q) => q.i <= i && q.i + q.tall > i).sort((p, q) => p.j - q.j)) {
       const P = own.get(a)!, c = cut[a.j], tail = a.wide === 1 && c != null ? last(P) : undefined, x = N.X[a.j], x2 = N.X[a.j + a.wide], parts = tail ? [cell(P.filter((p) => p !== tail), x, c!, N.Y[a.i], 1), cell([tail], c!, x2, N.Y[a.i], 1)] : [cell(P, x, x2, N.Y[a.i], first[a.j + a.wide] - first[a.j])];
       for (const q of parts) { if (!q) { bad = true; break; } C.push(a.tall === 1 ? q : a.i === i ? { ...q, high: a.tall } : { ...q, high: 0, lines: [] }); } } rows.push({ h: N.Y[i + 1] - N.Y[i], cells: C }); }
-    if (bad) continue; const used = new Set(free.map((p) => O[p.n])), at = out.findIndex((q) => used.has(q)), made = { x: X[0], y: t, w: x1 - x0, h: b - t + 4, al: "", runs: free.flatMap((p) => O[p.n].runs), grid: { X, line: 8, rows } }; out = out.flatMap((q, k) => (k === at ? [made] : used.has(q) ? [] : [q]));
+    if (bad) continue; const used = new Set(free.map((p) => O[p.n])), at = out.findIndex((q) => used.has(q)), made: Fixed["boxes"][number] = { x: X[0], y: t, w: x1 - x0, h: b - t + 4, al: "", runs: free.flatMap((p) => O[p.n].runs), grid: { X, line: 8, rows } }; out = out.flatMap((q, k) => (k === at ? [made] : used.has(q) ? [] : [q]));
   }
   return out;
 }

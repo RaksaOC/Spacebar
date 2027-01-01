@@ -165,12 +165,12 @@ async function mend(doc: DocState, code: string, res: any, had: Map<any, Face>, 
       if (q > 0 && q < k) k = q;
     }
     /* a gap as wide as a space, left by moving the pen, is a space */
-    const q = !j && k === G.length && k ? spot[k - 1].p : null, till = q && q !== p && q.end != null && p.end != null ? Math.max(...spot.slice(-12).map((s) => (beside(s.p, p) && s.p !== p ? s.p.end ?? -1e9 : -1e9))) : NaN; if (q && g && g !== " " && !SIGN.test(g) && G[k - 1] !== " " && beside(q, p) && x - till > .28 && x - till < 1.3) { G.push(" "); at.push(n); spot.push({ x, p }); k++; }
+    const q = !j && k === G.length && k ? spot[k - 1].p : null, till = q && q !== p && q.end != null && p.end != null ? Math.max(...spot.slice(-12).map((s) => (beside(s.p, p) && s.p !== p ? s.p.end ?? -1e9 : -1e9))) : NaN; if (q && g && g !== " " && (!SIGN.test(g) || (g === "\u17d2\u179a" && p.glyphs.length > 1)) && G[k - 1] !== " " && beside(q, p) && x - till > .28 && x - till < 1.3) { G.push(" "); at.push(n); spot.push({ x, p }); k++; }
     G.splice(k, 0, g); at.splice(k, 0, k < at.length ? at[k - 1] : n); spot.splice(k, 0, { x, p }); }); });
   /* a syllable drawn in several steps joins them into one marked part, as long as no other marked part starts or ends in between */
   for (const w of written(G)) { const a = at[w.from], z = at[w.to]; (P[a] as Piece).say += w.s; for (let n = a; n < z; n++) join.add(n); }
   let o = "", inside = false; P.forEach((p, n) => { if (typeof p === "string") { o += p; return; } if ("edge" in p) { o += gone(p) ? " " : " " + p.edge + " "; return; }
-    if (!inside) { let say = p.say!, k = n; while (join.has(k)) { let q = k + 1; while (q < P.length && (typeof P[q] === "string" || gone(P[q]))) q++; if (q >= P.length || "edge" in (P[q] as object)) break;
+    if (!inside) { let say = p.say!, k = n; while (join.has(k)) { let q = k + 1; while (q < P.length && (typeof P[q] === "string" || gone(P[q]))) q++; if (q >= P.length || "edge" in (P[q] as object) || (P[k] as Piece).y - (P[q] as Piece).y > Math.abs((P[k] as Piece).em) * .9) break;
       /* a reader ends a marked part where a block of text ends (ET); "ET BT" only takes the pen back to the corner, which can be said without ending the block */
       const flat = P.slice(k + 1, q).map((x) => (typeof x === "string" ? x.replace(/(^|\s)ET\s+BT(?=\s|$)/g, " 1 0 0 1 0 0 Tm") : x)); if (flat.some((x) => typeof x === "string" && /\(|(^|\s)(ET|BT|q|Q|Do|cm)(\s|$)/.test(x))) break; P.splice(k + 1, q - k - 1, ...flat); for (let j = k; j < q; j++) join.add(j); k = q; say += (P[k] as Piece).say; } o += ` /Span <</ActualText ${utf16(say)}>> BDC ${p.code}`; last = k; inside = true; } else o += p.code; if (n === last) { o += " EMC "; inside = false; } });
   return o + code.slice(kept);
@@ -202,7 +202,7 @@ export async function readable(bytes: Uint8Array): Promise<Uint8Array> {
 export interface PageText { items: any[]; styles: Record<string, any> }
 /** for reading a PDF on screen: the text of a page with its Khmer put right, or null when the page's own text is good. end: when the PDF is closed */
 export async function reader(file: Blob): Promise<{ text: (n: number, page: any) => Promise<PageText | null>; end: () => void } | null> {
-  if (file.size > 8e7) return null; const own = new Uint8Array(await file.arrayBuffer()), good = await readable(own), said = await spoken(good); let copy: Promise<any> | null = null, over = false;
+  if (file.size > 8e7) return null; const own = new Uint8Array(await file.arrayBuffer()); let open = own; /* a file that only limits copying or printing opens without a password, but its fonts can be read only in a copy without the lock */ if (/\/Encrypt\b/.test(latin(own))) try { open = await (await import("/viewers/pdf.js")).gather([{ data: own.slice() }]); } catch { return null; } const good = await readable(open), said = await spoken(good); let copy: Promise<any> | null = null, over = false;
   return {
     async text(n, page) { const s = await said(n - 1); if (over || !s || !s.marks || !KHMER.test(s.text)) return null; if (good !== own) { copy ||= import("/viewers/pdf.js").then((v) => v.read(good.slice())); page = await (await copy).getPage(n); } return content(page, s); },
     end() { over = true; copy?.then((d) => d.destroy()).catch(() => {}); },

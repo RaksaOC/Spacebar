@@ -88,10 +88,35 @@ function spaced(L: any[], text: string) {
   return out;
 }
 let words1: Intl.Segmenter | undefined;
+/** the lines of narrow columns that end because the next word had no room: the paragraph goes on after them */
+export function running(L: { x: number; x2: number; y: number; z: number; s?: string }[]) {
+  const on = new Set<(typeof L)[number]>(); if (typeof Intl === "undefined" || !Intl.Segmenter) return on; words1 ||= new Intl.Segmenter("km", { granularity: "word" });
+  for (let i = 0; i < L.length;) {
+    let e = i + 1; while (e < L.length && Math.abs(L[e].x - L[i].x) < 2 && Math.abs(L[e].z - L[i].z) < .6 && L[e].y > L[e - 1].y && L[e].y - L[e - 1].y < L[i].z * 4) e++;
+    const G = L.slice(i, e), right = Math.max(...G.map((l) => l.x2)), step = Math.min(...G.slice(1).map((l, k) => l.y - G[k].y)), full: typeof L = []; let n = 0; i = e; if (G.length < 4) continue;
+    G.slice(1).forEach((l, k) => { const p = G[k]; if (l.y - p.y > step * 1.2) return; n++; const s = l.s!.trim(), word = KHMER.test(s.charAt(0)) ? [...words1!.segment(/^[^\s\u200b]+/.exec(s)![0])][0].segment : /^\S+/.exec(s)?.[0] || ""; if (p.x2 + (l.x2 - l.x) * word.length / Math.max(1, s.length) > right - 1) full.push(p); });
+    if (n > 2 && full.length >= n * .6) for (const l of full) on.add(l);
+  }
+  return on;
+}
+/** on a page whose text stands in boxes, the lines of a paragraph share one: they keep their ends, and can be edited together */
+export function flowing<T extends { x: number; y: number; w: number; h: number; al: string; runs: { s: string; x: number; y: number; w: number; z: number; pre?: string; up?: string }[]; grid?: unknown; lh?: number }>(O: T[]): T[] {
+  const lines = O.flatMap((o) => { const R = o.runs.filter((r) => r.s.trim()); return o.grid || o.al || !R.length || R.some((r) => r.up) ? [] : [{ o, x: Math.min(...R.map((r) => r.x)), x2: Math.max(...R.map((r) => r.x + r.w)), y: R[0].y, z: R[0].z, s: o.runs.map((r) => r.s).join("") }]; }), cols: (typeof lines)[] = [];
+  for (const l of lines.sort((p, q) => p.y - q.y)) { const c = cols.find((q) => Math.abs(q[0].x - l.x) < 2 && Math.abs(q[q.length - 1].z - l.z) < .6); if (c) c.push(l); else cols.push([l]); }
+  const gone = new Set<T>(), made = new Map<T, T>();
+  for (const c of cols) {
+    const on = running(c); for (let i = 0; i < c.length;) {
+      let e = i; while (e + 1 < c.length && on.has(c[e]) && (e === i || Math.abs(c[e + 1].y - c[e].y - (c[i + 1].y - c[i].y)) < 1)) e++; if (e === i) { i++; continue; }
+      const G = c.slice(i, e + 1), lh = (G[G.length - 1].y - G[0].y) / (G.length - 1), runs = G.flatMap((l, k) => l.o.runs.map((r, j) => { if (k === G.length - 1 || j < l.o.runs.length - 1) return r; const t = l.s, n = G[k + 1].s, close = KHMER.test(t.trimEnd().slice(-1)) && KHMER.test(n.trimStart().charAt(0)) && !/\s$/.test(t) && !wrapped(t, n); return { ...r, s: r.s.trimEnd() + (close ? "" : " ") + "\n" }; }));
+      made.set(G[0].o, { ...G[0].o, y: G[0].y - lh * .8, w: Math.max(...G.map((l) => l.o.w)), h: lh * G.length + 4, lh, runs }); G.slice(1).forEach((l) => gone.add(l.o)); i = e + 1;
+    }
+  }
+  return O.flatMap((o) => (made.has(o) ? [made.get(o)!] : gone.has(o) ? [] : [o]));
+}
 /** Chrome leaves out the space where a line wraps. It was there after a sentence mark or a number, and most likely where the words around it are all spaced one by one */
 export function wrapped(before: string, after: string) {
   if (/[។៕៖៘.!?,;:)\]»”]$/.test(before) || /[\d\u17e0-\u17e9%៛]$/.test(before) || /^[\d\u17e0-\u17e9៛([«“]/.test(after)) return true; if (typeof Intl === "undefined" || !Intl.Segmenter) return false;
-  words1 ||= new Intl.Segmenter("km", { granularity: "word" }); const count = (s: string) => [...words1!.segment(s)].filter((q) => q.isWordLike).length, a = before.split(/\s+/).slice(-3), b = after.split(/\s+/).slice(0, 3), near = [...a.slice(0, -1), ...b.slice(1)].filter((s) => KHMER.test(s)); return near.length > 1 && [...near, a[a.length - 1], b[0]].every((s) => count(s) < 3) && near.reduce((n, s) => n + count(s), 0) / near.length < 1.6;
+  words1 ||= new Intl.Segmenter("km", { granularity: "word" }); /* Chrome wraps only between words: where the two would read as one, a space stood between them */ const tail = /[^\s\u200b]*$/.exec(before)![0], head = /^[^\s\u200b]*/.exec(after)![0]; if (KHMER.test(tail.slice(-1)) && KHMER.test(head.charAt(0)) && ![...words1.segment(tail + head)].some((q) => q.index === tail.length)) return true; const count = (s: string) => [...words1!.segment(s)].filter((q) => q.isWordLike).length, a = before.split(/\s+/).slice(-3), b = after.split(/\s+/).slice(0, 3), near = [...a.slice(0, -1), ...b.slice(1)].filter((s) => KHMER.test(s)); return near.length > 1 && [...near, a[a.length - 1], b[0]].every((s) => count(s) < 3) && near.reduce((n, s) => n + count(s), 0) / near.length < 1.6;
 }
 async function put(page: any, said: Mark[] | null) {
   const c = await page.getTextContent({ includeMarkedContent: true }), begins = c.items.filter((i: any) => /^begin/.test(i.type || "")).length; if (!said || said.length !== begins) return c;
