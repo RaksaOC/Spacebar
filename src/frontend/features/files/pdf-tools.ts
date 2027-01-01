@@ -9,7 +9,7 @@ import { readable } from "./pdf-khmer.js";
 import { OLD } from "./pdf-old.js";
 import { accented, content, flowing, running, spoken, wrapped } from "./pdf-words.js";
 import type { Look as PageLook, Pen, Sheet } from "./pdf-look.ts";
-import { MARK, artIn, boxesOf, crop, designed, garbled, inside, shoot, shows, sick, small as slim, stepsOf, type Fixed, unframed } from "./pdf-fixed.js";
+import { MARK, artIn, boxesOf, crop, designed, laid, outlined, garbled, inside, shoot, shows, sick, small as slim, stepsOf, type Fixed, unframed } from "./pdf-fixed.js";
 import { type Faces, looks, unnamed, sign, fits, local, type Ink, columns, cut, edges, evenly, family, heavy, paint, place, rims, rowsIn, STICKER, stickers } from "./pdf-look.js";
 import { slabs, belts, filled, net, seams, stands, striped, tiers, walled } from "./pdf-grid.js";
 export interface ResState {
@@ -77,7 +77,7 @@ const count = async (ctx: ToolContext) => { await raw(ctx); return ctx._n; };
 async function doc(ctx: ToolContext, pages?: any) { const v = await V(); return C.load(await v.gather([{ data: await raw(ctx), pages }], ctx.pass)); }
 const read = async (ctx: ToolContext) => (await V()).read(await raw(ctx), ctx.pass);
 /** the file for reading its text: without its password, and with its Khmer put right */
-async function legible(ctx: ToolContext): Promise<Uint8Array> { if (ctx._read) return ctx._read; const b = await raw(ctx), own = ctx.pass || /\/Encrypt\b/.test(new TextDecoder("latin1").decode(b)) ? await (await V()).gather([{ data: b }], ctx.pass) : b, r = await readable(own); ctx._khmer = r !== own; return (ctx._read = r); }
+async function legible(ctx: ToolContext): Promise<Uint8Array> { if (ctx._read) return ctx._read; const b = await raw(ctx), open = ctx.pass || /\/Encrypt\b/.test(new TextDecoder("latin1").decode(b)) ? await (await V()).gather([{ data: b }], ctx.pass) : b, { b: own, on } = await C.settle(open).catch(() => ({ b: open, on: new Set<number>() })), r = await readable(own); ctx._khmer = r !== own; ctx._filled = on; return (ctx._read = r); }
 const RANGE = (n: any, more?: { p?: string; v?: string }) => ({ k: "pages", t: "text", n: "Pages", p: `All ${n}. Or 1-3, 5`, ...more }), chosen = (v: ToolValues, n: number) => (v.pages && v.pages.trim() ? [...new Set(pagesOf(v.pages, n))] : [...Array(n).keys()]);
 const NUM = (x: number) => +x.toFixed(3), rgb = (h: string) => [1, 3, 5].map((i) => NUM(parseInt(h.slice(i, i + 2), 16) / 255)).join(" "), plainText = (s: string) => /^[\x20-\x7e]*$/.test(s);
 const FONT: any = { sans: ["Helvetica-Bold", "Helvetica"], serif: ["Times-Bold", "Times-Roman"], mono: ["Courier-Bold", "Courier"] };
@@ -96,6 +96,8 @@ const spot = (p: string, W: number, H: number, w: number, h: number, m: number) 
 export interface Run { /** a font that draws plain digits as Khmer ones */ auto?: boolean; /** the empty room beside a number in a coloured box */ room?: string; bg?: string; box?: boolean; /** written up or down the page */ side?: boolean; tex?: boolean; pad?: boolean; snug?: number; rise?: number; wide?: number; u?: boolean; k?: boolean; f?: string; c?: string; s: string; b?: boolean; i?: boolean; m?: boolean; up?: string; href?: string; pre?: string; glue?: boolean; /** in an old Khmer font, with one of Khmer OS in its place */ old?: boolean; x: number; y: number; w: number; z: number }
 export interface Block { pen?: string; hung?: boolean; /** lines exactly as high as lh */ exact?: boolean; /** a list that is marked with dashes */ dash?: boolean; edge?: number; /** the colour of its number or sign */ hue?: string; /** the size of its number, where the text has another */ size?: number; face?: string; /** the sign in front of a list item, where it isn't Word's own */ dot?: string; mark?: string; heavy?: boolean; said?: string; held?: boolean; frame?: string; rule?: { l: number; r: number; gap: number; h?: number; c?: string }; typed?: Run[]; turns?: number[]; headed?: number; fixed?: Fixed; cont?: boolean; /** lines of a narrow column that only wrapped */ flow?: boolean; tabs?: string; sec?: number; bar?: string; bg?: string; lead?: number; float?: boolean; over?: number; high?: number[]; /** rows whose lines have a fixed height */ tight?: number[]; leads?: number[][]; /** how far below the top of its row a cell begins */ drop?: number[][]; crown?: number; dbl?: number[]; al?: string; ind?: number; first?: number; gap?: number; lh?: number; brk?: boolean; cells?: Run[][][]; spans?: number[][]; tall?: number[][]; bands?: ({ y: number; h: number } | undefined)[]; cols?: number[]; ruled?: boolean; open?: boolean; /** the cells of a table without upright lines that have a line above ("t") or below ("b") */ rims?: string[][]; /** its columns are known from its lines */ laned?: boolean; shade?: string[][]; t: string; page: number; y: number; lv?: number; n?: number; runs?: Run[]; rows?: string[][]; pic?: { src: string; w: number; h?: number; x?: number } }
 interface TagNode { role?: string; type?: string; id?: string; children?: TagNode[] }
+/** a name that a PDF maker put in place of the font's own: "CIDFont+F1" (Microsoft Print to PDF), "___WRD_EMBED_SUB_45" (Word) */
+const NAMELESS = /^([A-Z]{6}\+)?(CIDFont\+F\d+|_+WRD_EMBED\w*)/;
 /** the name pdf.js writes into the font file itself; the page only knows a font as "g_d0_f1" */
 function fontName(data?: Uint8Array) {
   if (!data || data.length < 12) return "";
@@ -103,8 +105,9 @@ function fontName(data?: Uint8Array) {
   try {
     for (let i = 0; i < d.getUint16(4); i++) {
       const o = 12 + i * 16; if (text(o, 4) !== "name") continue;
-      const at = d.getUint32(o + 8), from = at + d.getUint16(at + 4);
-      for (let j = 0; j < d.getUint16(at + 2); j++) { const r = at + 6 + j * 12; if (d.getUint16(r + 6) === 6) return text(from + d.getUint16(r + 10), d.getUint16(r + 8)); }
+      const at = d.getUint32(o + 8), from = at + d.getUint16(at + 4); let any = "";
+      for (let j = 0; j < d.getUint16(at + 2); j++) { const r = at + 6 + j * 12; if (d.getUint16(r + 6) === 6) { const t = text(from + d.getUint16(r + 10), d.getUint16(r + 8)); if (!NAMELESS.test(t)) return t; any ||= t; } }
+      return any;
     }
   } catch { /* a broken font still has its text */ }
   return "";
@@ -121,9 +124,10 @@ function reader(page: any, styles: Record<string, any>, links: any[], bold?: Set
   const v = page.getViewport({ scale: 1 }), had: Record<string, { b: boolean; i: boolean; m: boolean; f: string; auto?: boolean }> = {}, old: Record<string, number> = {};
   const face = (id: string) => {
     if (had[id]) return had[id]; let f: any = null; try { f = page.commonObjs.get(id); } catch { /* not drawn yet */ }
-    const n = f ? [f.name, fontName(f.data), f.systemFontInfo && f.systemFontInfo.baseFontName].join(" ") : "";
-    const was = OLD.word((f && (f.name || fontName(f.data))) || ""); if (was) old[id] = was.big;
-    return (had[id] = { b: !!(f && (f.bold || f.black || (bold && bold.has(f.name + (f.isType3Font ? "|3" : ""))))) || /bold|black|heavy|[-,]?bd\b|-\d{0,3}(bd|blk|hv|dem|demi)(it|cn|ou)*\b|-medi(ital|obli)?\b|\b(cm|sf)bx|\bcmmib/i.test(n), i: !!(f && (f.italic || bold?.has(f.name + "|i"))) || /ital|obli|\b(cm|sf)(ti|sl|mi|bxti|bxsl)/i.test(n) || /(-|[a-z])It\b/.test(n), m: /mono|courier|consol/i.test(n + (styles[id] || {}).fontFamily), f: was ? was.f : family((f && (f.name || fontName(f.data))) || ""), ...(/-KhAuto/i.test(n) ? { auto: true } : {}) });
+    const inside = f ? fontName(f.data) : "", called = f ? (f.name && !(NAMELESS.test(f.name) && inside) ? f.name : inside) : "";
+    const n = f ? [f.name, inside, f.systemFontInfo && f.systemFontInfo.baseFontName].join(" ") : "";
+    const was = OLD.word(called || ""); if (was) old[id] = was.big;
+    return (had[id] = { b: !!(f && (f.bold || f.black || (bold && bold.has(f.name + (f.isType3Font ? "|3" : ""))))) || /bold|black|heavy|[-,]?bd\b|-\d{0,3}(bd|blk|hv|dem|demi)(it|cn|ou)*\b|-medi(ital|obli)?\b|\b(cm|sf)bx|\bcmmib/i.test(n), i: !!(f && (f.italic || bold?.has(f.name + "|i"))) || /ital|obli|\b(cm|sf)(ti|sl|mi|bxti|bxsl)/i.test(n) || /(-|[a-z])It\b/.test(n), m: /mono|courier|consol/i.test(n + (styles[id] || {}).fontFamily), f: was ? was.f : family(NAMELESS.test(called) ? "" : called || ""), ...(/-KhAuto/i.test(n) ? { auto: true } : {}) });
   };
   const areas: { url: string; r: number[] }[] = []; for (const a of links) { if (!a.url) continue; const q = a.quadPoints; if (q && q.length >= 8) for (let i = 0; i < q.length; i += 8) areas.push({ url: a.url, r: [Math.min(q[i], q[i + 4]), Math.min(q[i + 1], q[i + 5]), Math.max(q[i + 2], q[i + 6]), Math.max(q[i + 1], q[i + 5])] }); else areas.push({ url: a.url, r: a.rect }); }
   /* bullets and boxes of the sign fonts are plain letters or control codes in the file: the sign they show, in a font that every computer has */
@@ -242,6 +246,8 @@ function joined(cells: Run[][][], spans: number[][], out: string[][], cols: numb
   return X;
 }
 /** a page of a tagged PDF (Word, Excel, Chrome, Google Docs) as blocks, or null when its tags miss part of the text */
+/** a sheet of Excel with boxes lying on it, as a form has. Its tags name them after all the tables, wherever they stand, so it is kept as it looks */
+const formed = (q: TagNode | null): boolean => { const C = q?.children || [], t = C.findIndex((c) => c.role === "Table"); return q?.role === "Part" ? t >= 0 && C.slice(t).some((c) => c.role === "Sect") : C.some(formed); };
 async function tagged(page: any, links: any[], n: number, said: Said | null, sheet: Sheet, bold: Set<string>): Promise<Block[] | null> {
   const tree: TagNode | null = await page.getStructTree().catch(() => null); if (!tree) return null;
   const c = await content(page, said), of = reader(page, c.styles, links, bold), T: Record<string, Run[]> = {}, open: string[] = []; let all = 0, seen = 0;
@@ -340,9 +346,9 @@ async function stick(page: any, ink: Sheet["ink"], known: Map<string, string>) {
   }
 }
 async function renumber(V1: Awaited<ReturnType<typeof V>>, page: any, ink: Sheet["ink"]) {
-  const texts = (L: number[]) => L.flatMap((f, i) => (f === V1.OPS.showText ? [i] : [])), own: number[] = (await page.getOperatorList()).fnArray, from = texts(own); await shoot(page, .1, { bare: true, keep: () => true });
+  const texts = (L: number[], op = V1.OPS.showText) => L.flatMap((f, i) => (f === op ? [i] : [])), own: number[] = (await page.getOperatorList()).fnArray, from = texts(own); await shoot(page, .1, { bare: true, keep: () => true });
   let drawn = own; for (const s of page._intentStates?.values() || []) { const f: number[] = s.operatorList?.fnArray || []; if (f.length && f.length < drawn.length) drawn = f; }
-  const to = texts(drawn); if (drawn === own || to.length !== from.length) return; const at = new Map(from.map((i, n) => [i, to[n]])); for (const e of [...ink.said, ...ink.stickers.flatMap((k) => k.on)]) e.i = at.get(e.i!);
+  const to = texts(drawn); if (drawn === own) return; const A = texts(own, V1.OPS.constructPath), B = texts(drawn, V1.OPS.constructPath), path = new Map(A.map((i, n) => [i, B[n]])); for (const a of ink.art) if (a.i != null) a.i = A.length === B.length ? path.get(a.i) : undefined; if (to.length !== from.length) return; const at = new Map(from.map((i, n) => [i, to[n]])); for (const e of [...ink.said, ...ink.stickers.flatMap((k) => k.on)]) e.i = at.get(e.i!);
 }
 /** a page whose text runs up or down it is read, drawn and written lying on its side */
 async function upright(page: any) {
@@ -358,11 +364,11 @@ export async function blocks(ctx: ToolContext, say: (a0: number) => void, pics?:
   const inks: Sheet["ink"][] = [], faces: Faces = new Map(); for (let i = 1; i <= d.numPages; i++) { const p = await d.getPage(i); if (look) await upright(p); const ops = await p.getOperatorList(), font = (id: string) => { try { return p.commonObjs.get(id); } catch { return null; } }; inks.push(paint(ops, V1.OPS, p.getViewport({ scale: 1 }).transform, font)); if (look) unnamed(ops, V1.OPS, font, faces); } const bold = heavy(inks); looks(faces, bold);
   const glued = new Map<string, string>(), khmer: LL[] = []; if (look) for (let i = 1; i <= d.numPages; i++) if (inks[i - 1].said.some((e) => /[\u1780-\u17ff]/.test(e.s))) khmer.push(...(await lines(await d.getPage(i), [], await saidOn(i - 1))).L); const ill = sick(khmer);
   for (let i = 1; i <= d.numPages; i++) {
-    const p = await d.getPage(i), links = await p.getAnnotations().catch(() => []), own = await saidOn(i - 1), ink = inks[i - 1], maker = String((await d.getMetadata().catch(() => null))?.info?.Producer || ""), by = { tex: /tex|dvips/i.test(maker), kern: !/microsoft/i.test(maker), skia: /skia/i.test(maker) }; let x = await lines(p, links, own, ink, bold, !!look); sheets.push({ w: x.w, h: x.h, edge: [], ink, ...by }); pictures.push([]);
+    const p = await d.getPage(i), links = await p.getAnnotations().catch(() => []), own = await saidOn(i - 1), ink = inks[i - 1], about = (await d.getMetadata().catch(() => null))?.info, maker = String(about?.Producer || ""), drawn = /indesign|illustrator|canva|publisher|quark|pagemaker|corel|photoshop|scribus|affinity|figma/i.test(maker + " " + (about?.Creator || "")), by = { tex: /tex|dvips/i.test(maker), kern: !/microsoft/i.test(maker), skia: /skia/i.test(maker) }; let x = await lines(p, links, own, ink, bold, !!look); sheets.push({ w: x.w, h: x.h, edge: [], ink, ...by }); pictures.push([]);
     if (look && !ghost(ink)) {
       const art = artIn(ink, x.w, x.h, x.L); for (const e of ink.said) if (e.deco && !e.hid && !art.figs.some((a) => inside([a], e.x + e.w / 2, e.y))) art.figs.push({ x: e.x - 2, y: e.y - e.deco, w: e.w + 4, h: e.deco * 1.3, img: false }); let bad = garbled(x.L, ill, ctx._khmer);
-      /* a page of drawings only, between pages with text, comes along as a picture */ const whole = designed(x.L, art, ink, bad, x.w, x.h) || (!x.L.length && ink.art.length > 0); if (whole || art.figs.length || ink.stickers.length) await renumber(V1, p, ink); if (whole && x.L.some((l) => l.before)) { x = { ...x, L: x.L.flatMap((l) => l.before || [l]) }; bad = garbled(x.L, ill, ctx._khmer); }
-      if (whole) { const all = stepsOf(ink, x.L, x.L), bare = await shoot(p, 1, { bare: true, keep: (n: number) => !all.has(n) }), full = await shoot(p, 1, { bare: true }), good = x.L.filter((l) => !bad.has(l) && !l.r.some((r) => r.side) && shows(full, bare, l)), hide = stepsOf(ink, good, x.L); for (const l of x.L) { if (!good.includes(l) || !x.L.some((q) => q !== l && q.x < l.x2 && l.x < q.x2 && q.y - q.z < l.y + l.z * .3 && l.y - l.z < q.y + q.z * .3)) continue; const own = stepsOf(ink, [l], x.L), less = await shoot(p, 1, { bare: true, keep: (n: number) => !own.has(n) }); if (!shows(full, less, l)) { good.splice(good.indexOf(l), 1); own.forEach((n) => hide.delete(n)); } } ink.said.forEach((e) => { if (e.big) hide.delete(e.i); }); pictures[i - 1].push({ t: "fixed", page: i - 1, y: 0, fixed: { w: x.w, h: x.h, mute: !x.L.length, src: slim(await shoot(p, 2.5, { bare: true, keep: (n: number) => !hide.has(n) })), boxes: by.skia ? flowing(boxesOf(good.flatMap(unframed), x.w, ink)) : boxesOf(good.flatMap(unframed), x.w, ink) } }); P.push({ ...x, L: [] }); tags.push(null); if (say) say(i / d.numPages); continue; }
+      /* a page of drawings only, between pages with text, comes along as a picture */ const whole = designed(x.L, art, ink, bad, x.w, x.h) || (x.L.length > 0 && !!ctx._filled?.has(i)) || (drawn && x.L.length > 0 && laid(ink, x.w, x.h)) || (x.L.length > 0 && /excel/i.test(maker + (about?.Creator || "")) && formed(await p.getStructTree().catch(() => null))) || (!x.L.length && ink.art.length > 0); if (whole || art.figs.length || ink.stickers.length) await renumber(V1, p, ink); if (whole && x.L.some((l) => l.before)) { x = { ...x, L: x.L.flatMap((l) => l.before || [l]) }; bad = garbled(x.L, ill, ctx._khmer); }
+      if (whole) { const all = stepsOf(ink, x.L, x.L), bare = await shoot(p, 1, { bare: true, keep: (n: number) => !all.has(n) }), full = await shoot(p, 1, { bare: true }), good = x.L.filter((l) => !bad.has(l) && !l.r.some((r) => r.side) && shows(full, bare, l)), hide = stepsOf(ink, good, x.L); for (const l of good) outlined(ink, l).forEach((n) => hide.add(n)); for (const l of x.L) { if (!good.includes(l) || !x.L.some((q) => q !== l && q.x < l.x2 && l.x < q.x2 && q.y - q.z < l.y + l.z * .3 && l.y - l.z < q.y + q.z * .3)) continue; const own = stepsOf(ink, [l], x.L), less = await shoot(p, 1, { bare: true, keep: (n: number) => !own.has(n) }); if (!shows(full, less, l)) { good.splice(good.indexOf(l), 1); own.forEach((n) => hide.delete(n)); } } ink.said.forEach((e) => { if (e.big) hide.delete(e.i); }); pictures[i - 1].push({ t: "fixed", page: i - 1, y: 0, fixed: { w: x.w, h: x.h, mute: !x.L.length, src: slim(await shoot(p, 2.5, { bare: true, keep: (n: number) => !hide.has(n) })), boxes: by.skia ? flowing(boxesOf(good.flatMap(unframed), x.w, ink)) : boxesOf(good.flatMap(unframed), x.w, ink) } }); P.push({ ...x, L: [] }); tags.push(null); if (say) say(i / d.numPages); continue; }
       if (art.figs.length && ink.said.some((e) => !e.hid)) { ink.figs = art.figs; const hide = new Set(ink.said.filter((e) => !inside(art.figs, e.x + e.w / 2, e.y)).map((e) => e.i)), shot = await shoot(p, 3, { bare: true, keep: (n: number) => !hide.has(n) }); for (const a of art.figs) pictures[i - 1].push({ t: "pic", page: i - 1, y: a.y, pic: { src: crop(shot, a, 3), w: Math.round(a.w * 96 / 72), h: a.h, x: a.x } }); x = await lines(p, links, own, ink, bold, !!look); }
       if (ink.stickers.length) { await stick(p, ink, glued); x = await lines(p, links, own, ink, bold, !!look); }
     }

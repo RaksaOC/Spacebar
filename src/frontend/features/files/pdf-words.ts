@@ -72,8 +72,17 @@ export function accented(L: any[]): any[] {
 /** the text pieces of a pdf.js page, with what the PDF says put in place of its glyphs */
 export async function content(page: any, said: Said | null) { const c = await put(page, said && said.marks); accented(c.items);
   /* a marked space can come twice: without a width, and as pdf.js saw it */
-  c.items = c.items.filter((i: any, n: number, L: any[]) => { if (!i.str || i.str.trim() || i.width) return true; let a = n - 1, z = n + 1; while (a >= 0 && !L[a].str) a--; while (z < L.length && !L[z].str) z++; /* spaces left over where a line wraps: one is enough */ if (!L[z] || Math.abs(L[z].transform[5] - i.transform[5]) > Math.abs(i.transform[3] || i.height || 8) * .7) { const more = L[a] && /[\s\u00a0]$/.test(L[a].str); i.str = more ? "" : " "; return !more || i.hasEOL; } return i.hasEOL || !((L[z] && /^[\s\u00a0]/.test(L[z].str) && L[z].width) || (L[a] && /[\s\u00a0]$/.test(L[a].str) && L[a].width)); });
+  if (said) loosened(c.items, said.text); c.items = c.items.filter((i: any, n: number, L: any[]) => { if (!i.str || i.str.trim() || i.width) return true; let a = n - 1, z = n + 1; while (a >= 0 && !L[a].str) a--; while (z < L.length && !L[z].str) z++; /* spaces left over where a line wraps: one is enough */ if (!L[z] || Math.abs(L[z].transform[5] - i.transform[5]) > Math.abs(i.transform[3] || i.height || 8) * .7) { const more = L[a] && /[\s\u00a0]$/.test(L[a].str); i.str = more ? "" : " "; return !more || i.hasEOL; } return i.hasEOL || !((L[z] && /^[\s\u00a0]/.test(L[z].str) && L[z].width) || (L[a] && /[\s\u00a0]$/.test(L[a].str) && L[a].width)); });
   return said && KHMER.test(said.text) && /[ \u00a0]/.test(said.text) ? { ...c, items: spaced(c.items, said.text) } : c; }
+/** letters set wide apart look to pdf.js like words of one letter: such a line gets the spaces that are written in the PDF */
+function loosened(L: any[], text: string) {
+  let flat = "", at: number[] = [], from = 0; for (const i of L) {
+    const T: string[] = (i.str || "").trim().split(/\s+/); if (T.length < 3 || KHMER.test(i.str) || T.filter((t) => t.length === 1).length < T.length * .6) continue;
+    if (!at.length) for (let k = 0; k < text.length; k++) if (/\S/.test(text[k])) { flat += text[k]; at.push(k); }
+    const own = T.join(""); let k = flat.indexOf(own, from); if (k < 0) k = flat.indexOf(own); if (k < 0) continue; from = k + own.length;
+    const s = text.slice(at[k], at[k + own.length - 1] + 1).replace(/\s+/g, " "); if (s.length < i.str.trim().length) i.wide = true, i.str = (/^\s/.test(i.str) ? " " : "") + s + (/\s$/.test(i.str) ? " " : "");
+  }
+}
 /** pdf.js guesses spaces from where letters stand, which breaks Khmer; between Khmer letters only the spaces written in the PDF count */
 function spaced(L: any[], text: string) {
   const real: boolean[] = [], after: boolean[] = []; let want = "", gap = true, was = ""; for (const c of text) { if (/[\s\u00a0]/.test(c)) gap = true; else { if (KHMER.test(was)) after.push(gap); if (KHMER.test(c)) { want += c; real.push(gap && !/[\u17b6-\u17d3\u17dd]/.test(c) && was !== "\u17d2"); } gap = false; was = c; } }
@@ -127,7 +136,7 @@ async function put(page: any, said: Mark[] | null) {
       const o = open.pop(); if (o && o.say) { const g = o.got.filter((x) => x.str); while (g.length > 1 && !g[0].str.trim() && !/^\s/.test(o.say)) { drawn(g[0]); items.push(g.shift()); }
         /* the letter of a label ("គ.") that pdf.js drops belongs to the dot after it, not to the line before */ const next = !g.length && /^\S{1,3}\s*$/.test(o.say) && c.items.slice(c.items.indexOf(i) + 1).find((x: any) => x.str?.trim()), z = next ? Math.abs(next.transform[3]) : 0, lead = next && /^\s*[.)]/.test(next.str) && (!last || Math.abs(last.transform[5] - next.transform[5]) > z * .6) ? z * (KHMER.test(o.say) ? 1 : .5) : 0;
         if (lead) { const one = { ...next, str: o.say, width: lead, hasEOL: false, transform: [...next.transform.slice(0, 4), next.transform[4] - lead, next.transform[5]] }; drawn(one); items.push(one); last = one; items.push(i); continue; }
-        const a = g[0] || last; if (a) { const e = g[g.length - 1], t = g.length ? a.transform : [...a.transform.slice(0, 4), a.transform[4] + a.width, a.transform[5]], face = a.str?.trim() ? a : /* a space in front may be in another font */ g.find((x) => x.str.trim()) || a, one = { ...a, fontName: face.fontName, str: o.say, transform: t, width: g.length ? Math.max(a.width, e.transform[4] + e.width - a.transform[4]) : 0 }; drawn(one); items.push(one); last = one; bare = g.length > 0 && /\S\s$/.test(o.say) && !/\s$/.test(e_(g)) ? one : null; } }
+        const a = g[0] || last; if (a) { const e = g[g.length - 1], t = g.length ? a.transform : [...a.transform.slice(0, 4), a.transform[4] + a.width, a.transform[5]], face = a.str?.trim() ? a : /* a space in front may be in another font */ g.find((x) => x.str.trim()) || a, one = { ...a, fontName: face.fontName, str: o.say, transform: /* and of another size, as behind the small number of a footnote */ face !== a && !a.str?.trim() && !face.transform[1] && !t[1] ? [...face.transform.slice(0, 4), t[4], face.transform[5]] : t, width: g.length ? Math.max(a.width, e.transform[4] + e.width - a.transform[4]) : 0 }; drawn(one); items.push(one); last = one; bare = g.length > 0 && /\S\s$/.test(o.say) && !/\s$/.test(e_(g)) ? one : null; } }
       items.push(i); continue;
     }
     const o = inside(); if (o) o.got.push(i); else { drawn(i); items.push(i); if (i.str) last = i; }

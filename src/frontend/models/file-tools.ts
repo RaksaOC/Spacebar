@@ -43,6 +43,8 @@ export interface ToolContext {
   _read?: Uint8Array;
   /** whether anything had to be put right in it */
   _khmer?: boolean;
+  /** pages with filled-in fields, typed boxes or stamps */
+  _filled?: Set<number>;
   pass?: string;
   _n?: number;
   /** the first page is taller than wide */

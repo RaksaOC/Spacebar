@@ -195,6 +195,24 @@ export async function level(b: Uint8Array) {
   }
   return turned ? await save(doc) : b;
 }
+/** a copy in which what lies on a page (filled-in fields of a form, typed boxes, stamps, drawn lines) is part of the page; the same bytes when there is nothing like that. on: the pages (from 1) where something is written or drawn that way, which keep their look */
+export async function settle(b: Uint8Array): Promise<{ b: Uint8Array; on: Set<number> }> {
+  const on = new Set<number>(), doc = await load(b), list = (a: any): any[] => { const L = doc.get(a) as any; return Array.isArray(L) ? L : []; }, nums = (a: any, n: number): number[] | null => { const L = list(a).map((x) => doc.get(x) as any); return L.length === n && L.every((x) => typeof x === "number") ? L : null; }, f = (v: number) => +v.toFixed(4), form: any = doc.get((doc.root as any)?.AcroForm), shared: any = form && doc.get(form.DR); let any = 0;
+  for (const [at, ref] of doc.pages.entries()) {
+    const p: any = doc.get(ref as any), stay: any[] = [], X: Record<string, any> = {}; let code = "";
+    for (const r of list(p.Annots)) {
+      const a: any = doc.get(r); if (!a) continue; const kind = (doc.get(a.Subtype) as any)?.n, flags = Number(doc.get(a.F)) || 0; let ap: any = (doc.get(a.AP) as any)?.N, N: any = doc.get(ap); if (N && !(N instanceof Sm)) { const way = (doc.get(a.AS) as any)?.n; ap = way && N[way]; N = ap && doc.get(ap); }
+      const B = nums(a.Rect, 4); if (!B || !(N instanceof Sm) || flags & 35 || /^(Link|Popup|Text|FileAttachment|Sound|Movie|Screen|RichMedia)$/.test(kind || "Link")) { stay.push(r); continue; }
+      const d: any = N.d, box = nums(d.BBox, 4), m = nums(d.Matrix, 6) || [1, 0, 0, 1, 0, 0]; if (!box) { stay.push(r); continue; }
+      /* the box of the drawing, turned as its matrix says, comes to lie on the place of the annotation */ const C4 = [[box[0], box[1]], [box[2], box[1]], [box[0], box[3]], [box[2], box[3]]].map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]), x0 = Math.min(...C4.map((c) => c[0])), x1 = Math.max(...C4.map((c) => c[0])), y0 = Math.min(...C4.map((c) => c[1])), y1 = Math.max(...C4.map((c) => c[1])); if (x1 - x0 < .01 || y1 - y0 < .01) { stay.push(r); continue; }
+      const l = Math.min(B[0], B[2]), t = Math.min(B[1], B[3]), sx = Math.abs(B[2] - B[0]) / (x1 - x0), sy = Math.abs(B[3] - B[1]) / (y1 - y0); d.Type = nm("XObject"); d.Subtype = nm("Form"); const own: any = doc.get(d.Resources); if (shared && !own?.Font) d.Resources = { ...(own || {}), ...(shared.Font ? { Font: shared.Font } : {}) };
+      if (!/^(Highlight|Underline|StrikeOut|Squiggly)$/.test(kind)) { const s = await open(doc, N).catch(() => null); if (s && /(^|\s)(Tj|TJ|'|"|f\*?|F|S|s|B\*?|b\*?|Do|sh)(\s|$)/.test(new TextDecoder("latin1").decode(s))) on.add(at + 1); }
+      const n = "An" + ++any; X[n] = ap instanceof Rf ? ap : doc.add(N as any); code += `q ${f(sx)} 0 0 ${f(sy)} ${f(l - x0 * sx)} ${f(t - y0 * sy)} cm /${n} Do Q\n`;
+    }
+    if (code) { p.Annots = stay; over(doc, ref as any, { XObject: X }, code); }
+  }
+  return any ? { b: await save(doc), on } : { b, on };
+}
 export async function picture(doc: DocState | DocState2, src: HTMLCanvasElement | Uint8Array<any>) {
   if (src instanceof Uint8Array) { let i = 2, w = 0, h = 0, n = 3; while (i < src.length) { if (src[i] !== 255) { i++; continue; } const m = src[i + 1]; if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) { h = src[i + 5] * 256 + src[i + 6]; w = src[i + 7] * 256 + src[i + 8]; n = src[i + 9]; break; } i += 2 + (src[i + 2] * 256 + src[i + 3]); } return doc.add(new Sm({ Type: nm("XObject"), Subtype: nm("Image"), Width: w, Height: h, ColorSpace: nm(n === 1 ? "DeviceGray" : n === 4 ? "DeviceCMYK" : "DeviceRGB"), BitsPerComponent: 8, Filter: nm("DCTDecode") }, src)); }
   const w = src.width, h = src.height, d = src.getContext("2d")!.getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3), a = new Uint8Array(w * h); let clear = false; for (let i = 0, j = 0; i < a.length; i++, j += 3) { rgb[j] = d[i * 4]; rgb[j + 1] = d[i * 4 + 1]; rgb[j + 2] = d[i * 4 + 2]; a[i] = d[i * 4 + 3]; if (a[i] < 255) clear = true; }
