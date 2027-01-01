@@ -174,9 +174,12 @@ export function outlined(ink: Ink, l: LL) {
   const x = Math.min(l.x, ...l.r.filter((r) => r.s.trim()).map((r) => r.x)), A = ink.art.filter((a) => a.i != null && a.k !== "img" && a.x > x - 2 && a.x + a.w < l.x2 + 2 && a.w < l.z * 1.3 && a.y > l.y - l.z * 1.1 && a.y + a.h < l.y + l.z * .4 && /* not words of another language, drawn in the empty room between the letters */ l.r.some((r) => r.s.trim() && a.x + a.w / 2 > r.x - 1.5 && a.x + a.w / 2 < r.x + r.w + 1.5));
   return A.length > 3 && A.length >= l.s!.replace(/\s/g, "").length * .8 ? A.map((a) => a.i!) : [];
 }
-export async function shoot(page: any, scale: number, o: { bare?: boolean; keep?: (i: number) => boolean } = {}) {
+export async function shoot(page: any, scale: number, o: { bare?: boolean; keep?: (i: number) => boolean } = {}, again = 0): Promise<HTMLCanvasElement> {
   const v = page.getViewport({ scale }), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(v.width)); c.height = Math.max(1, Math.round(v.height)); c.getContext("2d", { willReadFrequently: true }); /* taken before pdf.js takes it: on its solid canvas, letters get coloured edges. Kept out of the graphics card: when that resets, the picture comes out black or empty */
-  await page.render({ canvas: c, viewport: v, background: "#fff", annotationMode: o.bare ? 0 : 1, ...(o.keep ? { operationsFilter: o.keep } : {}) }).promise; return c;
+  await page.render({ canvas: c, viewport: v, background: "#fff", annotationMode: o.bare ? 0 : 1, ...(o.keep ? { operationsFilter: o.keep } : {}) }).promise;
+  /* a browser that is short of memory gives an empty picture and no error: the page would come out black, without its text. Every page has a white ground, so a corner that lets through means it was not drawn */
+  const g = c.getContext("2d"), drawn = !!g && [[0, 0], [c.width - 1, c.height - 1]].every(([x, y]) => g.getImageData(x, y, 1, 1).data[3] > 0); if (drawn) return c;
+  c.width = c.height = 0; if (again > 3) throw new Error("There is not enough memory to draw this PDF. Close some other tabs and try again."); await new Promise((r) => setTimeout(r, 300 * 2 ** again)); return shoot(page, scale, o, again + 1);
 }
 export const small = (c: HTMLCanvasElement) => { const j = c.toDataURL("image/jpeg", .92), p = c.width * c.height < 6e6 ? c.toDataURL("image/png") : j; return p.length < j.length * 1.4 ? p : j; };
 export function crop(c: HTMLCanvasElement, a: Area, k: number) { const o = document.createElement("canvas"); o.width = Math.max(1, Math.round(a.w * k)); o.height = Math.max(1, Math.round(a.h * k)); const g = o.getContext("2d", { willReadFrequently: true })!; g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, -Math.round(a.x * k), -Math.round(a.y * k)); return small(o); }
