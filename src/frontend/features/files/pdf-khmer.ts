@@ -5,6 +5,7 @@
 import type { DocState } from "./pdf-core.ts";
 import * as C from "./pdf-core.js";
 import { content, fontOf, latin, spoken, type Font } from "./pdf-words.js";
+import { OLD, oldFonts } from "./pdf-old.js";
 
 const KHMER = /[\u1780-\u17ff]/, NAMED = /khm|noto ?s(ans|erif)khmer|^kh[-_ ]|leelaw|daun|mool|nida|bayon|battamb|angkor|siemreap|moul|muol|bokor|hanuman|koulen|kantumruy|nokora|content|dangrek|suwanna|santepheap|sbbic|busra|mondul/i;
 
@@ -59,6 +60,8 @@ export function written(L: string[]): { s: string; from: number; to: number }[] 
     below.sort((a, b) => +(a === "\u17d2\u179a") - +(b === "\u17d2\u179a"));
     /* ញ without its foot looks like ព, or ពា */
     if (base === "\u1796" && (/^\u17d2[\u1785-\u1789]/.test(below[0] || "") || (below[0] === "\u17d2\u17a0" && vowel.includes("\u17b6")))) { base = "\u1789"; vowel = vowel.replace("\u17b6", ""); }
+    /* in old fonts ឬ, ឫ and ឭ are ប, រ and ល with the foot of ញ */
+    if (below[0] === "\u17d2\u1789" && /[\u1794\u179a\u179b]/.test(base)) { base = base === "\u1794" ? "\u17ac" : base === "\u179a" ? "\u17ab" : "\u17ad"; below.shift(); }
     /* the lower half of ៉ and ៊ looks like ុ when a vowel is on top */
     if (vowel.length > 1 && vowel.includes("\u17bb") || (v && vowel === "\u17bb" && v !== "\u17c1")) { vowel = vowel.replace("\u17bb", ""); shift ||= /[\u179f\u17a0\u17a2]/.test(base + (below[0] || "")) ? "\u17ca" : "\u17c9"; }
     if (v === "\u17c1") vowel = vowel === "\u17b6" ? "\u17c4" : vowel === "\u17b8" ? "\u17be" : vowel || v; else if (v) vowel = v + vowel;
@@ -132,12 +135,16 @@ async function mend(doc: DocState, code: string, res: any, had: Map<any, Face>, 
     else if (/^(Tj|TJ|'|")$/.test(op) && font && font.ours) {
       for (const e of open) if (e.says) e.out = true;
       const f = font, codes = (s: string) => { const C: number[] = []; for (let k = 0; k + f.size <= s.length; k += f.size) { let c = 0; for (let j = 0; j < f.size; j++) c = c << 8 | s.charCodeAt(k + j); C.push(c); } return C; }; P.push(out + code.slice(kept, from)); out = ""; kept = i; any = true;
-      if (op !== "TJ") { const L1 = had1.flatMap((x) => (typeof x === "string" ? codes(x) : [])), em = wide * size || 1, x: number[] = [], at0 = from0[0] / em; let pen = along; for (const c of L1) { x.push(at0 + pen / 1000); pen += Math.max(0, f.step(c)) + gap / size * 1000; } const S1 = L1.map(f.say); along = pen; P.push({ code: code.slice(from, i), glyphs: S1, x, y: from0[1], em, turn, late: S1.map((s, j) => j === 0 && f.step(L1[0]) === 0 && SIGN.test(s)) }); continue; }
+      if (op !== "TJ") { const L1 = had1.flatMap((x) => (typeof x === "string" ? codes(x) : [])), em = wide * size || 1, x: number[] = [], at0 = from0[0] / em; let pen = along; for (const c of L1) { x.push(at0 + pen / 1000); pen += Math.max(0, f.step(c)) + gap / size * 1000; } const S1 = L1.map(f.say), late1 = S1.map((s, j) => j === 0 && f.step(L1[0]) === 0 && SIGN.test(s)); along = pen;
+        /* a space as wide as a tab, as after a bullet: the words behind it start a marked part of their own, or they would be read from where the space starts */
+        const cut = op === "Tj" && S1[0] === " " && S1.length > 1 && x[1] - x[0] > .9 ? 1 : 0, raw = L1.map((c) => c.toString(16).padStart(f.size * 2, "0"));
+        if (cut) { P.push({ code: ` <${raw[0]}> Tj `, glyphs: [" "], x: [x[0]], y: from0[1], em, turn, late: [false] }, { code: ` <${raw.slice(1).join("")}> Tj `, glyphs: S1.slice(1), x: x.slice(1), y: from0[1], em, turn, late: late1.slice(1) }); continue; }
+        P.push({ code: code.slice(from, i), glyphs: S1, x, y: from0[1], em, turn, late: late1 }); continue; }
       let part = { code: "", glyphs: [] as string[] }, far = 0, pen = 0, end = 0, X: number[] = [], late: boolean[] = []; const em = wide * size || 1, x0 = from0[0] / em + along / 1000, y = from0[1], round = turn; const done = () => { if (part.code) P.push({ code: " [" + part.code + "] TJ", glyphs: part.glyphs, x: X.map((x) => x0 + x / 1000), y, em, turn: round, late }); part = { code: "", glyphs: [] }; far = 0; X = []; late = []; };
       /* Acrobat's old Word button sorts what it draws from left to right, so a sign can come after the next letter: it belongs before the letter that starts where the sign stands */
       const add = (c: number) => { let s = f.say(c); const w = f.step(c), G = part.glyphs, back = pen < end - 100; let k = G.length; if (back && s === " ") s = ""; if (back && w === 0 && SIGN.test(s)) { let q = -1; X.forEach((x, n) => { if (Math.abs(x - pen) < 130 && G[n] && !SIGN.test(G[n]) && G[n] !== " " && (q < 0 || Math.abs(x - pen) < Math.abs(X[q] - pen))) q = n; }); if (q > 0) k = q; } const lone = w === 0 && k === G.length && SIGN.test(s) && !X.some((x, n) => n < k && G[n] && !SIGN.test(G[n]) && G[n] !== " " && x < pen && pen - x < 1300); G.splice(k, 0, s); X.splice(k, 0, pen); late.splice(k, 0, lone); pen += Math.max(0, w) + gap / size * 1000; end = Math.max(end, pen); };
       /* a space and a step back over it is no space; a wide step on starts a new piece */
-      for (const x of had1) { if (typeof x === "string") { part.code += hex(x); codes(x).forEach(add); } else { if (x > 150 && part.glyphs[part.glyphs.length - 1] === " ") { part.glyphs.pop(); X.pop(); late.pop(); } far += x; pen -= x; if (far < -600 && part.glyphs.length) done(); part.code += " " + x + " "; } } done(); along += pen;
+      for (const x of had1) { if (typeof x === "string") { const L1 = codes(x), tab = !part.glyphs.length && L1.length > 1 && f.say(L1[0]) === " " && f.step(L1[0]) + gap / size * 1000 > 900 ? f.size : 0; if (tab) { part.code += hex(x.slice(0, tab)); add(L1.shift()!); done(); } part.code += hex(x.slice(tab)); L1.forEach(add); } else { if (x > 150 && part.glyphs[part.glyphs.length - 1] === " ") { part.glyphs.pop(); X.pop(); late.pop(); } far += x; pen -= x; if (far < -600 && part.glyphs.length) done(); part.code += " " + x + " "; } } done(); along += pen;
     }
   }
   if (!any) return null; const gone = (p: unknown) => typeof p === "object" && "edge" in p! && !!((p as Edge).out || (p as Edge).of?.out), G: string[] = [], at: number[] = []; const join = new Set<number>(), spot: { x: number; p: Piece }[] = [], letter = (i: number) => !!G[i] && G[i] !== " " && !SIGN.test(G[i]);
@@ -168,10 +175,12 @@ async function sample(doc: DocState) { let s = ""; for (const p of doc.pages.sli
 /** a copy of the PDF whose Khmer reads as it looks; the same bytes when it has none, or when it already does */
 export async function readable(bytes: Uint8Array): Promise<Uint8Array> {
   let doc: DocState; try { doc = await C.load(bytes); } catch { return bytes; } if ((doc.trailer as any).Encrypt) return bytes;
-  const info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer); if (by instanceof C.St && /Skia|Google|LibreOffice|Spacebar/.test(latin(by.b).replace(/\0/g, "")) && /ActualText/.test(await sample(doc))) return bytes;
+  const info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer); const good = by instanceof C.St && /Skia|Google|LibreOffice|Spacebar/.test(latin(by.b).replace(/\0/g, "")) && /ActualText/.test(await sample(doc));
   const had = new Map<any, Face>(), words = new Map<any, Font>(), forms = new Set<any>(); let changed = false;
   const inner = async (res: any, deep: number): Promise<void> => { const X: any = res && doc.get(res.XObject); for (const k in X || {}) { const f: any = doc.get(X[k]); if (!(f instanceof C.Sm) || forms.has(f) || !C.is((f.d as any).Subtype, "Form")) continue; forms.add(f); const r: any = doc.get((f.d as any).Resources) || res, b = await ours(doc, r, had, words) && await C.open(doc, f), t = b && await mend(doc, latin(b), r, had, words); if (t) { f.s = C.bytesOf(t); delete (f.d as any).Filter; delete (f.d as any).DecodeParms; changed = true; } if (deep < 6) await inner(r, deep + 1); } };
   try {
+    const old = await oldFonts(doc, words, written); /* Unicode Khmer that is right already stays */ if (good) { if (!old.size) return bytes; for (const [f, own] of words) had.set(f, { ...own, ours: false, step: () => -1, say: () => "" }); }
+    for (const [f, o] of old) { had.set(f, { ...(await fontOf(doc, f, words)), ours: true, say: o.say, step: o.step }); OLD.mark(doc, f, o); }
     for (const p of doc.pages) { const g: any = doc.get(p as any), c: any = doc.get(g.Contents), res = doc.get(g.Resources); await inner(res, 0); if (!await ours(doc, res, had, words)) continue; let code = ""; for (const x of Array.isArray(c) ? c : [c]) { const s: any = doc.get(x), b = s && await C.open(doc, s); if (b) code += latin(b) + "\n"; } const t = await mend(doc, code, res, had, words); if (t) { g.Contents = doc.add(new C.Sm({} as any, C.bytesOf(t))); changed = true; } }
     return changed ? await C.save(doc) : bytes;
   } catch (e) { console.warn(e); return bytes; }

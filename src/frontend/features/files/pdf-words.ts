@@ -8,7 +8,7 @@ const ESC: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f
 type Mark = string | null;
 export interface Said { marks: Mark[] | null; text: string; skia?: boolean }
 export interface Font { size: number; map: Map<number, string> | null }
-interface Out { marks: Mark[]; text: string[]; fonts: Map<any, Font>; quiet: number }
+interface Out { /** told every string that is drawn, with its font */ each?: (f: Font, s: string) => void; marks: Mark[]; text: string[]; fonts: Map<any, Font>; quiet: number }
 const KHMER = /[\u1780-\u17ff]/;
 export async function fontOf(doc: DocState, f: any, had: Map<any, Font>): Promise<Font> {
   if (!f) return { size: 1, map: null }; const was = had.get(f); if (was) return was;
@@ -41,17 +41,21 @@ async function marks(doc: DocState, code: string, res: any, out: Out, deep: numb
     if (c === "/") { const m = /^\/[^\s()<>[\]{}/%]*/.exec(code.substr(i, 200))!; name = last = m[0].slice(1); i += m[0].length; continue; }
     if (!/[A-Za-z'"]/.test(c)) { i++; continue; }
     const op = /^[A-Za-z'"*0-9]+/.exec(code.substr(i, 40))![0]; i += op.length; if (depth) continue; const strings = held; held = [];
-    if (op === "q") saved.push(font); else if (op === "Q") font = saved.pop() || font; else if (op === "Tf") font = await fontOf(doc, fonts && doc.get(fonts[name]), out.fonts); else if (/^(Tj|TJ|'|")$/.test(op) && !out.quiet) out.text.push(...strings.map((s) => glyphs(s, font)));
+    if (op === "q") saved.push(font); else if (op === "Q") font = saved.pop() || font; else if (op === "Tf") font = await fontOf(doc, fonts && doc.get(fonts[name]), out.fonts); else if (/^(Tj|TJ|'|")$/.test(op) && (out.each || !out.quiet)) { if (out.each) for (const s of strings) out.each(font, s); else out.text.push(...strings.map((s) => glyphs(s, font))); }
     if (op === "BDC" || op === "BMC") { const p: any = op === "BDC" && said === null && res && doc.get(res.Properties), q: any = p && doc.get(p[name]), a = q && !(q instanceof C.Sm) && doc.get(q.ActualText); const say = a instanceof C.St ? words(latin(a.b)) : said; out.marks.push(say); said = null; if (say !== null && !out.quiet) out.text.push(say); open.push(say !== null); if (say !== null) out.quiet++; }
     else if (op === "EMC") { if (open.pop()) out.quiet--; }
     else if (op === "ID") { const z = /\sEI(?=\s|$)/g; z.lastIndex = i; const m = z.exec(code); i = m ? m.index + 3 : code.length; }
     else if (op === "Do" && deep < 6) { const X: any = res && doc.get(res.XObject), f: any = X && doc.get(X[name]); if (f instanceof C.Sm && C.is((f.d as any).Subtype, "Form")) { const b = await C.open(doc, f); if (b) await marks(doc, latin(b), doc.get((f.d as any).Resources) || res, out, deep + 1); } }
   }
 }
+/** the drawing steps of a page */
+async function steps(doc: DocState, p: any) { const c: any = doc.get(p.Contents); let code = ""; for (const x of Array.isArray(c) ? c : [c]) { const s: any = doc.get(x), b = s && await C.open(doc, s); if (b) code += latin(b) + "\n"; } return code; }
+/** every string a page draws, as the codes of its font */
+export async function strings(doc: DocState, n: number, fonts: Map<any, Font>, each: (f: Font, s: string) => void) { const p: any = doc.get(doc.pages[n] as any); await marks(doc, await steps(doc, p), doc.get(p.Resources), { marks: [], text: [], fonts, quiet: 0, each }, 0); }
 /** The text a PDF says its glyphs stand for ("ActualText"). Chrome and Google Docs write Khmer, Arabic and other joined scripts this way: the glyphs alone lose letters. */
 export async function spoken(bytes: Uint8Array): Promise<(page: number) => Promise<Said | null>> {
   const none = async () => null; if (!/ActualText|FlateDecode/.test(latin(bytes))) return none; let doc: DocState; try { doc = await C.load(bytes); } catch { return none; } if ((doc.trailer as any).Encrypt) return none;
-  const fonts = new Map<any, Font>(), info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer), skia = by instanceof C.St && /Skia/.test(words(latin(by.b))); return async (page) => { try { const p: any = doc.get(doc.pages[page] as any), c: any = doc.get(p.Contents), out: Out = { marks: [], text: [], fonts, quiet: 0 }; let code = ""; for (const x of Array.isArray(c) ? c : [c]) { const s: any = doc.get(x), b = s && await C.open(doc, s); if (b) code += latin(b) + "\n"; } await marks(doc, code, doc.get(p.Resources), out, 0); return { marks: out.marks.some((x) => x !== null) ? out.marks : null, text: out.text.join(""), skia }; } catch { return null; } };
+  const fonts = new Map<any, Font>(), info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer), skia = by instanceof C.St && /Skia/.test(words(latin(by.b))); return async (page) => { try { const p: any = doc.get(doc.pages[page] as any), out: Out = { marks: [], text: [], fonts, quiet: 0 }; await marks(doc, await steps(doc, p), doc.get(p.Resources), out, 0); return { marks: out.marks.some((x) => x !== null) ? out.marks : null, text: out.text.join(""), skia }; } catch { return null; } };
 }
 const ACCENT: Record<string, string> = { "\u00b4": "\u0301", "`": "\u0300", "\u00a8": "\u0308", "\u02c6": "\u0302", "^": "\u0302", "\u02dc": "\u0303", "~": "\u0303", "\u02c7": "\u030c", "\u00b8": "\u0327", "\u02da": "\u030a", "\u00af": "\u0304", "\u02d8": "\u0306", "\u02dd": "\u030b", "\u02d9": "\u0307", "\u02db": "\u0328" };
 export function accented(L: any[]): any[] {
