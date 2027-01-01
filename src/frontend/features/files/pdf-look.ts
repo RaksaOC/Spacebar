@@ -216,7 +216,7 @@ function edge(R: Run[], L: Row[], right: number, full: boolean, kern?: boolean, 
   for (const { T, w, more } of long) { const on = T.filter((r) => R.includes(r)), n = on.reduce((q, r) => q + signs(r.s), 0), k = R.some((r) => KM.test(r.s)) ? Math.round(Math.max(1, Math.min(s - more + 3, s - (more + w) / 2)) / n * 20) / 20 : Math.ceil((s + 1 - more) / n * 20) / 20; if (k > 0 && more < s + .6 && k <= Math.max(.15, T[0].z * .03) && w + k * n < s - .3) for (const r of on) r.snug = (r.snug || 0) - k; }
   return s;
 }
-const letters = (s: string) => s.replace(/\u17d2.|[\p{M}\u200b-\u200d]/gu, "").length;
+export const letters = (s: string) => s.replace(/\u17d2.|[\p{M}\u200b-\u200d]/gu, "").length;
 /* Word pulls only whole letters closer, but pushes the Khmer signs apart as well, all but \u17b6 and the sign before a letter below */
 const signs = (s: string) => s.replace(/[\u17b6\u17d2\u200b-\u200d]|(?![\u1780-\u17ff])\p{M}/gu, "").length + (s.match(/[\u17be-\u17c0]/g)?.length || 0);
 /** short pieces of text side by side become the rows of a table without lines: as paragraphs each would start a line of its own */
