@@ -337,7 +337,9 @@ NotesApp.part(function (App) {
   /* code blocks: a bar with Run on each one, output underneath (coderun.ts) */
   var code = App.code = HubCode.attach({ ed: function () { return App.ed; }, paper: $("#paper"), toast: toast, onLang: function () { onEdit(); }, onDelete: function (pre) { App.dropCode(pre); } });
   function onEdit() { if (!App.cur || App.cur.trashed) return; App.typedStep(); App.liftLists(); App.liftImages(); App.citeLater(); App.dirty = true; paintStatus(); saveSoon(); App.paintEmpty(); App.paintFootSoon(); App.outlineSoon(); }
-  function paintStatus() { var s = $("#status"); s.classList.toggle("dirty", App.dirty); s.querySelector("span").textContent = !App.cur ? "" : App.dirty ? "Saving…" : "Saved"; s.hidden = !App.cur; }
+  /* written only when it changes: on every key, the browser worked out the looks of the whole sidebar again (the :has() rules), and typing lagged */
+  var said = "";
+  function paintStatus() { var s = $("#status"), now = !App.cur ? "none" : App.dirty ? "dirty" : "saved"; if (now === said) return; said = now; s.classList.toggle("dirty", App.dirty); s.querySelector("span").textContent = !App.cur ? "" : App.dirty ? "Saving…" : "Saved"; s.hidden = !App.cur; }
   function trashNote(id: string) {
     var n: AiBox = App.N[id] as AiBox; if (!n) return;
     if (App.cur && App.cur.id === id) save();
