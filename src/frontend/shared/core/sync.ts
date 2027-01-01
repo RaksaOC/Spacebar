@@ -55,6 +55,12 @@ import type { User } from "@/models/account.ts";
      and that is not someone else's change: put together with what was typed since, the words at the caret came twice */
   var wrote: Record<string, string[]> = {};
   function mine(k: string) { var v = user && NOTE.test(k) ? at(k) : null; if (v === null) return; var L = wrote[k] = wrote[k] || []; L.push(nameOf(v)); if (L.length > 300) L.shift(); }
+  /* notes: what was sent and not answered yet. The server may have one of them, and someone else's change may be made on top of it: it says which (a) */
+  var sent: Record<string, { v: string; t: number }[]> = {};
+  function sending(k: string, v: string | null, t: number) {
+    if (v === null || !NOTE.test(k)) return; var L = sent[k] = sent[k] || [], size = 0; if (!L.length || L[L.length - 1].t !== t) L.push({ v: v, t: t });
+    L.forEach(function (x) { size += x.v.length; }); while (L.length > 1 && (L.length > 60 || size > 1e7)) size -= L.shift()!.v.length;
+  }
   window.HUB_PAGE = (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20);
   /* one old version that is safe in the account makes way, the biggest first */
   function room(meta: Record<string, number>, dirty: Record<string, number>, miss: Record<string, number>) {
@@ -125,12 +131,12 @@ import type { User } from "@/models/account.ts";
       var it = items[k], b = base[k], now = at(k), t = stamp(k, jget(META, {})), h = held[k];
       if (it.t !== t && b && (h ? h.d : jget(DIRTY, {})[k]) && it.v !== null && now !== null && window.NoteMerge) {
         /* only for what was refused: the rest is sent first, and comes back here if someone else really wrote in between. An own older save is just the new base */
-        if (!refused || it.t === b.t) return; base[k] = { v: it.v, t: it.t }; if (wrote[k] && wrote[k].indexOf(nameOf(it.v)) >= 0) return;
+        if (!refused || it.t === b.t) return; (sent[k] || []).forEach(function (x) { if (x.t === it.a) b = x; }); delete sent[k]; base[k] = { v: it.v, t: it.t }; if (wrote[k] && wrote[k].indexOf(nameOf(it.v)) >= 0) return;
         var both = NoteMerge.note(b.v, now, it.v), t2 = Math.max(Date.now(), it.t + 1);
         if (both !== now) { if (put(k, both)) fits(k); else holdIt(k, both, t2, 1); mine(k); changed.push(k); }
         if (held[k]) { held[k].t = t2; held[k].d = 1; } else stamps(k, t2); return;
       }
-      if (!(it.t > t)) { if (!h) found(k); return; } delete base[k]; var v = OLD.test(k) ? slim(it.v) : it.v;
+      if (!(it.t > t)) { if (!h) found(k); return; } delete base[k]; delete sent[k]; var v = OLD.test(k) ? slim(it.v) : it.v;
       if (it.v === null) { if (rd(k) !== null || h) { raw.rem.call(LS, k); delete held[k]; changed.push(k); } }
       else if (now !== v) {
         if (!put(k, v)) { if (!OLD.test(k) || h) { holdIt(k, v, it.t, 0); changed.push(k); } else { raw.rem.call(LS, k); var gone = jget(META, {}), miss = jget(MISS, {}); delete gone[k]; jset(META, gone); miss[k] = Date.now(); note(MISS, miss); } return; }
@@ -160,6 +166,7 @@ import type { User } from "@/models/account.ts";
     busy = true;
     return parts.reduce(function (p, items) {
       return p.then(function () {
+        Object.keys(items).forEach(function (k) { sending(k, items[k].v, items[k].t); });
         /* a browser sends at most 64 KB for a page that is closing, and refuses more: what is bigger goes the ordinary way */
         return req("POST", "sync", { items: items, c: window.HUB_PAGE }, keep && Object.keys(items).reduce(function (n, k) { return n + (items[k].v ? items[k].v.length : 0) + 300; }, 0) < 2e4).then(function (r) {
           if (r.status === 401) { signedOut(); throw 0; }
@@ -170,6 +177,7 @@ import type { User } from "@/models/account.ts";
         }).then(function (res) {
           var d = jget(DIRTY, {}), m = jget(META, {});
           Object.keys(items).forEach(function (k) {
+            if (!(res.refused && res.refused[k] && res.refused[k].b)) delete sent[k];
             var h = held[k]; if (res.big && res.big.indexOf(k) >= 0) { told[k] = items[k].t; var n = NOTE.test(k) ? jnote(k) : ""; if (!OLD.test(k)) toast((n ? "\u201c" + n + "\u201d" : "Something") + " is too big for your account. Take some images out."); return; }
             if (h) { if (res.refused && res.refused[k] && res.refused[k].b) { again = true; return; } if (h.t === items[k].t) { h.d = 0; delete base[k]; } else if (NOTE.test(k) && !(res.refused && res.refused[k])) base[k] = { v: items[k].v, t: items[k].t }; return; }
             var no = res.refused && res.refused[k]; if (no && no.b) { again = true; return; } /* changed by someone else meanwhile: put together below, then sent again */
