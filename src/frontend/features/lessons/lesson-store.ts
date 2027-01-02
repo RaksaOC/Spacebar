@@ -1,7 +1,7 @@
 /* Lessons on this device. A lesson is too big for localStorage, so it is kept in IndexedDB, and in the account behind /api/lessons.
    It opens at once from here, the newer version comes from the account, and a change made offline goes up when there is internet again.
    Changed in two places at once: put together block by block, from the version both started with. Guests only have the copy here.
-   window.LessonStore: get, put, pic, addPic, copy, drop, pack, unpack, sync, versions, version; on = function(id, lesson) when a newer one arrived */
+   window.LessonStore: get, local (only what is here), put, pic, addPic, copy, drop, pack, unpack, sync, versions, version; on = function(id, lesson) when a newer one arrived */
 import type { Lesson } from "@/models/lesson.ts";
 import type { Folder } from "@/models/note.ts";
 
@@ -50,6 +50,7 @@ export interface KeepRow {
   LS.get = function (id) {
     return row(id).then(function (r) { if (r) { if (signed()) LS.sync(id); return r; } if (!signed()) return null; return pull(id, null); });
   };
+  LS.local = function (id) { return row(id).then(function (r: any) { return r ? r.lesson : null; }); };
   function pull(id: string | number | boolean | undefined, r: any) {
     return fetch(API + encodeURIComponent(id!) + (r && r.rev ? "&rev=" + r.rev : ""), { credentials: "same-origin", cache: "no-store" }).then(function (x) {
       if (x.status === 404) return r; if (!x.ok) throw Object.assign(new Error("offline"), { status: x.status }); return x.json().then(function (j) { if (!j.same) return took(id!, j); if (r && !r.dirty && j.files) sendPics(id!, r.lesson, j.files); return r; });

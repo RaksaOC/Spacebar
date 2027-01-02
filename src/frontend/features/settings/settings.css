@@ -36,6 +36,8 @@ input[type=range]{width:180px;accent-color:var(--acc)}
 :is(.kbs,.kbc) button:hover{background:color-mix(in srgb,var(--ink) 10%,var(--bg))}:is(.kbs,.kbc) button[aria-checked=true]{border-color:transparent;box-shadow:0 0 0 2.500px var(--acc)}
 /* a part with a switch of its own; what is in it fades while that is off, and can still be used */
 .pt{margin-top:26px;padding-top:12px;border-top:1px solid var(--ln)}.pt-h{display:flex;align-items:center;gap:16px;min-height:44px;margin-bottom:8px}main .pt-h h3{flex:1;margin:0;color:var(--ink);font-size:15px}.pt .in{transition:opacity .2s}.pt.off .in{opacity:.4}.pt.off .in:is(:hover,:focus-within){opacity:.7}
+/* the search in PDFs */
+.pdfs .by{margin:14px 0 8px}.pdfs>.sub{margin:12px 0 0}
 /* AI */
 .big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.big b{font-size:38px;line-height:1.1;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.big span{color:var(--mut)}
 .bar{display:block;height:9px;margin:14px 0 9px;border-radius:9px;background:var(--soft);overflow:hidden}.bar s,.by s{display:block;height:100%;border-radius:9px;background:var(--acc)}.sub{font-size:13px;color:var(--mut)}

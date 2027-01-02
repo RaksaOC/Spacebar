@@ -7,7 +7,7 @@ NotesApp.part(function (App) {
   "use strict";
   /* from the files before this one */
   var $ = App.$, $$ = App.$$, FK = App.FK, HOMEK = App.HOMEK, U = App.U, app = App.app, debounce = App.debounce, dropNote = App.dropNote, el = App.el,
-      esc = App.esc, forever = App.forever, ic = App.ic, isBlank = App.isBlank, jget = App.jget, jset = App.jset, noteText = App.noteText,
+      esc = App.esc, forever = App.forever, ic = App.ic, jget = App.jget, jset = App.jset,
       persist = App.persist, plural = App.plural, saveU = App.saveU, small = App.small, titleEl = App.titleEl, toast = App.toast, uid = App.uid;
   /* for the other files */
   App.addRecent = addRecent; App.fileMenu = fileMenu; App.filtered = filtered; App.folderById = folderById; App.folderPath = folderPath; App.here = here;
@@ -67,7 +67,7 @@ NotesApp.part(function (App) {
     var q = qEl.value.trim().toLowerCase(), qs = q ? q.split(/\s+/) : [];
     return Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (n) {
       if (!inFolder(n, U.folder === "trash" ? "trash" : "all") || (U.folder !== "trash" && here(n) === !!away)) return false;
-      if (qs.length) { var hay = (n.title + " " + noteText(n)).toLowerCase(); for (var i = 0; i < qs.length; i++) if (hay.indexOf(qs[i]) < 0) return false; }
+      if (qs.length) { var hay = (n.title + " " + App.seenWords(n)).toLowerCase(); for (var i = 0; i < qs.length; i++) if (hay.indexOf(qs[i]) < 0) return false; }
       return true;
     }).sort(noteSort);
   }
@@ -80,7 +80,7 @@ NotesApp.part(function (App) {
   function countIn(fid: string) { var k = kids(fid); return k.fo.length + k.no.length + k.fi.length; }
   function pathText(fid: string) { return folderPath(fid).map(function (f) { return f.n; }).join(" / "); }
   function snippet(n: AiBox, q: string) {
-    var t = noteText(n);
+    var t = App.seenWords(n as unknown as Note);
     if (!q) return esc(t.slice(0, 160));
     var lo = t.toLowerCase(), w = q.toLowerCase().split(/\s+/)[0], at = lo.indexOf(w);
     var start = Math.max(0, at - 50), part = (start ? "…" : "") + t.slice(start, start + 170);
@@ -178,10 +178,16 @@ NotesApp.part(function (App) {
     var e = treeEl.firstElementChild as HTMLElement | null; if (!e || e.dataset.art !== art) { treeEl.innerHTML = '<div class="tr-empty" data-art="' + art + '">' + HubStates.art(art) + "<div></div></div>"; e = treeEl.firstElementChild as HTMLElement; }
     var d = e.lastElementChild!; if (d.innerHTML !== words) d.innerHTML = words;
   }
+  /* the spreadsheets and slides the filter looks in, those in the open project first. They are only read while something is typed (find-here.ts) */
+  var drawn = "", opens: string | null = null, by = 0 /* Enter was pressed for these words: the first note that is found opens, once it is known which one that is, or after half a second */;
+  function look() { var q = qEl.value.trim(), t = U.folder === "trash"; return App.seenFor(more, !q || App.PANE ? null : Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (n) { return !!n.trashed === t; }).sort(function (a, b) { return +here(b) - +here(a) || b.updated - a.updated; })); }
+  function more() { renderSide(); openFirst(); }
+  function openFirst() { var q = qEl.value.trim(); if (opens === null || (q === opens && App.seenBusy() && Date.now() < by)) return; var go = q === opens; opens = null; var f = go && (filtered()[0] || (q && U.folder !== "trash" && filtered(true)[0])); if (f) App.openNote(f.id); }
   function renderTree() {
     if (fEdit && treeEl.contains(document.activeElement) && document.activeElement!.tagName === "INPUT") return; /* don't wipe a name being typed */
     renderTreeHead();
     var q = qEl.value.trim(), h = "";
+    var now = U.folder + " " + root() + " " + q, same = drawn === now; drawn = now; if (look() && same) return; /* it is drawn again in a moment */
     treeEl.classList.toggle("lv", U.folder !== "trash" && !q); /* folders with arrows, not a flat list of results */
     if (U.folder === "trash") {
       var tn = filtered(), tf = Object.keys(App.FILES).map(function (k) { return App.FILES[k]; }).filter(function (f) { return f.trashed && !f.att; });
@@ -191,12 +197,12 @@ NotesApp.part(function (App) {
     }
     if (q) {
       var ns = filtered(), lq = q.toLowerCase();
-      var named = q ? Object.keys(App.FILES).map(function (k) { return App.FILES[k]; }).filter(function (f) { return !f.att && !f.trashed && f.name.toLowerCase().indexOf(lq) >= 0; }) : [], fs = named.filter(here);
+      var named = q ? Object.keys(App.FILES).map(function (k) { return App.FILES[k]; }).filter(function (f) { return !f.att && !f.trashed && f.name.toLowerCase().indexOf(lq) >= 0 && !HubFiles.old(f.id); }) : [], fs = named.filter(here);
       var fos = q ? App.FOLDERS.filter(function (f) { return !f.p && projOf(f.id) === root() && f.n.toLowerCase().indexOf(lq) >= 0; }) : [];
       h = fos.map(function (f) { return '<div class="tr-row tr-fold" role="treeitem" tabindex="-1" data-k="folder" data-id="' + f.id + '" data-jump="1" style="--d:0">' + ic("folder", ' class="fi" style="color:' + f.c + '"') + '<span class="nm">' + esc(pathText(f.id)) + "</span></div>"; }).join("") +
         ns.map(function (n: any) { return noteRow(n, 0, q, true); }).join("") + fs.map(function (f: any) { return fileRow(f, 0, true); }).join("");
       var far = filtered(true).map(function (n) { return noteRow(n as AiBox, 0, q, true); }).concat(named.filter(function (f: any) { return !here(f); }).map(function (f: any) { return fileRow(f as Note, 0, true); })); if (far.length) h += '<div class="tr-far">Other projects</div>' + far.join("");
-      if (h) treeEl.innerHTML = h; else none("search", "<b>Nothing matches “" + esc(q) + "”</b>");
+      if (h) treeEl.innerHTML = h; else none("search", App.seenBusy() ? "<b>Searching</b>" : "<b>Nothing matches “" + esc(q) + "”</b>");
       return;
     }
     h = level(root(), 0);
@@ -268,12 +274,13 @@ NotesApp.part(function (App) {
   }
   /* Tidy, in the sort menu: loose notes into folders by what they say. note-sort.ts shows the plan and the sorting, this moves what was left ticked */
   function tidyUp() {
-    App.save();
-    NoteSort.open({
+    App.save(); var L = Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (n) { return !n.trashed && here(n); }), went = false, t = setTimeout(open, 2000); /* what can't be read by then goes by its name */
+    function read() { if (!App.seenBusy()) open(); } App.seenFor(read, L); read();
+    function open() { if (went) return; went = true; clearTimeout(t); var notes = L.map(function (n) { return { id: n.id, title: n.title, text: App.seenWords(n), folder: spot(n.folder) === root() ? "" : n.folder, html: n.html, deck: (n.kind) === "deck" }; }); App.seenFor(read, null); NoteSort.open({
       el: el, esc: esc, ic: ic, plural: plural, path: pathText, move: moveSorted, show: App.openNote, toast: toast, colors: F_COLORS,
       folders: App.FOLDERS.filter(function (f) { return !f.p && projOf(f.id) === root(); }).map(function (f) { return { id: f.id, name: f.n, parent: f.parent === root() ? "" : f.parent, color: f.c }; }),
-      notes: Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (n) { return !n.trashed && here(n); }).map(function (n) { return { id: n.id, title: n.title, text: noteText(n), folder: spot(n.folder) === root() ? "" : n.folder, html: n.html, deck: (n.kind) === "deck" }; })
-    });
+      notes: notes
+    }); }
   }
   /* gives back which notes moved, whether the browser ran out of room, and undo() */
   function moveSorted(groups: { notes: string[]; folder: string | null | undefined; name: string; color: any }[]) {
@@ -432,14 +439,14 @@ NotesApp.part(function (App) {
     var d: any = null; try { d = JSON.parse(e.dataTransfer!.getData("text/x-node")); } catch (x) {}
     if (d && d.all && d.all.length > 1) App.moveNodes(d.all, t.to!); else if (d) moveNode(d.k, d.id, t.to);
   });
-  qEl.addEventListener("input", debounce(renderSide, 120));
-  qEl.addEventListener("keydown", function (e: { key: string }) { if (e.key === "Enter") { var f = filtered()[0] || (qEl.value.trim() && U.folder !== "trash" && filtered(true)[0]); if (f) App.openNote(f.id); } if (e.key === "Escape") { qEl.value = ""; renderSide(); } });
+  qEl.addEventListener("input", debounce(renderSide, 120)); qEl.addEventListener("input", look);
+  qEl.addEventListener("keydown", function (e: { key: string }) { if (e.key === "Enter") { opens = qEl.value.trim(); by = Date.now() + 500; look(); setTimeout(openFirst, 510); openFirst(); } if (e.key === "Escape") { qEl.value = ""; renderSide(); } });
   /* the dots at the top of the list */
   var SORT = [["edited", "Last edited"], ["created", "Created"], ["title", "Title"]];
   function headMenu(b: HTMLElement) {
     var t = trashCount(), at = function () { return $('#tree-head [data-th="more"]') || $("#tree-head"); };
     App.menuAt(b, [
-      { caps: [["search", "Search", findHere], ['<img src="/features/tidy/tidy.svg" alt="">', "Tidy", tidyUp, "m-tidy"]] as [string, string, () => void, string?][] },
+      { caps: [["search", "Search", App.findHere], ['<img src="/features/tidy/tidy.svg" alt="">', "Tidy", tidyUp, "m-tidy"]] as [string, string, () => void, string?][] },
       ["sort", "Sort", SORT.map(function (s) { return [U.sort === s[0] ? "tick" : "none", s[1], function () { U.sort = s[0]; saveU(); renderSide(); }]; })],
       ["share", "Share project", function () { App.shareProject(root()); }],
       null,
@@ -452,18 +459,6 @@ NotesApp.part(function (App) {
       null,
       ["trash", "Trash", function () { U.folder = "trash"; qEl.value = ""; saveU(); renderSide(); }, t ? String(t) : ""]
     ].filter(function (x) { return x !== 0; }) as any, { right: true, focus: !(window.event && (window.event as KeyboardEvent).detail) });
-  }
-  /* Search in that menu: the open project's folders, notes and files, and an answer from them (find.ts) */
-  function findHere() {
-    var all = function (o: Record<string, Note> | Record<string, FileMeta>) { return Object.keys(o).map(function (k) { return o[k]; }).filter(function (x: any) { return !x.trashed && !x.att && here(x); }); }, side = function (x: Note | FileMeta) { var p = folderPath(liveFolder(x.folder)); return p.length ? p[p.length - 1].n : ""; }, name = projName(root());
-    var note = function (n: Note) { return { icon: iconOf(n), name: n.title.trim() || "Untitled", side: side(n), go: function () { if (!App.cur || App.cur.id !== n.id) App.openNote(n.id); if (small()) app.classList.remove("side-open"); } }; };
-    App.save(); HubFind.open({ name: name, only: function (id: string) { return !!App.N[id] && !App.N[id].trashed && here(App.N[id]); }, go: function (s) { if (s.at || !App.cur || App.cur.id !== s.id) App.openNote(s.id, false, s.at ? { at: s.at } : undefined); if (small()) app.classList.remove("side-open"); },
-      rows: function (v) {
-        var ns = all(App.N).sort(function (a, b) { return b.updated - a.updated; }), W = v.toLowerCase().split(" "), has = function (t: string) { t = t.toLowerCase(); return W.every(function (w) { return t.indexOf(w) >= 0; }); }; if (!v) return ns.filter(function (n) { return !isBlank(n as any); }).slice(0, 6).map(note as ((value: FileMeta | Note, index: number, array: (FileMeta | Note)[]) => any));
-        var top = ns.filter(function (n: any) { return has(n.title); }), rest = ns.filter(function (n: any) { return top.indexOf(n) < 0 && has(n.title + " " + noteText(n)); });
-        return App.FOLDERS.filter(function (f) { return !f.p && projOf(f.id) === root() && has(f.n); }).slice(0, 4).map(function (f) { return { icon: ic("folder"), name: f.n, side: "Folder", go: function () { app.classList.remove("no-side"); if (small()) app.classList.add("side-open"); U.folder = "all"; qEl.value = ""; folderPath(f.id).forEach(function (x) { U.open[x.id] = true; }); U.cwd = f.id; saveU(); renderSide(); var e = $('.tr-row[data-k="folder"][data-id="' + f.id + '"]', treeEl); if (e) { e.scrollIntoView({ block: "nearest" }); e.focus(); } } }; })
-          .concat(top.concat(rest).slice(0, 8).map(note as any), all(App.FILES).filter(function (f: any) { return has(f.name); }).slice(0, 5).map(function (f: any) { return { icon: App.fileIcon(App.fileKind(f.name, f.type), "fi"), name: f.name, side: side(f) || "File", go: function () { App.openFile(f.id); if (small()) app.classList.remove("side-open"); } }; }), [{ icon: ic("plus"), name: "New note \u201c" + v + "\u201d", go: function () { App.newNote("blank", { name: v }); } }] as any);
-      } });
   }
   function emptyTrash() {
     var ns: Record<string, Note> = {}, fs: Record<string, FileMeta> = {}; Object.keys(App.N).forEach(function (k) { if (App.N[k].trashed) { ns[k] = App.N[k]; delete App.N[k]; } }); Object.keys(App.FILES).forEach(function (k) { if (App.FILES[k].trashed && !App.FILES[k].att) { fs[k] = App.FILES[k]; delete App.FILES[k]; } });

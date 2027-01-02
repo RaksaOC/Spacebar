@@ -89,12 +89,14 @@ function guesser(L: [number, string][], own: (g: number) => string | undefined) 
     return found.size === 1 ? [...found][0] : undefined;
   };
 }
-async function faceOf(doc: DocState, f: any, had: Map<any, Face>, words: Map<any, Font>): Promise<Face | null> {
+/** the fonts of a PDF. named: one of them is made for Khmer; lacks: the list of outlines was needed and isn't here (offline, and never loaded) */
+interface Faces extends Map<any, Face> { named?: boolean; lacks?: boolean }
+async function faceOf(doc: DocState, f: any, had: Faces, words: Map<any, Font>): Promise<Face | null> {
   if (!f) return null; const was = had.get(f); if (was) return was;
   const own = await fontOf(doc, f, words), o: Face = { ...own, ours: false, step: () => -1, say: (c) => own.map?.get(c) ?? (own.size === 1 && !own.map ? String.fromCharCode(c) : "\ufffd") }; had.set(f, o);
-  const wide = C.is(doc.get(f.Subtype)!, "Type0"), q: any = wide ? doc.get((doc.get(f.DescendantFonts) as any)?.[0]) : f, d: any = q && doc.get(q.FontDescriptor), file: any = d && doc.get(d.FontFile2), name = String((doc.get(f.BaseFont) as any)?.n || "").replace(/^[A-Z]{6}\+/, "");
+  const wide = C.is(doc.get(f.Subtype)!, "Type0"), q: any = wide ? doc.get((doc.get(f.DescendantFonts) as any)?.[0]) : f, d: any = q && doc.get(q.FontDescriptor), file: any = d && doc.get(d.FontFile2), name = String((doc.get(f.BaseFont) as any)?.n || "").replace(/^[A-Z]{6}\+/, ""); if (NAMED.test(name)) had.named = true;
   if (!(file instanceof C.Sm) || (wide && !C.is(doc.get(f.Encoding)!, "Identity-H")) || !(NAMED.test(name) || (own.map && [...own.map.values()].some((s) => /[\u1780-\u17ff\ue000-\uf8ff]/.test(s))))) return o;
-  const S = await (shapes ||= list().catch(() => null)), b = S && await C.open(doc, file); if (!S || !b) { if (!S) shapes = undefined; return o; }
+  const S = await (shapes ||= list().catch(() => null)), b = S && await C.open(doc, file); if (!S || !b) { if (!S) { shapes = undefined; had.lacks = true; } return o; }
   try {
     const T = new Outlines(b), to: any = wide && doc.get(q.CIDToGIDMap), map = to instanceof C.Sm ? await C.open(doc, to) : null, one = wide ? null : T.glyph(), glyph = (c: number) => (one ? one(c) : map ? (map[c * 2] << 8 | map[c * 2 + 1]) || 0 : c), known = new Map<number, string>();
     o.step = (c) => T.step(glyph(c));
@@ -107,9 +109,9 @@ async function faceOf(doc: DocState, f: any, had: Map<any, Face>, words: Map<any
 const SIGN = /^(\u17d2[\u1780-\u17b3]|[\u17b6-\u17c0\u17c4-\u17d3\u17dd])+$/, hex = (s: string) => { let h = ""; for (let i = 0; i < s.length; i++) h += s.charCodeAt(i).toString(16).padStart(2, "0"); return "<" + h + ">"; }, utf16 = (s: string) => { let h = "feff"; for (let i = 0; i < s.length; i++) h += s.charCodeAt(i).toString(16).padStart(4, "0"); return "<" + h + ">"; };
 const ESC: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f" };
 /** whether a page or form has a Khmer font from the list, so the drawing of all other pages needs no reading */
-async function ours(doc: DocState, res: any, had: Map<any, Face>, words: Map<any, Font>) { const F: any = res && doc.get(res.Font); for (const k in F || {}) if ((await faceOf(doc, doc.get(F[k]), had, words))?.ours) return true; return false; }
+async function ours(doc: DocState, res: any, had: Faces, words: Map<any, Font>) { const F: any = res && doc.get(res.Font); for (const k in F || {}) if ((await faceOf(doc, doc.get(F[k]), had, words))?.ours) return true; return false; }
 /** a content stream with the right letters next to its Khmer glyphs, or null when there is nothing to put right */
-async function mend(doc: DocState, code: string, res: any, had: Map<any, Face>, words: Map<any, Font>): Promise<string | null> {
+async function mend(doc: DocState, code: string, res: any, had: Faces, words: Map<any, Font>): Promise<string | null> {
   let i = 0, last = -1, out = "", kept = 0, start = 0, name = "", tag = "", depth = 0, font: Face | null = null, L: (string | number)[] = [], spoken = false, any = false; let gap = 0, size = 1, wide = 1, from0 = [0, 0], lead = 0, turn = 0, along = 0; const saved: [Face | null, number, number][] = [], open: Edge[] = [], P: (string | Piece | Edge)[] = [], fonts: any = res && doc.get(res.Font);
   const text = () => {
     let s = ""; if (code[i] === "(") { for (let deep = (i++, 1); i < code.length; i++) { const c = code[i]; if (c === "\\") { const o = /^[0-7]{1,3}/.exec(code.substr(i + 1, 3)); if (o) { s += String.fromCharCode(parseInt(o[0], 8) & 255); i += o[0].length; } else { const e = code[++i]; if (e === "\r" && code[i + 1] === "\n") i++; else if (e !== "\n" && e !== "\r") s += ESC[e] || e; } continue; } if (c === "(") deep++; if (c === ")" && !--deep) { i++; break; } s += c; } return s; }
@@ -166,10 +168,10 @@ async function mend(doc: DocState, code: string, res: any, had: Map<any, Face>, 
 /** the first pages' drawing steps, to see how the PDF was written */
 async function sample(doc: DocState) { let s = ""; for (const p of doc.pages.slice(0, 3)) { const c: any = doc.get((doc.get(p as any) as any).Contents); for (const x of Array.isArray(c) ? c : [c]) { const q: any = doc.get(x), b = q && await C.open(doc, q); if (b) s += latin(b); } } return s; }
 /** a copy of the PDF whose Khmer reads as it looks; the same bytes when it has none, or when it already does */
-export async function readable(bytes: Uint8Array): Promise<Uint8Array> {
+export async function readable(bytes: Uint8Array, had: Faces = new Map()): Promise<Uint8Array> {
   let doc: DocState; try { doc = await C.load(bytes); } catch { return bytes; } if ((doc.trailer as any).Encrypt) return bytes;
   const info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer); if (by instanceof C.St && /Skia|Google|LibreOffice|Spacebar/.test(latin(by.b).replace(/\0/g, "")) && /ActualText/.test(await sample(doc))) return bytes;
-  const had = new Map<any, Face>(), words = new Map<any, Font>(), forms = new Set<any>(); let changed = false;
+  const words = new Map<any, Font>(), forms = new Set<any>(); let changed = false;
   const inner = async (res: any, deep: number): Promise<void> => { const X: any = res && doc.get(res.XObject); for (const k in X || {}) { const f: any = doc.get(X[k]); if (!(f instanceof C.Sm) || forms.has(f) || !C.is((f.d as any).Subtype, "Form")) continue; forms.add(f); const r: any = doc.get((f.d as any).Resources) || res, b = await ours(doc, r, had, words) && await C.open(doc, f), t = b && await mend(doc, latin(b), r, had, words); if (t) { f.s = C.bytesOf(t); delete (f.d as any).Filter; delete (f.d as any).DecodeParms; changed = true; } if (deep < 6) await inner(r, deep + 1); } };
   try {
     for (const p of doc.pages) { const g: any = doc.get(p as any), c: any = doc.get(g.Contents), res = doc.get(g.Resources); await inner(res, 0); if (!await ours(doc, res, had, words)) continue; let code = ""; for (const x of Array.isArray(c) ? c : [c]) { const s: any = doc.get(x), b = s && await C.open(doc, s); if (b) code += latin(b) + "\n"; } const t = await mend(doc, code, res, had, words); if (t) { g.Contents = doc.add(new C.Sm({} as any, C.bytesOf(t))); changed = true; } }
@@ -177,10 +179,11 @@ export async function readable(bytes: Uint8Array): Promise<Uint8Array> {
   } catch (e) { console.warn(e); return bytes; }
 }
 export interface PageText { items: any[]; styles: Record<string, any> }
-/** for reading a PDF on screen: the text of a page with its Khmer put right, or null when the page's own text is good. end: when the PDF is closed */
-export async function reader(file: Blob): Promise<{ text: (n: number, page: any) => Promise<PageText | null>; end: () => void } | null> {
-  if (file.size > 8e7) return null; const own = new Uint8Array(await file.arrayBuffer()), good = await readable(own), said = await spoken(good); let copy: Promise<any> | null = null, over = false;
+/** for reading a PDF on screen: the text of a page with its Khmer put right, or null when the page's own text is good. made: letters were found from their outlines; named and lacks: see Faces. end: when the PDF is closed */
+export async function reader(file: Blob): Promise<{ text: (n: number, page: any) => Promise<PageText | null>; made: boolean; named: boolean; lacks: boolean; end: () => void } | null> {
+  if (file.size > 8e7) return null; const had: Faces = new Map(), own = new Uint8Array(await file.arrayBuffer()), good = await readable(own, had), said = await spoken(good); let copy: Promise<any> | null = null, over = false;
   return {
+    made: good !== own, named: !!had.named, lacks: !!had.lacks,
     async text(n, page) { const s = await said(n - 1); if (over || !s || !s.marks || !KHMER.test(s.text)) return null; if (good !== own) { copy ||= import("/viewers/pdf.js").then((v) => v.read(good.slice())); page = await (await copy).getPage(n); } return content(page, s); },
     end() { over = true; copy?.then((d) => d.destroy()).catch(() => {}); },
   };
