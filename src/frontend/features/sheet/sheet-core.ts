@@ -504,11 +504,13 @@ export interface KEEPState {
 
   /* ================================================================ filter: which rows it hides */
   P.filtered = function (sh: string) {
-    var L = this.lay(sh), S = this.recs[sh], F: any = S && S.f.flt, me = this; if (L.hid && L.hidf === F) return L.hid; var H = new Set(); L.hidf = F; L.hid = H; if (!F || !F.r) return H; var R = this.range(F.r, sh); if (!R) return H;
-    Object.keys(F.by || {}).forEach(function (col) { var c = L.ci[col], f = F.by[col]; if (c === undefined || c < R.c1 || c > R.c2) return; var no = f.no && new Set(f.no), t = f.op && me.rule(f); for (var r = R.r1 + 1; r <= R.r2; r++) { if (H.has(r)) continue; if (no && no.has(me.shown(sh, r, c))) H.add(r); else if (t && !t(me.value(sh, r, c), sh, r, c)) H.add(r); } });
+    var L = this.lay(sh), S = this.recs[sh], F: any = S && S.f.flt, me = this; if (L.hid && L.hidf === F) return L.hid; var H = new Set(), U: Set<number> = L.unsure = new Set(); L.hidf = F; L.hid = H; if (!F || !F.r) return H; var R = this.range(F.r, sh); if (!R) return H;
+    Object.keys(F.by || {}).forEach(function (col) { var c = L.ci[col], f = F.by[col]; if (c === undefined || c < R.c1 || c > R.c2) return; var no = f.no && new Set(f.no), t = f.op && me.rule(f); for (var r = R.r1 + 1; r <= R.r2; r++) { if (H.has(r)) continue; if (me.value(sh, r, c) === E.SLOW) U.add(r); if (no && no.has(me.shown(sh, r, c))) H.add(r); else if (t && !t(me.value(sh, r, c), sh, r, c)) H.add(r); } });
     return H;
   };
   P.hidden = function (sh: string, r: number) { var x = this.lay(sh).rr[r]; return !!(x && x.f.hide) || this.filtered(sh).has(r); };
+  /** Can this row be seen, for sure? Not when there was no time to work out whether the filter hides it. */
+  P.seen = function (sh: string, r: number) { return !this.hidden(sh, r) && !this.lay(sh).unsure!.has(r); };
   /* what a rule asks of a value: { op, a, b }. The words are the same for filters, colour rules and what may be typed */
   P.rule = function (f: { a: any; b: any; op: string }) {
     var me = this, V = function (x: any) { var i = X.input(String(x === undefined ? "" : x)); return i.fx ? null : typeof i.v === "string" ? i.v.toLowerCase() : i.v; }, a: any = V(f.a), b: any = V(f.b), T = function (v: any) { return isErr(v) ? v.err.toLowerCase() : str(v).toLowerCase(); }, n = function (v: any) { return typeof v === "number"; }, same = function (v: { err: string } | number) { return n(a) && n(v) ? v === a : T(v) === T(a); }, today = Math.floor(X.now());
@@ -537,14 +539,18 @@ export interface KEEPState {
 
   /* ================================================================ for the list of notes, search and agents */
   var esc = function (s: string | undefined) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
-  /** The words of a book as a note reads: a table for each sheet, cut short. */
+  /** The words of a book as a note reads: a table for each sheet, cut short. Only what can be seen: no hidden sheet, row or column, and nothing a filter leaves out. */
   P.html = function () {
-    var me = this, out = "", many = this.sheets().length > 1; this.begin(1500);
-    this.sheets().slice(0, 12).forEach(function (sh) {
-      var u = me.used(sh); if (u.r < 0) return; var t = "", rows = 0, body = ""; for (var r = 0; r <= u.r && rows < 60 && out.length + body.length < 24000; r++) { t = ""; var any = false; for (var c = 0; c <= Math.min(u.c, 11); c++) { var s = me.shown(sh, r, c).slice(0, 200); if (s) any = true; t += "<td>" + (esc(s) || "<br>") + "</td>"; } if (any) { rows++; body += "<tr>" + t + "</tr>"; } } if (body) out += (many ? "<h3>" + esc(me.recs[sh].f.n) + "</h3>" : "") + "<table><tbody>" + body + "</tbody></table>";
+    var me = this, out = "", S = this.sheets().filter(function (sh) { return !me.recs[sh].f.hide; }); this.begin(1500);
+    S.slice(0, 12).forEach(function (sh) {
+      var u = me.used(sh), L = me.lay(sh), C: number[] = [], rows = 0, body = ""; if (u.r < 0) return; for (var c = 0; c <= u.c && C.length < 12; c++) if (!(L.cr[c] && L.cr[c]!.f.hide)) C.push(c);
+      for (var r = 0; r <= u.r && rows < 60 && out.length + body.length < 24000; r++) { if (!me.seen(sh, r)) continue; var t = "", any = false; C.forEach(function (c) { var s = me.shown(sh, r, c).slice(0, 200); if (s) any = true; t += "<td>" + (esc(s) || "<br>") + "</td>"; }); if (any) { rows++; body += "<tr>" + t + "</tr>"; } }
+      if (body) out += (S.length > 1 ? "<h3>" + esc(me.recs[sh].f.n) + "</h3>" : "") + "<table><tbody>" + body + "</tbody></table>";
     });
     return out;
   };
+  /** The same for its note to keep. When there is something in the book and none of it can be read there (only colours, a chart, all of it hidden) that is an empty table: the app drops a note with nothing in it. */
+  P.kept = function () { return this.html() || (Object.keys(this.recs).length > 1 ? "<table><tbody><tr><td><br></td></tr></tbody></table>" : ""); };
   /** The records of a new book. */
   X.fresh = function () { var now = Date.now(), f = { n: "Sheet 1", pos: 1, rows: 500, cols: 26, x: 0 }, s: Record<string, number> = {}, o: Record<string, FreshOptions> = {}; Object.keys(f).forEach(function (k) { s[k] = now; }); o[X.id(8)] = { k: "sheet", f: f, s: s }; return o; };
   return X;

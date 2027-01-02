@@ -276,7 +276,7 @@ import type { User } from "@/models/account.ts";
 
   function signIn() { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search); }
   /* lessons are kept in a database of their own (lesson-store.ts) */
-  function forget() { try { indexedDB.deleteDatabase("hub-lessons"); indexedDB.deleteDatabase("hub-tasks"); indexedDB.deleteDatabase("hub-sheets"); indexedDB.deleteDatabase("hub-clip"); raw.rem.call(LS, "sync:clip"); if (window.SheetStore) SheetStore.forget(); else Object.keys(LS).forEach(function (k) { if (k.indexOf("sheet:last:") === 0) raw.rem.call(LS, k); }); } catch (e) {} }
+  function forget() { try { indexedDB.deleteDatabase("hub-lessons"); indexedDB.deleteDatabase("hub-tasks"); indexedDB.deleteDatabase("hub-sheets"); indexedDB.deleteDatabase("hub-clip"); raw.rem.call(LS, "sync:clip"); if (window.SheetStore) SheetStore.forget(); else Object.keys(LS).forEach(function (k) { if (k.startsWith("sheet:last:") || k.startsWith("sync:sheet-rev:")) raw.rem.call(LS, k); }); } catch (e) {} }
   /* files too (file-store.ts): what the account has goes from here */
   function files(all: boolean | undefined) { return new Promise(function (ok) { var go = function () { HubFiles.leave(all === true).then(ok, ok); }; if (window.HubFiles) return go(); var s = document.createElement("script"); s.src = "/shared/core/file-store.js"; s.onload = go; s.onerror = ok; document.head.appendChild(s); }); }
   function signOut(del?: string) {

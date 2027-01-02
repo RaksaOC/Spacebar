@@ -270,6 +270,7 @@ NotesApp.part(function (App) {
     sugClose();
     var box = opt!.box !== undefined ? opt!.box : App.aiBox && App.aiBox.alive!() ? App.aiBox : null; if (!box && overBoard()) { openAi(); return toast("Select some text on the page first."); }
     if (box) return boxRun(action, opt!, box);
+    if (App.isSheet()) return; /* it has an AI of its own: what the note keeps of it may have cells that are hidden now */
     if (action === "summary") opt!.part = false; /* always the whole note */
     var part = opt!.part != null ? opt!.part : !!(App.aiRange && App.ed.contains(App.aiRange.commonAncestorContainer) && action !== "continue");
     var range = opt!.range || (part && App.aiRange ? App.aiRange.cloneRange() : null);

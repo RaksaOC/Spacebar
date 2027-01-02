@@ -2,7 +2,7 @@
 import type { Folder, Note } from "@/models/note.ts";
 import type { CanvasDoc, CanvasItem } from "@/models/canvas.ts";
 import type { SlideBack, SlideDeck, SlidePage } from "@/models/slides.ts";
-import type { FileMeta, StoredFile } from "@/models/file.ts";
+import type { FileMeta, LocalFile, StoredFile } from "@/models/file.ts";
 import type { Task, TaskPerson } from "@/models/task.ts";
 import type { ClipHead, ClipItem, ClipKind, ClipOptions } from "@/models/clip.ts";
 import type { BoardRef, FieldValue } from "@/models/record.ts";
@@ -1607,9 +1607,13 @@ declare global {
     used: (sh: string, looks?: any) => { r: number; c: number };
     filtered: (sh: string) => Set<unknown>;
     hidden: (sh: string, r: number) => boolean;
+    /** Not hidden, and that is certain. */
+    seen: (sh: string, r: number) => boolean;
     rule: (f: { a: any; b: any; op: string }) => (v: any, sh: any, r: number, c: number, R: { r1: number; c1: number; }) => boolean;
     painted: (sh: string, r: number, c: number) => { s: { f?: string }; bar?: any[] } | null;
     html: () => string;
+    /** The same, but never nothing when there is something in the book. */
+    kept: () => string;
   }
   var HUB_PAGE: string;
   interface HomeOrbitApi {
@@ -1707,7 +1711,10 @@ declare global {
     view: (J: SlideDeck, save: (x: SaveItem) => void) => Promise<HubDeckApiView | null>;
     fresh: (tpl?: string, dark?: string) => SaveItem;
     fromBoard: (doc: CanvasDoc, o: { title: string; tpl: any }) => Promise<SaveItem | null>;
+    /** The words that can be seen on it, as html. */
     text: (J: SlideDeck) => string;
+    /** The same for its note to keep: with everything hidden it isn't empty. */
+    kept: (J: SlideDeck) => string;
     leave: () => void;
     flush: () => void;
     busy: () => any;
@@ -1759,6 +1766,12 @@ declare global {
     one: number;
     full: boolean;
     all: () => Promise<any>;
+    /** Shows the newest list whenever there is one. What comes back asks for it, and says when the page can go on, with a list or without. */
+    watch: (put: (files: any[]) => void) => () => Promise<void>;
+    /** What the list says of this file isn't so any more: another tab has changed it since. */
+    old: (id: string) => boolean;
+    /** All of those, in one. "" when there is none. */
+    olds: () => string;
     get: any;
     put: (r: PutRow & FileMeta | StoredFile) => Promise<StoredFile | (HubFilesApiPut & { folder: string; name?: string; type?: string; }) | (PutRow & FileMeta)>;
     write: (id: string, blob: { size: any } | Blob) => Promise<Record<string, any>>;
@@ -1769,6 +1782,14 @@ declare global {
     claim: () => Promise<any>;
     sync: () => Promise<void>;
     leave: (all: boolean) => Promise<unknown>;
+    /** What is in this browser of one file. It never asks the network. */
+    peek: (id: string) => Promise<LocalFile>;
+    /** Which version of a file a record is. */
+    ver: (r: Partial<FileMeta>) => number;
+    /** The same for every file, or for these, without what is in them. null: the database can't be read. */
+    shelf: (ids?: string[]) => Promise<LocalFile[] | null>;
+    who: () => string;
+    heard: (fn: (id: string) => void) => () => void;
   }
   var HubFiles: HubFilesApi;
   interface HubFindApi {
@@ -2570,6 +2591,10 @@ declare global {
     state: string;
     set: (id: string, k: any, f: {  }) => void;
     dirty: () => boolean;
+    /** Something isn't in the database of this browser yet. */
+    busy: () => boolean;
+    /** It was made on this page, and nobody else can have it yet: it isn't in the database, and not in the account. */
+    alone: () => boolean;
     flush: () => any;
     pull: () => any;
     soon: () => void;
@@ -2714,6 +2739,8 @@ declare global {
   interface SheetStoreApi {
     fresh: () => Record<string, SheetCoreApiFresh>;
     page: () => Promise<unknown[]>;
+    /** Only what works out the cells. */
+    core: () => Promise<unknown[]>;
     html: (recs: any) => any;
     open: any;
     heard: (m: FileMeta, me: string) => void;
@@ -2724,6 +2751,10 @@ declare global {
     make: (id: string | undefined, recs: Record<string, any>) => Promise<any>;
     put: (id: string, recs: {  }) => Promise<any>;
     recs: (id: string) => Promise<any>;
+    /** What is saved of it in this browser, with what an open one has that is newer. null, or a failure, when that can't be told. Nothing is fetched. */
+    local: (id: string) => Promise<any>;
+    /** Several as they are at one moment, null for one that can't be told. What fn does at once is done before anything else is saved in them. */
+    still: (ids: string[], fn: (recs: Record<string, any>) => void, ms: number) => Promise<void>;
     forget: () => void;
     quiet: boolean;
     drop: (id: string) => void;

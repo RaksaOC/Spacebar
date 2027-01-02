@@ -396,16 +396,18 @@ export interface Out {
     if (title) section(title); if (secs === 1) D.pages.forEach(function (p) { if (p.kind === "div") p.doc.items.shift(); }); return D.pages.length ? pack(D) : null;
   }
 
-  /* the words on the pages as a note's html, so a presentation can be searched */
+  /* the words on the pages as a note's html, for the list of notes. Nothing that is hidden is in it: no page, and nothing on one. The presentation itself keeps all of it */
   function text(J: SlideDeck) {
     return (J.pages || []).filter(function (p) { return p && p.doc && !p.hide; }).map(function (p) {
-      var L = (p.doc.items || []).filter(function (it) { return !it.pn && (it.type === "table" || String(it.text || "").trim()); }).sort(function (a, b) { return (b.hd ? 1 : 0) - (a.hd ? 1 : 0) || a.y - b.y || a.x - b.x; });
+      var L = (p.doc.items || []).filter(function (it) { return it && !it.hidden && !it.pn && (it.type === "table" || String(it.text || "").trim()); }).sort(function (a, b) { return (b.hd ? 1 : 0) - (a.hd ? 1 : 0) || a.y - b.y || a.x - b.x; });
       return L.map(function (it, i) {
         if (it.type === "table") return "<table><tbody>" + (it.cells || []).map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + esc(c) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>";
         var t = String(it.text).trim().split("\n"); if (!i && t.length < 3) return "<h2>" + esc(t.join(" ")) + "</h2>"; return it.list ? "<" + (it.list === "ol" ? "ol" : "ul") + ">" + t.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</" + (it.list === "ol" ? "ol" : "ul") + ">" : t.map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("");
       }).join("");
     }).join("");
   }
+  /* what its note keeps. A note without a title and with nothing in it is thrown away, so with every word hidden it still gets an empty table, as a spreadsheet does (sheet-core.ts) */
+  function kept(J: SlideDeck) { return text(J) || ((J.pages || []).some(function (p) { return p && p.doc && (p.doc.items || []).some(function (it) { return it && !it.pn && (it.type === "table" || String(it.text || "").trim()); }); }) ? "<table><tbody><tr><td><br></td></tr></tbody></table>" : ""); }
   /* o.host: a presentation of its own fills that element. Without it, the pages of a note cover the screen */
   var on: any = null!;
   function open(o: DeckOpenOptions) {
@@ -476,5 +478,5 @@ export interface Out {
     root.retitle = function (t: string) { if (nm && document.activeElement !== nm && (nm as HTMLInputElement).value !== t) (nm as HTMLInputElement).value = t; if (nm) o.title = t.trim() || "Untitled"; };
     list(); go(at, true, !!o.host); if (nm && o.fresh) nm.focus(); LK.load();
   }
-  window.HubDeck = { make: async function (s: { el: any; kind: string; n: any; label: any; key: any; title: any; hide: any }[] | undefined, l: SlideDeck, t: (a0: any) => void, step: (p: number) => void) { return pack(await make(s!, l, t, step)); }, open: open, pages: pages, view: view, fresh: fresh, fromBoard: fromBoard, text: text, leave: function () { if (on) on.leave(); }, flush: function () { if (on) on.flush(); }, busy: function () { return !!on && on.busy(); }, at: function () { return on ? on.at() : 0; }, menu: function (el: HTMLElement) { return on ? on.menu(el) : null; }, press: function (k: string) { if (on) on.press(k); }, retitle: function (t: string) { if (on) on.retitle(t); }, drop: function () { if (on) on.shut(); }, on: function () { return !!on; } };
+  window.HubDeck = { make: async function (s: { el: any; kind: string; n: any; label: any; key: any; title: any; hide: any }[] | undefined, l: SlideDeck, t: (a0: any) => void, step: (p: number) => void) { return pack(await make(s!, l, t, step)); }, open: open, pages: pages, view: view, fresh: fresh, fromBoard: fromBoard, text: text, kept: kept, leave: function () { if (on) on.leave(); }, flush: function () { if (on) on.flush(); }, busy: function () { return !!on && on.busy(); }, at: function () { return on ? on.at() : 0; }, menu: function (el: HTMLElement) { return on ? on.menu(el) : null; }, press: function (k: string) { if (on) on.press(k); }, retitle: function (t: string) { if (on) on.retitle(t); }, drop: function () { if (on) on.shut(); }, on: function () { return !!on; } };
 })();
