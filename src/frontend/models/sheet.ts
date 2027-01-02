@@ -61,6 +61,8 @@ export interface SheetLayout {
   r1?: any;
   r2?: any;
   nfs?: Map<any, any>;
+  /** rows the filter may hide: there was no time to work out what is in them */
+  unsure?: Set<number>;
   hidf?: string | number | boolean | FieldValue[] | { [k: string]: FieldValue; } | null | undefined;
 }
 

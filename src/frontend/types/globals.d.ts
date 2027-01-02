@@ -1607,9 +1607,13 @@ declare global {
     used: (sh: string, looks?: any) => { r: number; c: number };
     filtered: (sh: string) => Set<unknown>;
     hidden: (sh: string, r: number) => boolean;
+    /** Not hidden, and that is certain. */
+    seen: (sh: string, r: number) => boolean;
     rule: (f: { a: any; b: any; op: string }) => (v: any, sh: any, r: number, c: number, R: { r1: number; c1: number; }) => boolean;
     painted: (sh: string, r: number, c: number) => { s: { f?: string }; bar?: any[] } | null;
     html: () => string;
+    /** The same, but never nothing when there is something in the book. */
+    kept: () => string;
   }
   var HUB_PAGE: string;
   interface HomeOrbitApi {
@@ -1707,7 +1711,10 @@ declare global {
     view: (J: SlideDeck, save: (x: SaveItem) => void) => Promise<HubDeckApiView | null>;
     fresh: (tpl?: string, dark?: string) => SaveItem;
     fromBoard: (doc: CanvasDoc, o: { title: string; tpl: any }) => Promise<SaveItem | null>;
+    /** The words that can be seen on it, as html. */
     text: (J: SlideDeck) => string;
+    /** The same for its note to keep: with everything hidden it isn't empty. */
+    kept: (J: SlideDeck) => string;
     leave: () => void;
     flush: () => void;
     busy: () => any;

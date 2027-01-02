@@ -97,7 +97,7 @@ export function withBook<V>(recs: Recs, js: string, give: Obj = {}, ms = 700): V
 /** What a new one starts with: the same as SheetCore.fresh on the page. */
 export const freshBook = (): Recs => withBook<Recs>({}, "return X.fresh();") ?? {};
 /** The sheets as a note reads: the same as on the page. */
-export const asHtml = (recs: Recs): string | null => withBook<string>(recs, "return B.html();");
+export const asHtml = (recs: Recs): string | null => withBook<string>(recs, "return B.kept();");
 const soon = new Map<string, NodeJS.Timeout>();
 /** The note's own words, once the writing has stopped for a moment. */
 function wordsSoon(user: string, note: string): void { const k = `${user} ${note}`; clearTimeout(soon.get(k)); const t = setTimeout(() => { soon.delete(k); try { words(user, note); } catch (e) { console.error("sheet words", e); } }, 4000); t.unref?.(); soon.set(k, t); }

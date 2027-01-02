@@ -224,7 +224,7 @@ NotesApp.part(function (App) {
   function deckOf(doc: CanvasDoc, name: string) {
     var n = App.cur, J: DeckOfData; if (!n || !HubGuest.room("notes")) return; if (!doc || !(doc.items || []).some(function (it) { return !it.hidden; })) return toast("Draw something on the canvas first."); J = App.busy("Making the slides"); save();
     HubDeck.fromBoard(doc, { title: String(name || "").trim(), tpl: (jget("hub-present", {} as { tpl?: any }) || {}).tpl }).then(function (d) {
-      if (!d) return J.fail("Draw something on the canvas first."); if (App.cur !== n && (!App.cur || App.cur.id !== n.id)) return J.done(); var m = newNote("deck", { deck: d, html: clean(HubDeck.text(d as any), true), title: String(name || n.title || "").trim(), folder: n.folder }); if (!m) return (J.done)();
+      if (!d) return J.fail("Draw something on the canvas first."); if (App.cur !== n && (!App.cur || App.cur.id !== n.id)) return J.done(); var m = newNote("deck", { deck: d, html: clean(HubDeck.kept(d as any), true), title: String(name || n.title || "").trim(), folder: n.folder }); if (!m) return (J.done)();
       J.done("Made " + d.pages.length + (d.pages.length === 1 ? " slide" : " slides"), "Back to the canvas", function () { if (App.N[n.id]) openNote(n.id); });
     }).catch(function (e) { console.error(e); (J.fail)("The slides couldn\u2019t be made."); });
   }
@@ -254,7 +254,7 @@ NotesApp.part(function (App) {
   }
   function closeAsides() { App.closeFind(); App.hideBubble(); }
   function keepDeck(n: CanvasItem, d: KeepDeckData) {
-    n = App.N[n.id] as CanvasItem; if (!n) return; App.keepPages(n, d as any); n.html = clean(HubDeck.text(d as any), true); n.updated = Date.now(); persist(n);
+    n = App.N[n.id] as CanvasItem; if (!n) return; App.keepPages(n, d as any); n.html = clean(HubDeck.kept(d as any), true); n.updated = Date.now(); persist(n);
     if (App.cur && App.cur.id === n.id) { (App.ed as HTMLElement).innerHTML = n.html || "<p><br></p>"; paintStatus(); } sideSoon();
   }
   var sideSoon = debounce(function () { renderSide(); }, 500);
