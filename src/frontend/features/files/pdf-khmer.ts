@@ -6,6 +6,7 @@ import type { DocState } from "./pdf-core.ts";
 import * as C from "./pdf-core.js";
 import { content, fontOf, latin, spoken, type Font } from "./pdf-words.js";
 import { OLD, oldFonts } from "./pdf-old.js";
+import { cff } from "./pdf-cff.js";
 
 const KHMER = /[\u1780-\u17ff]/, NAMED = /khm|noto ?s(ans|erif)khmer|^kh[-_ ]|leelaw|daun|mool|nida|bayon|battamb|angkor|siemreap|moul|muol|bokor|hanuman|koulen|kantumruy|nokora|content|dangrek|suwanna|santepheap|sbbic|busra|mondul/i;
 
@@ -110,6 +111,11 @@ async function faceOf(doc: DocState, f: any, had: Map<any, Face>, words: Map<any
   if (!f) return null; const was = had.get(f); if (was) return was;
   const own = await fontOf(doc, f, words), o: Face = { ...own, ours: false, step: () => -1, say: (c) => own.map?.get(c) ?? (own.size === 1 && !own.map ? String.fromCharCode(c) : "\ufffd") }; had.set(f, o);
   const wide = C.is(doc.get(f.Subtype)!, "Type0"), q: any = wide ? doc.get((doc.get(f.DescendantFonts) as any)?.[0]) : f, d: any = q && doc.get(q.FontDescriptor), file: any = d && doc.get(d.FontFile2), name = String((doc.get(f.BaseFont) as any)?.n || "").replace(/^[A-Z]{6}\+/, "");
+  const other: any = d && doc.get(d.FontFile3); if (other instanceof C.Sm && !(file instanceof C.Sm) && (!wide || C.is(doc.get(f.Encoding)!, "Identity-H")) && (NAMED.test(name) || !own.map || [...own.map.values()].some((s) => KHMER.test(s)))) {
+    const b3 = await C.open(doc, other), e: any = doc.get(f.Encoding), D: any = e && !wide && doc.get(e.Differences), named = new Map<number, string>(); let at = 0; if (Array.isArray(D)) for (const x of D.map((v) => doc.get(v) as any)) if (typeof x === "number") at = x; else if (x?.n) named.set(at++, x.n);
+    const T = b3 && await cff(b3, wide, named).catch(() => null); if (!T) return o; const own0 = widths(doc, f, q, wide), text = (c: number) => own.map?.get(c) ?? ""; o.step = (c) => own0(c) ?? -1; o.mid = T.mid; o.blank = (c) => !!own.map && own.map.has(c) && !text(c).trim(); o.thin = (c) => /^(\p{Mn}+|\p{Cf}+)$/u.test(text(c));
+    o.say = (c) => { const s = T.say(c), t = text(c); return s === "" && /^[\s\u00a0]*$/.test(t) ? " " : s || t || "\ufffd"; }; o.ours = true; return o;
+  }
   if (!(file instanceof C.Sm) || (wide && !C.is(doc.get(f.Encoding)!, "Identity-H")) || !(NAMED.test(name) || (own.map && [...own.map.values()].some((s) => /[\u1780-\u17ff\ue000-\uf8ff]/.test(s))))) return o;
   const S = await (shapes ||= list().catch(() => null)), b = S && await C.open(doc, file); if (!S || !b) { if (!S) shapes = undefined; return o; }
   try {
