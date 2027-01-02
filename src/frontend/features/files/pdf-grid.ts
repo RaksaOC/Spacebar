@@ -132,6 +132,12 @@ export function seams(ink: Ink, r: { x: number; x2: number; y: number; z: number
   Y.push(all[n].y); return { X, Y, areas, rims, at: (x, v) => { const i = Y.findIndex((q, k) => k < Y.length - 1 && v >= q && v < Y[k + 1]), j = X.findIndex((q, k) => k < w && x >= q - 1 && x < X[k + 1] - 1); return i < 0 || j < 0 ? undefined : map[i][j]; } };
 }
 
+export function posted(ink: Ink, r: { x: number; x2: number; y: number; z: number }): Net | null {
+  const a = bays(ink, r), b = seams(ink, r); if (!a || !b || b.X.length <= a.X.length) return a || b;
+  const rows = new Map<string, { a: number; b: number }[]>(); for (const e of pieces(ink)) { const q = e.s.trim() ? a.at(e.x + 1, e.y - r.z * .3) : undefined; if (!q) continue; const k = `${q.i},${q.j},${Math.round(e.y)}`; rows.set(k, [...(rows.get(k) || []), { a: e.x, b: e.x + e.w }]); }
+  const torn = [...rows.values()].filter((L) => L.sort((p, q) => p.a - q.a).filter((e, i) => i && e.a - L[i - 1].b > r.z * .6).length > 1).length; return torn > 2 ? b : a;
+}
+
 const bare = (s: string) => s.replace(/\s/g, "").length;
 function split(r: Run, X: number[], ink: Ink): Run[] {
   for (const x of X) {
