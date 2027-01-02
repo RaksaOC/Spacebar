@@ -90,6 +90,8 @@ function loosened(L: any[], text: string) {
     const s = text.slice(at[k], at[k + own.length - 1] + 1).replace(/\s+/g, " "); if (s.length < i.str.trim().length) i.wide = true, i.str = (/^\s/.test(i.str) ? " " : "") + s + (/\s$/.test(i.str) ? " " : "");
   }
 }
+/** whether a piece starts exactly where the Khmer one before it ends: a space between them that the file writes without any width isn't seen on the page */
+const closed = (out: any[], i: any) => { const p = out.findLast((x) => !x.type && x.str && x.str.trim()); if (!p || !p.transform || !i.transform || !KHMER.test(p.str.slice(-1)) || p.width < 1 || i.width < 1) return false; const z = Math.abs(i.transform[3]) || 10; return Math.abs(i.transform[1]) < .01 && Math.abs(p.transform[5] - i.transform[5]) < .1 && Math.abs(i.transform[4] - p.transform[4] - p.width) < z * .03; };
 /** pdf.js guesses spaces from where letters stand, which breaks Khmer; between Khmer letters only the spaces written in the PDF count */
 function spaced(L: any[], text: string) {
   const real: boolean[] = [], after: boolean[] = []; let want = "", gap = true, was = ""; for (const c of text) { if (/[\s\u00a0]/.test(c)) gap = true; else { if (KHMER.test(was)) after.push(gap); if (KHMER.test(c)) { want += c; real.push(gap && !/[\u17b6-\u17d3\u17dd]/.test(c) && was !== "\u17d2"); } gap = false; was = c; } }
@@ -97,7 +99,7 @@ function spaced(L: any[], text: string) {
   const out: any[] = []; let k = 0, prev = "";
   for (const i of L) {
     if (!i.str || (!KHMER.test(i.str) && !(KHMER.test(prev) && i.str.trim()))) { out.push(i); if (i.str && i.str.trim()) prev = i.str.trim().slice(-1); continue; } let s = "", glue = false, first = true;
-    for (const c of i.str) { const own = KHMER.test(c); if (own || (c.trim() && KHMER.test(prev))) { const sp = own ? real[k++] : after[k - 1]; if (!s.trim() && first) { const p = out.findLast((x) => !x.type && x.str); glue = !sp; s = sp && p && !/\s$/.test(p.str) ? " " : ""; } else if (sp) { if (!/\s$/.test(s)) s += " "; } else s = s.replace(/\s+$/, ""); } s += c; if (c.trim()) { first = false; prev = c; } }
+    for (const c of i.str) { const own = KHMER.test(c); if (own || (c.trim() && KHMER.test(prev))) { let sp = own ? real[k++] : after[k - 1]; if (sp && own && first && !s.trim() && !/^\s/.test(i.str) && closed(out, i)) sp = false; if (!s.trim() && first) { const p = out.findLast((x) => !x.type && x.str); glue = !sp; s = sp && p && !/\s$/.test(p.str) ? " " : ""; } else if (sp) { if (!/\s$/.test(s)) s += " "; } else s = s.replace(/\s+$/, ""); } s += c; if (c.trim()) { first = false; prev = c; } }
     if (glue) for (let j = out.length - 1; j >= 0 && (out[j].type || !out[j].str || !out[j].str.trim()); j--) if (!out[j].type) out.splice(j, 1);
     out.push({ ...i, str: s, glue });
   }

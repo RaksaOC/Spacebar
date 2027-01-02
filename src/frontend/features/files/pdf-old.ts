@@ -11,7 +11,7 @@ const LETTERS = "kក xខ Kគ Xឃ gង cច qឆ Cជ Qឈ jញ dដ Dឌ N�
 /* the small foot of ញ, which is also put under ប, រ and ល for ឬ, ឫ and ឭ: pdf-khmer.ts knows those pairs */
 const FOOT = "្ញ";
 const TABLES: Record<string, { like: RegExp; big: number; of: Table }> = {
-  limon: { like: /limon|lemon ?s\d|^lmn/i, big: .48, of: table(LETTERS, `fថ Fធ zឋ Zឍ oៀ Oឿ R្រ S្ស V្វ J${FOOT} [ឲ្យ ]ឧ \\ឥ |ឮ _៍ \`៛ {“ }” ~ !1 @2 #3 $4 %5 ^6 &7 *8 (9 )ប +៎ ,្ប /, :៉ ;់ <្ព == >. ??
+  limon: { like: /limon|lemon ?s\d|^lmn|chhay ?text/i, big: .48, of: table(LETTERS, `fថ Fធ zឋ Zឍ oៀ Oឿ R្រ S្ស V្វ J${FOOT} [ឲ្យ ]ឧ \\ឥ |ឮ _៍ \`៛ {“ }” ~ !1 @2 #3 $4 %5 ^6 &7 *8 (9 )ប +៎ ,្ប /, :៉ ;់ <្ព == >. ??
     ¡! ¢្ជ £${FOOT} ¤${FOOT} ¥្អ ¦) §្ធ ©្ច «ឪ ¬( ®្រ °% ²ៗ ³៖ ´ខ្ញុំ µ្ម ¶្ង ¹៛ »ឱ ¼/ ½័ ¾៏ ¿ំ Á្គ Ä្ឈ Åឺ Æ្ឍ Ç្ឃ Éឯ Íី Ð្ឌ Ñ្ណ Óឿ Ö្ភ ×ិ៍ Ø្ញ Úូ Üួ Þ្ទ ß្ថ á្ក ä្ឆ åឹ æ្ឋ ç្ខ éៃ íិ ð្ហ ñ្ន óៀ ö្ផ ÷+ ø្ល úុ ü្យ þ្ត ‘៊ ’៌`) },
   sangker: { like: /sangker/i, big: 1, of: table(LETTERS, `fថ Fធ zឋ Zឍ oៀ Oឿ Jពា Sាំ Vបា "៉ '់ &័ (( )) *៏ :: ?? @ៗ [ឲ្យ _៍ {ឱ ~្ន
     §្ស ¨្រ ©្ង «ៃ ¬ុ ¯ឿ ²ឥ ´្យ µ្ម ¸្ភ º្ប ½្ឋ ¿ៀ Â្ល Ã្វ Ä្ថ Å្ខ Æ${FOOT} Éឬ Í្ច Î្ឈ Ï្ស Ð៖ Óឧ ×បៅ Ø្ជ ß៊ á៌ äឯ æ្ទ çួ èូ éី ë្ឌ ì្ធ í្អ î: ï្ញ ð្គ õ្ព ö្ណ ú្ហ û្ក ‘្ត ’់ ”៉`) },
