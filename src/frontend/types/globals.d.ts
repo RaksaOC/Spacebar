@@ -2591,6 +2591,10 @@ declare global {
     state: string;
     set: (id: string, k: any, f: {  }) => void;
     dirty: () => boolean;
+    /** Something isn't in the database of this browser yet. */
+    busy: () => boolean;
+    /** It was made on this page, and nobody else can have it yet: it isn't in the database, and not in the account. */
+    alone: () => boolean;
     flush: () => any;
     pull: () => any;
     soon: () => void;
@@ -2735,6 +2739,8 @@ declare global {
   interface SheetStoreApi {
     fresh: () => Record<string, SheetCoreApiFresh>;
     page: () => Promise<unknown[]>;
+    /** Only what works out the cells. */
+    core: () => Promise<unknown[]>;
     html: (recs: any) => any;
     open: any;
     heard: (m: FileMeta, me: string) => void;
@@ -2745,6 +2751,10 @@ declare global {
     make: (id: string | undefined, recs: Record<string, any>) => Promise<any>;
     put: (id: string, recs: {  }) => Promise<any>;
     recs: (id: string) => Promise<any>;
+    /** What is saved of it in this browser, with what an open one has that is newer. null, or a failure, when that can't be told. Nothing is fetched. */
+    local: (id: string) => Promise<any>;
+    /** Several as they are at one moment, null for one that can't be told. What fn does at once is done before anything else is saved in them. */
+    still: (ids: string[], fn: (recs: Record<string, any>) => void, ms: number) => Promise<void>;
     forget: () => void;
     quiet: boolean;
     drop: (id: string) => void;

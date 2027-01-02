@@ -52,6 +52,10 @@ Which may use which:
 
 Loading, empty and error: use `HubStates` (`shared/ui/states.ts`), don't make new ones. `HubStates.load(box, { wait, get, show, none })` does all three, with "Try again".
 
+`features/sheet/sheet-store.ts` reads the stored workbook and merges the pending fields in one IndexedDB transaction, even when a tab closes with full localStorage. An upload confirmation removes only the changes it covers. If the saved workbook disappears or becomes unreadable, the next successful local write can preserve queued edits separately as an incomplete record. Reopening online downloads a complete workbook and reapplies pending changes. Without a valid copy to recover from, cells stay out of search and Ask AI. A workbook can still match by title.
+
+In the `hub-sheets` database, the `books` store uses string keys for workbooks and single-element array keys `[id]` for the highest revision seen for each workbook. Read the two together in one transaction. A temporary `sync:sheet-rev:` entry covers navigation before the write commits and stays local. Deleting a workbook clears both keys. Signing out clears the database and temporary entries. Tabs exchange IDs and revision numbers through BroadcastChannel, with storage events as a fallback. If neither channel works, open lists refresh on focus.
+
 A new page: `public/<name>.html`, a folder in `src/frontend/features`, and a line in `PAGES` in `next.config.ts`.
 
 | Path | What it is |
