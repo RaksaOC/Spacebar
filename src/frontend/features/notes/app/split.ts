@@ -29,7 +29,7 @@ NotesApp.part(((function (App) {
   var $ = App.$, $$ = App.$$, MAX_FILE = App.MAX_FILE, MOD = App.MOD, TPL = App.TPL, U = App.U, aiChatMenu = App.aiChatMenu, app = App.app,
       bytes = App.bytes, clamp = App.clamp, closeDeck = App.closeDeck, debounce = App.debounce, el = App.el, esc = App.esc, fileIcon = App.fileIcon,
       fileKind = App.fileKind, hideBubble = App.hideBubble, holdNoSelect = App.holdNoSelect, ic = App.ic, isBlank = App.isBlank, loadAll = App.loadAll,
-      menuAt = App.menuAt, newNote = App.newNote, noteText = App.noteText, onEdit = App.onEdit, openNote = App.openNote, pathText = App.pathText,
+      menuAt = App.menuAt, newNote = App.newNote, onEdit = App.onEdit, openNote = App.openNote, pathText = App.pathText,
       projName = App.projName, projOf = App.projOf, renderFile = App.renderFile, renderSide = App.renderSide, revealFile = App.revealFile, root = App.root,
       saveBlob = App.saveBlob, saveLayout = App.saveLayout, sideTab = App.sideTab, syncTabs = App.syncTabs, toast = App.toast, togglePane = App.togglePane,
       uid = App.uid;
@@ -81,17 +81,19 @@ NotesApp.part(((function (App) {
     var d = el("dialog", "dlg sp-pk"), home = root(), L = Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (n) { return !n.trashed && !(App.cur && App.cur.id === n.id) && !isBlank(n); }).sort(function (a, b) { var x = projOf(a.folder) === home, y = projOf(b.folder) === home; return x !== y ? (x ? -1 : 1) : b.updated - a.updated; });
     d.innerHTML = '<div class="dlg-h"><h3>Open in split view</h3><button class="ib" type="button" data-x aria-label="Close">' + ic("x") + '</button></div><div class="dlg-b"><label class="srch"><span class="sr">Search</span>' + ic("search") + '<input type="search" placeholder="Search" autocomplete="off"></label><div class="pk-b"></div></div>';
     var q = $("input", d), b = $(".pk-b", d), draw = function () {
-      var w = (q as HTMLInputElement).value.trim().toLowerCase(), hit = function (t: string) { return !w || t.toLowerCase().indexOf(w) >= 0; }, T = TPL.filter(function (t) { return hit(t.n + " " + t.d); }), M = L.filter(function (n) { return hit(n.title); }); if (w && !M.length) M = L.filter(function (n) { return noteText(n).toLowerCase().indexOf(w) >= 0; });
+      var w = (q as HTMLInputElement).value.trim().toLowerCase(), hit = function (t: string) { return !w || t.toLowerCase().indexOf(w) >= 0; }, T = TPL.filter(function (t) { return hit(t.n + " " + t.d); }), M = L.filter(function (n) { return hit(n.title); }); var deep = !!w && !M.length; App.seenFor(more, deep ? L : null); if (deep) M = L.filter(function (n) { return App.seenWords(n).toLowerCase().indexOf(w) >= 0; });
       var one = function (t: { id: string; g: string; n: string; d: string; icon: string; html: string; own?: number }) { return '<button type="button" class="btn" data-t="' + t.id + '">' + ic(t.icon) + "<span>" + esc(t.n) + "</span></button>"; }, start = '<div class="pk-h">New</div><div class="pk-new">' + T.filter(function (t) { return w || t.g === "Start"; }).map(one).join("") + (w ? "" : '<button type="button" class="btn" data-all>' + ic("grid") + "<span>Templates</span></button>") + "</div>";
       if (all && !w) start = '<div class="pk-h">New</div><div class="pk-new">' + T.map(one).join("") + "</div>";
       b.innerHTML = (T.length ? start : "") + (M.length ? '<div class="pk-h">Yours</div><div class="pk-l">' + M.slice(0, 80).map(function (n) { var p = projOf(n.folder), path = [p === home ? "" : projName(p), pathText(n.folder)].filter(Boolean).join(" / "); return '<button type="button" data-n="' + esc(n.id) + '">' + ic(kindIcon(n)) + "<b>" + esc(n.title.trim() || "Untitled") + "</b><small>" + esc(path) + "</small></button>"; }).join("") + "</div>" : T.length ? "" : '<div class="pk-none">Nothing found</div>');
-    }, all = false;
-    draw(); q.addEventListener("input", draw); q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); var f = $(".pk-l button", b) || $(".pk-new button", b); if (f) f.click(); } });
+    }, all = false, more = function () { draw(); if (enter) pick(); };
+    /* Enter waits for the words of spreadsheets and slides, when nothing else is found */
+    var enter = false, pick = function () { var f = $(".pk-l button", b) || (App.seenBusy() ? null : $(".pk-new button", b)); enter = !f && App.seenBusy(); if (f) f.click(); };
+    draw(); q.addEventListener("input", function () { enter = false; draw(); }); q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); pick(); } });
     d.addEventListener("click", function (e) {
       if (e.target === d || (e.target as HTMLElement).closest("[data-x]")) return d.close(); var t = (e.target as HTMLElement).closest("[data-t]"), n = (e.target as HTMLElement).closest("[data-n]"); if ((e.target as HTMLElement).closest("[data-all]")) { all = true; return draw(); }
       if (n) { d.close(); addPane(n.dataset.n, at); } if (t) { d.close(); App.nameNew(t.dataset.t, { side: at }); }
     });
-    d.addEventListener("close", function () { d.remove(); }); document.body.appendChild(d); d.showModal(); q.focus();
+    d.addEventListener("close", function () { App.seenFor(more, null); d.remove(); }); document.body.appendChild(d); d.showModal(); q.focus();
   }
   function splitAway() { var tab = U.sideTab, ai = !$("#ai").hidden && (U.aiView || "dock") === "dock"; setSplit(false); U.away = ai ? 2 : 1; U.sideTab = tab; if (ai) App.togglePane("ai", false); saveLayout(); }
   function splitBack() { var tab = U.sideTab, ai = U.away === 2; setSplit(true); if (ai) App.togglePane("ai", true); U.sideTab = tab; saveLayout(); syncTabs(); }

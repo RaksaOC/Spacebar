@@ -62,7 +62,7 @@ NotesApp.part(function (App) {
   function sharedPics() { if (!App.filesReady || !App.cur || !App.SHARED) return; var sp = App.spaceOf(App.cur), id = App.SHARED[App.cur.id] || (sp && sp.id + "." + App.cur.id); if (!id) return; $$('.emb[data-kind="file"]', App.ed as ParentNode).forEach(function (x) { var f = x.getAttribute("data-file"); if (!App.FILES[f!]) bring("/api/share?id=" + id + "&file=" + f, "Picture", { id: f, att: true } as FileMeta); }); }
   function agentFiles() {
     if (!App.filesReady) return; fetch("/api/files", { credentials: "same-origin", cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
-      var have: Record<string, number> = {}; j.files.forEach(function (f: { id: string }) { have[f.id] = 1; }); Object.keys(App.FILES).forEach(function (k) { if (App.FILES[k].agent && !have[k]) { delete App.FILES[k]; fileDel(k); renderSide(); } });
+      var have: Record<string, number> = {}; j.files.forEach(function (f: { id: string }) { have[f.id] = 1; }); Object.keys(App.FILES).forEach(function (k) { if (App.FILES[k].agent && !have[k]) { delete App.FILES[k]; fileDel(k); renderSide(); App.findChanged(); } });
       return j.files.reduce(function (p: Promise<unknown>, f: FileMeta) { return p.then(function () { return bring("/api/files?id=" + f.id, f.name, { id: f.id, type: f.type, folder: f.folder || "", created: f.created, agent: 1 as unknown as (string | boolean | undefined) }); }); }, Promise.resolve());
     }).catch(function () {});
   }

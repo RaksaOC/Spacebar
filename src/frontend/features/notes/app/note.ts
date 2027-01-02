@@ -176,7 +176,7 @@ NotesApp.part(function (App) {
     if (s.indexOf("file:") === 0) { U.sel = s; if (App.filesReady) { var m = App.FILES[s.slice(5)] as Note; if (m && !m.trashed && here(m)) return openFile(m.id); } else if (!filtered().length) { showBlank(); U.sel = s; return; } }
     pickNext();
   }
-  function openNote(id: any, fresh?: string | boolean, opt?: { task?: string; edit?: boolean; at?: string }) {
+  function openNote(id: any, fresh?: string | boolean, opt?: { task?: string; edit?: boolean; at?: string; slide?: number }) {
     App.sugClose(); App.closeSteps(); App.manyEnd(); App.lastSpot = null; if (!App.cur || App.cur.id !== id) { App.DOM.u = []; App.DOM.r = []; App.DOM.now = null; App.DOM.busy = false; } if (App.IMG) App.IMG.pick(null); if (App.TBL) App.TBL.clear();
     if (App.tileShow && (!App.cur || App.cur.id !== id)) App.tileShow("note"); if (App.cur && App.cur.id !== id) leaveCurrent();
     var n = App.N[id as string]; if (!n) return showBlank();
@@ -197,7 +197,7 @@ NotesApp.part(function (App) {
     App.paintMeta(); App.paintCrumb(); App.paintEmpty(); App.paintFoot(); App.renderOutline(); renderSide(); paintStatus();
     App.titleKept(n); App.paintBacks(); App.paintDue(); App.paintCards(); App.paintCites();
     scroller.scrollTop = 0;
-    if (isDeck()) openDeck(fresh); else if (isCanvas()) openCanvas(); else if (isLesson()) openLesson(opt); else if (isTasks()) openTasks(fresh, opt && opt.task); else if (App.isSheet()) App.openSheet(fresh as boolean, opt); else if (fresh) App.placeCaret(App.ed as HTMLElement, true);
+    if (isDeck()) openDeck(fresh, opt && opt.slide); else if (isCanvas()) openCanvas(); else if (isLesson()) openLesson(opt); else if (isTasks()) openTasks(fresh, opt && opt.task); else if (App.isSheet()) App.openSheet(fresh as boolean, opt); else if (fresh) App.placeCaret(App.ed as HTMLElement, true);
     App.liveRoom(); if (App.AI.note !== id) { if (App.AI.ctrl) App.AI.ctrl.abort(); App.AI.ctrl = null!; App.AI.busy = false; App.AI.msgs = []; App.AI.histId = null; App.AI.note = id; App.renderChat(); }
     if (U.ai) App.paintScope(); if (window.HubPhone && HubPhone.on() && !HubPresent.on()) HubPhone.state();
   }
@@ -262,9 +262,16 @@ NotesApp.part(function (App) {
   App.wantLater = "";
   addEventListener("hub-first", function () {
     if (App.cur || $("#blank").hidden) return renderSide();
+    /* a file was asked for: it opens once the files are read (start.ts), and when it isn't among them the page stays empty */
+    if (String(U.sel || "").indexOf("file:") === 0) {
+      // The list can be ready while the selected passage is still being
+      // validated. Closing the blank view here would cancel that navigation.
+      var file = App.FILES[String(U.sel).slice(5)];
+      return App.filesReady && (!file || file.trashed) ? showBlank() : renderSide();
+    }
     if (StudyHubSync.first()) return showBlank();
     var id = App.wantLater, n = App.N[id] || (id ? null : filtered()[0]); App.wantLater = "";
-    if (n) { if (id) history.replaceState(null, "", location.pathname); return openNote(n.id); }
+    if (n) { if (!id) return openNote(n.id); history.replaceState(null, "", location.pathname); return App.openAt(n.id, App.spotAsked); }
     if (id) noteGone(); else showBlank();
   });
   /* someone followed a link to a note this account doesn't have */

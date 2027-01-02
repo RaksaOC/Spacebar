@@ -40,6 +40,11 @@
 <script src="/features/projects/planets.js" defer></script>
 <script src="/features/projects/orbit.js" defer></script>
 <script src="/shared/ui/keycap.js" defer></script>
+<script src="/shared/core/workspace-search.js" defer></script>
+<script src="/shared/core/workspace-read.js" defer></script>
+<script src="/features/pdf-search/pdf-search.js" defer></script>
+<script src="/features/pdf-search/pdf-find.js" defer></script>
+<script src="/features/projects/find-all.js" defer></script>
 <script src="/features/projects/projects.js" defer></script>
 <script src="/features/notes/due.js" defer></script>
 <script src="/features/projects/today.js" defer></script>
@@ -73,6 +78,7 @@
         <div class="hm-sk" id="skel" aria-hidden="true"><u></u><i style="--c:#54a9ff;--x:0.95;--y:0.31;--s:84px"><b></b></i><i style="--c:#ffc24a;--x:0.34;--y:0.94;--s:92px"><b></b></i><i style="--c:#63d39b;--x:-0.42;--y:0.91;--s:66px"><b></b></i><i style="--c:#ff8ac2;--x:-0.96;--y:-0.28;--s:50px"><b></b></i><i style="--c:#b9a0ff;--x:-0.44;--y:-0.9;--s:44px"><b></b></i><i style="--c:#ff8a65;--x:0.5;--y:-0.87;--s:54px"><b></b></i></div>
         <div class="hm-crumb" id="crumb" hidden><button type="button" class="btn bk" id="crumb-b" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span class="hm-here" id="crumb-p" aria-hidden="true"></span><h2 id="crumb-n"></h2></div>
         <div class="hm-hits" id="hits" role="listbox" aria-label="Found" hidden></div>
+        <p class="hm-say" id="say" role="status"></p>
         <div class="hm-ans" id="ans" hidden></div>
         <div class="hm-err" id="err" hidden></div>
       </div>

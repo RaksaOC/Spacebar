@@ -8,6 +8,12 @@ import type { ClipHead, ClipItem, ClipKind, ClipOptions } from "@/models/clip.ts
 import type { BoardRef, FieldValue } from "@/models/record.ts";
 import type { Lesson, LessonBlock, LessonCell, LessonChapter, LessonNumber, LessonPicture, LessonQuestion } from "@/models/lesson.ts";
 import type { User } from "@/models/account.ts";
+import type { FindRow } from "@/view-models/menu.ts";
+import type { WorkspaceDoc, WorkspaceFound, WorkspaceFrom, WorkspaceHit, WorkspaceIndex, WorkspaceMore, WorkspaceKind, WorkspacePart, WorkspacePlace, WorkspaceQuery, WorkspaceSource, WorkspaceSpot, WorkspaceText } from "@/view-models/workspace-search.ts";
+import type { TextBlock } from "/shared/core/workspace-read.ts";
+import type { HomeFindOptions } from "/features/projects/find-all.ts";
+import type { Lifecycle } from "/features/pdf-search/pdf-lifecycle.ts";
+import type { PdfFinder, PdfFindOptions } from "/features/pdf-search/pdf-find.ts";
 import type { AiAsk, AiBox, AiMessage, NotesUi, Pane } from "@/view-models/notes-page.ts";
 import type { CellArea, CellBlock, CellGrid, CellRange, ChartLook, FormulaNode, SheetAnchor, SheetChoices, SheetError, SheetFunction, SheetLayout, SheetRecord, SheetSpot } from "@/view-models/sheet.ts";
 import type { MapNode } from "@/view-models/mind-map.ts";
@@ -205,6 +211,8 @@ export interface MountOptions {
   state?: ((a0: any) => void);
   pic?: ((a0: any, a1?: any) => any);
   only?: ((id: string | undefined) => boolean);
+  from?: WorkspaceFrom;
+  place?: () => string;
   none?: string;
   closed?: (() => void);
   go?: ((a0: number) => void);
@@ -315,8 +323,15 @@ export interface OpenOptions {
   name: string;
   plain?: boolean;
   closed?: () => void;
-  rows: (v: string) => (number | LL)[] | { icon: string; name: string; side: string; go: () => void }[];
+  rows?: (v: string) => (number | LL)[] | { icon: string; name: string; side: string; go: () => void }[];
+  /** In place of rows, when they come bit by bit. more: there is more to come. fresh: something else was typed. */
+  find?: (v: string, show: (rows: FindRow[], say: { count: string; note: string }, more?: boolean, x?: { read?: boolean; swap?: [string, string] }) => void, fresh: boolean) => void;
+  /** The bar has closed, whatever it was for. */
+  stop?: () => void;
   only?: (id: string) => boolean;
+  /** For the AI: where the words come from, and what is open now. */
+  from?: WorkspaceFrom;
+  place?: () => string;
   go?: (s: { at: string; id: string }) => void;
 }
 
@@ -1014,6 +1029,57 @@ export interface TaskPageApiMount {
 export {};
 declare global {
   /* what only some browsers have */
+  interface HomeFindApi {
+    make: (o: HomeFindOptions) => {
+      find: WorkspaceIndex["find"];
+      from: WorkspaceFrom;
+      stop: () => void;
+      clear: () => void;
+      changed: () => void;
+      ready: () => void;
+      place: PdfFindOptions["place"];
+      ok: (id: string, kind: WorkspaceKind) => boolean;
+      lost: () => number;
+    };
+  }
+  var HomeFind: HomeFindApi;
+  interface WorkspaceSearchApi {
+    fold: (s: unknown) => string;
+    places: (s: string) => { t: string; from: number[]; to: number[] };
+    ask: (v: string) => WorkspaceQuery;
+    /** What to mark in a text, from and to, in the text as it was written. */
+    marks: (s: string, q: WorkspaceQuery) => [number, number][];
+    /** before: how much may stand in front of the first thing marked. */
+    excerpt: (s: string, q: WorkspaceQuery, max?: number, before?: number) => { t: string; m: [number, number][] };
+    /** An excerpt that was made already, with less in front of the first words that are marked. */
+    near: (s: string, marks: [number, number][], before: number) => { t: string; m: [number, number][] };
+    sum: (s: string) => string;
+    make: (src: WorkspaceSource) => WorkspaceIndex;
+    /** Two lists of what was found as one, in order. */
+    merge: (a: WorkspaceHit[], b: WorkspaceHit[]) => WorkspaceHit[];
+    some: (hits: WorkspaceHit[], open: Record<string, number>, keep?: (h: WorkspaceHit) => boolean) => (WorkspaceHit | WorkspaceMore)[];
+    what: (h: Pick<WorkspaceHit, "kind" | "inside" | "quote" | "passage">) => string;
+    say: (r: Pick<WorkspaceFound, "hits" | "cover"> & { done?: boolean; read?: boolean; pdf?: WorkspaceFound["pdf"] }, first?: boolean) => { count: string; note: string };
+    paint: (e: Element, t: string, m: [number, number][]) => void;
+    href: (h: Pick<WorkspaceHit, "id" | "kind" | "at" | "project" | "passage">) => string;
+    spot: (hash: string) => (WorkspaceSpot & { folder?: string }) | null;
+    /** A passage in a PDF, from the address that href() made of it. */
+    passage: (hash: string) => WorkspacePlace | null;
+  }
+  var WorkspaceSearch: WorkspaceSearchApi;
+  interface WorkspaceReadApi {
+    blocks: (root: Element) => TextBlock[];
+    find: (root: Element, at: WorkspaceSpot) => TextBlock | null;
+    canvas: (d: CanvasDoc, board: string) => WorkspacePart[];
+    deck: (J: unknown) => WorkspaceText;
+    tasks: (recs: unknown) => WorkspaceText;
+    sheet: (recs: unknown) => WorkspaceText;
+    lesson: (html: string) => WorkspaceText;
+    read: (n: Note, from: WorkspaceFrom) => WorkspaceText | Promise<WorkspaceText>;
+    tags: (n: Pick<Note, "kind" | "updated">, now?: number) => string;
+    doc: (n: Note, from: WorkspaceFrom, at: { project: string; where: string; names: string }) => WorkspaceDoc;
+  }
+  var WorkspaceRead: WorkspaceReadApi;
   interface Window {
     webkitAudioContext?: typeof AudioContext;
     /** The old way to read what was pasted. */
@@ -1243,10 +1309,11 @@ declare global {
     fileKind: (name: string, type: string) => string;
     fileMeta: (m: Note | FileMeta) => Promise<void>;
     loadFiles: () => Promise<void>;
-    openFile: (id: string) => void;
+    /** has: the file with what is in it, when it was just read. Then it isn't read, or fetched, once more. */
+    openFile: (id: string, has?: LocalFile) => void;
     pickFiles: (folder: string | null | undefined) => void;
     purgeFile: (id: string, btn: HTMLElement) => void;
-    renderFile: (host: HTMLElement, m: FileMeta, compact: boolean, got?: (h: any) => void) => () => void;
+    renderFile: (host: HTMLElement, m: FileMeta, compact: boolean, got?: (h: any) => void, has?: LocalFile) => () => void;
     renderBlob: (host: HTMLElement, blob: Blob, name: string) => () => void;
     saveBlob: (f: Blob, extra?: Partial<FileMeta>) => Promise<Record<string, any>>;
     trashFile: (id: string) => void;
@@ -1352,8 +1419,28 @@ declare global {
     newNote: any;
     onEdit: () => void;
     openCanvas: () => void;
-    openDeck: (fresh?: boolean | undefined, at?: string) => void;
-    openNote: (id: string, fresh?: string | boolean, opt?: { task?: string; edit?: boolean; at?: string }) => void;
+    openDeck: (fresh?: boolean | undefined, at?: number) => void;
+    openNote: (id: string, fresh?: string | boolean, opt?: { task?: string; edit?: boolean; at?: string; slide?: number }) => void;
+    /** Opens it at a place in it, or as it is when there is none. */
+    openAt: (id: string, at: WorkspaceSpot | null) => void;
+    /** Shows a folder in the list on the left. */
+    openFolder: (id: string) => void;
+    /** Opens a PDF at words that were found in it. null: the address was no good. all: it may be in another project. */
+    openPassage: (id: string, p: WorkspacePlace | null, all?: boolean) => void;
+    /** That PDF with what is in it, when those words may still be shown (pdf-find.ts). */
+    passageFile: (id: string, v: number, all: boolean) => Promise<LocalFile | null>;
+    /** What the viewer gets as highlights: those of the notes, and the words that were found. */
+    passageQuotes: (m: FileMeta, v: number) => import("@/view-models/cites.ts").QuoteHost;
+    passageView: (id: string, v: import("@/view-models/cites.ts").PdfView) => void;
+    passageEnd: () => void;
+    findHere: () => void;
+    /** Something that can be found changed: an open search looks again. */
+    findChanged: () => void;
+    /** What can be seen in a note, as words, for the filters in Studio. Those of a spreadsheet and of slides are there once they were read: seenFor asks for that. */
+    seenWords: (n: Note) => string;
+    /** use() is called when more of the words of these notes are there, until the list is null. True: what is shown can stay for a moment, as some of them are read again. */
+    seenFor: (use: () => void, list: Note[] | null) => boolean;
+    seenBusy: () => boolean;
     openProject: (id: string) => void;
     paintStatus: () => void;
     pickNext: () => void;
@@ -1386,6 +1473,8 @@ declare global {
     ownBoards: (html: string) => string;
     tasksName: (t: string) => void;
     wantLater: string;
+    /** Where in it, when it has come. */
+    spotAsked: WorkspaceSpot | null;
     noteGone: () => void;
     IMG: AppApiIMG | null;
     TBL: AppApiTBL | null;
@@ -1430,6 +1519,7 @@ declare global {
     sheetPut: (t: string) => void;
     sheetStudy: (ask?: boolean) => any;
     sheetAt: () => void;
+    sheetTo: (to: WorkspaceSpot) => boolean | null;
     sheetTalk: { now: () => any; go: (q: any) => void };
     openSheet: (fresh?: boolean | undefined, a1?: { task?: string; edit?: boolean; at?: string; }) => void;
     asSheet: (name: string, folder: string, fill: (S: FillState) => void) => void;
@@ -1484,7 +1574,10 @@ declare global {
     tileShow: (id: string) => void;
     tileMin: (id: string) => void;
     tileMax: (id: string) => void;
+    /** The files are known: there has been a list of them. filesCame: there is one, each time. filesFirst: what had to wait for the first one (start.ts). */
     filesReady: boolean;
+    filesCame: () => void;
+    filesFirst: () => void;
     mapNote: (m: { title: string; html: string; dark: boolean }) => void;
     openSteps: (block: HTMLElement, tex?: string | null) => void;
     insertSteps: () => void;
@@ -1537,7 +1630,10 @@ declare global {
     dailyNote?: () => void;
   }
   interface AskAllApi {
-    mount: (at: HTMLElement, o: MountOptions) => { ask: (q: string) => void; close: () => void };
+    /** close: the answer, and it can be asked again. destroy: the box itself goes. */
+    mount: (at: HTMLElement, o: MountOptions) => { ask: (q: string) => void; close: () => void; destroy: () => void };
+    /** How many boxes there are. */
+    count: () => number;
   }
   var AskAll: AskAllApi;
   interface BattleSoundApi {
@@ -1794,6 +1890,10 @@ declare global {
   var HubFiles: HubFilesApi;
   interface HubFindApi {
     open: (o: OpenOptions) => void;
+    /** Looks again, if it is open: something has changed. key: the row to choose then, or "" for none. */
+    again: (key?: string) => void;
+    /** The key of the row that is chosen, or "". */
+    kept: () => string;
   }
   var HubFind: HubFindApi;
   interface HubFocusApi {
@@ -1946,6 +2046,22 @@ declare global {
     wear: (doc: Document) => void;
   }
   var HubSelect: HubSelectApi;
+  /** The search in PDFs (features/pdf-search/pdf-search.ts). Everything of it stays in this browser. Nothing is loaded for it until it is turned on or asked for something. */
+  interface PdfSearchApi extends Pick<Lifecycle, "search" | "enable" | "disable" | "getIndexCoverage" | "getDocumentStatus" | "getRevision" | "indexAvailable" | "rebuildDocumentIndex" | "cancelIndexing" | "clearDocumentIndex" | "clearAllPdfIndexes" | "pauseIndexing" | "resumeIndexing" | "getStorageUsage" | "getStorageBudget" | "setStorageBudget"> {
+    /** This browser has what it takes. */
+    supported: boolean;
+    enabled: () => boolean;
+    /** Someone stopped the reading of PDFs for now. */
+    paused: () => boolean;
+    /** Someone opened this PDF. */
+    opened: (id: string) => void;
+    /** fn for every change. What comes back ends it. */
+    subscribe: (fn: (event?: "clear") => void) => () => void;
+  }
+  var HubPdfSearch: PdfSearchApi;
+  /** What is in PDFs, next to everything else that is found (features/pdf-search/pdf-find.ts). */
+  interface PdfFindApi { make: (o: PdfFindOptions) => PdfFinder }
+  var PdfFind: PdfFindApi;
   interface HubSettingsApi {
     open: (k?: string, o?: string | undefined) => void;
     close: () => void;
@@ -2135,6 +2251,8 @@ declare global {
   interface LessonStoreApi {
     on: ((a0?: string | number | boolean, a1?: any) => void) | null;
     get: (id: string) => Promise<{} | null>;
+    /** The lesson as this browser has it, or null. Nothing is fetched. */
+    local: (id: string) => Promise<Lesson | null>;
     put: any;
     failed: number;
     sync: (id: string | number | boolean) => Promise<void>;
@@ -2873,6 +2991,8 @@ declare global {
     copy: (from: string, to: string | undefined) => Promise<any>;
     put: (id: string, recs: any) => Promise<any>;
     recs: (id: string | number | Date | ArrayBuffer | ArrayBufferView<ArrayBuffer> | IDBValidKey[] | IDBKeyRange | undefined) => Promise<any>;
+    /** What this browser has of it, or null. Nothing is fetched. */
+    local: (id: string) => Promise<any>;
     drop: (id: string) => void;
     clear: () => Promise<unknown> | undefined;
   }

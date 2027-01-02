@@ -253,11 +253,13 @@ export interface SpotState {
     if (els) { found = els.filter(function (e) { return !e.matches(".ask,.new"); }); from = by; wings = wide; } if (!found.length || !sky.clientWidth) return;
     var n = found.length, F = Math.max(.7, Math.min(1.1, H / 690)), rx = Math.min(W / 2 - 84, Math.max(D + 150, W * .35)), ry = H / 2 - 40 * F - 50;
     /* while searching: plates on both sides of the helmet, like the wings of the satellite. An odd one goes on top, if there is room */
-    var gap = Math.max(D * .88 + 20, 160), w = Math.floor(Math.min(430, W / 2 - gap - 4)), h = 84, top = n % 2 && Math.floor(n / 2) * h / 2 <= D * .62 + 14 && H / 2 - D * .62 >= h + 18 ? 1 : 0, rows = Math.ceil((n - top) / 2);
+    /* with one more row of buttons under it, on a low screen, it all goes up as far as the two lines under them need (--up in orbit.css) */
+    var lift = wings && !flat && document.querySelector("#hits > :is(.more,.pdf)") ? Math.max(0, Math.round(Math.min(H / 2 - D * .62 - 4, D * .62 + 138 + 40 - H / 2))) : 0; sky.style.setProperty("--lift", lift + "px");
+    var gap = Math.max(D * .88 + 20, 160), w = Math.floor(Math.min(430, W / 2 - gap - 4)), h = 84, top = n % 2 && Math.floor(n / 2) * h / 2 <= D * .62 + 14 && H / 2 - D * .62 - lift >= h + 18 ? 1 : 0, rows = Math.ceil((n - top) / 2);
     found.forEach(function (e, i) {
       e.style.setProperty("--s", Math.round(flat ? 46 : F * Math.max(60, 84 - i * 3)) + "px"); if (e.skin) e.skin.z = wings ? 48 : flat ? 46 : F * Math.max(60, 84 - i * 3); if (flat) { e.style.transform = e.style.width = ""; return; }
       var a = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (n > 5 ? TURN / n : .96) - Math.PI / 2, to = "translate(" + (W / 2 + Math.cos(a) * rx).toFixed(1) + "px," + (H / 2 + Math.sin(a) * ry - 14).toFixed(1) + "px)", mx = 0, my = 0;
-      e.style.width = wings ? w + "px" : ""; if (wings) { var k = i - top, row = Math.floor(k / 2); mx = w / 2; my = h / 2 - 5; to = k < 0 ? "translate(" + (W / 2 - mx) + "px," + (H / 2 - D * .62 - h - 12).toFixed(1) + "px)" : "translate(" + (W / 2 + (k % 2 ? gap : -gap - w)).toFixed(1) + "px," + (H / 2 - rows * h / 2 + row * h + 5).toFixed(1) + "px)"; }
+      e.style.width = wings ? w + "px" : ""; if (wings) { var k = i - top, row = Math.floor(k / 2); mx = w / 2; my = h / 2 - 5; to = k < 0 ? "translate(" + (W / 2 - mx) + "px," + (H / 2 - D * .62 - h - 12 - lift).toFixed(1) + "px)" : "translate(" + (W / 2 + (k % 2 ? gap : -gap - w)).toFixed(1) + "px," + (H / 2 - rows * h / 2 + row * h + 5).toFixed(1) + "px)"; }
       if (!e.style.transform && !calm.matches) { var b = list.filter(function (x) { return x.on && (x.ids || []).indexOf(from![e.id]!) >= 0; })[0]; e.style.transition = "none"; e.style.transform = "translate(" + ((b ? b.x : W / 2) - mx) + "px," + ((b ? b.y : H / 2) - my) + "px)"; e.offsetWidth; e.style.transition = ""; }
       e.style.transform = to;
     });
