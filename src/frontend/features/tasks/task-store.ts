@@ -115,6 +115,8 @@ import type { SheetRecord } from "@/view-models/sheet.ts";
   /** Puts back a board from a backup. Later changes win, as always. */
   T.put = function (id: string, recs: any) { return T.open({ id: id }, recs).then(function (b) { b.back(recs); return b.flush().then(b.close); }); };
   T.recs = function (id: any) { return open[id] ? Promise.resolve(open[id].recs) : tx("readonly", function (s) { return s.get(id); }).then(function (r: any) { return r ? r.recs : T.open({ id: id as string | undefined }).then(function (b) { b.close(); return b.recs; }); }); };
+  /** The same, but only what this browser has: null when that is nothing, and nothing is fetched. For the search. */
+  T.local = function (id) { var b = open[id]; return b && Object.keys(b.recs).length ? Promise.resolve(b.recs) : tx("readonly", function (s) { return s.get(id); }).then(function (r: any) { return r ? r.recs : null; }); };
   T.drop = function (id: string) { if (window.indexedDB) tx("readwrite", function (s) { s.delete(id); }).catch(function () {}); };
   T.clear = function () { if (window.indexedDB) return tx("readwrite", function (s) { s.clear(); }).catch(function () {}); };
   addEventListener("online", function () { Object.keys(open).forEach(function (k) { open[k].soon(); }); setTimeout(T.flush, 1500); });

@@ -7,6 +7,7 @@
     "prebuild": "node scripts/frontend.mts && node scripts/offline-list.mts",
     "build": "next build",
     "start": "next start -p ${PORT:-3100}",
+    "test": "node --test tests/*.test.mts",
     "typecheck": "tsc --noEmit && tsc -p src/frontend && tsc -p src/frontend/tsconfig.sw.json",
     "lab3d": "rm -rf public/lab3d && esbuild src/frontend/bundles/lab3d/scenes/*.ts --bundle --splitting --format=esm --minify --target=es2020 --outdir=public/lab3d/scenes --chunk-names=chunks/[name]-[hash] && esbuild src/frontend/bundles/lab3d/boot.ts --minify --target=es2017 --outfile=public/lab3d/boot.js",
     "battle3d": "esbuild src/frontend/bundles/battle3d/film.ts src/frontend/bundles/battle3d/cards.ts src/frontend/bundles/battle3d/demo.ts --bundle --format=esm --minify --target=es2022 --outdir=public/battle3d",

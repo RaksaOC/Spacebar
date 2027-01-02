@@ -10,6 +10,8 @@ async function list(): Promise<Measures | null> {
   const r = await fetch("/assets/khmer-measures.dat"); if (!r.ok) return null; const b = await r.arrayBuffer(), v = new DataView(b), text = v.getUint32(0, true), n = v.getUint32(4, true), T = new Int16Array(b, 8 + text, n * 10);
   return { names: new TextDecoder().decode(new Uint8Array(b, 8, text)).trimEnd().split("\n"), n, row: (i) => T.subarray(i * 10, i * 10 + 10) };
 }
+/** false: the list was needed and could not be loaded */
+export const listed = () => !!measures;
 /** n: strokes, w: how far the pen goes, x0 to y1: the box, ink: how much is black, mx, my: where its middle is; all in thousandths of the letter size */
 interface Size { n: number; w: number; x0: number; y0: number; x1: number; y1: number; ink: number; mx: number; my: number }
 /** the letters of the glyph in the list that is nearest, or undefined when none is near or two different ones are */

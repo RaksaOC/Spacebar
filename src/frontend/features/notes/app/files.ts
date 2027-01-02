@@ -2,7 +2,7 @@
 
 import type { Note } from "@/models/note.ts";
 import type { ToolApp } from "@/view-models/file-tools.ts";
-import type { FileMeta } from "@/models/file.ts";
+import type { FileMeta, LocalFile } from "@/models/file.ts";
 import type { AiMessage, AiBox } from "@/view-models/notes-page.ts";
 import type { ToolContext } from "@/view-models/file-tools.ts";
 
@@ -126,15 +126,14 @@ NotesApp.part(function (App) {
   function fileGet(id: string) { return HubFiles.get(id); }
   function fileDel(id: string) { return HubFiles.del(id); }
   function fileMeta(m: Note | FileMeta) { m.updated = Date.now(); return HubFiles.meta(m.id, m).catch(function () {}); }
-  function loadFiles() { return HubFiles.all().then(function (all) { App.FILES = {}; all.forEach(function (m: any) { App.FILES[m.id] = m; }); }).catch(function () { App.FILES = {}; }); }
-  /* something came from another device, or arrived in the account */
   HubFiles.say = function (t, b, fn) { if (!App.PANE) toast(t, b, fn); };
-  HubFiles.on = function () {
-    if (!App.filesReady) return; var was = App.FILES; loadFiles().then(function () {
-      renderSide(); $$('.emb[data-kind="file"]', App.ed as ParentNode).forEach(function (x) { var id = x.getAttribute("data-file"), a = was[id!], b = App.FILES[id!]; if (!!a !== !!b || (a && b && b.away && a.v !== b.v)) { App.unhydrate(x); x.innerHTML = ""; App.hydrate(x); } });
-      var s = String(U.sel || ""), id = s.indexOf("file:") === 0 && s.slice(5); if (id && was[id] && !App.FILES[id] && !$("#viewer").hidden) { closeViewer(); App.pickNext(); }
-    });
-  };
+  /* each time there is a newer list: at first, when something came from another tab or device, and when it arrived in the account. With the first one the page does what it couldn't without (start.ts) */
+  var load = HubFiles.watch(function (all) {
+    var was = App.FILES; App.FILES = {}; all.forEach(function (m: any) { App.FILES[m.id] = m; }); App.filesCame(); if (!App.filesReady) { App.filesReady = true; Promise.resolve().then(App.filesFirst); return; }
+    renderSide(); $$('.emb[data-kind="file"]', App.ed as ParentNode).forEach(function (x) { var id = x.getAttribute("data-file"), a = was[id!], b = App.FILES[id!]; if (!!a !== !!b || (a && b && b.away && a.v !== b.v)) { App.unhydrate(x); x.innerHTML = ""; App.hydrate(x); } });
+    var s = String(U.sel || ""), id = s.indexOf("file:") === 0 && s.slice(5); if (id && was[id] && !App.FILES[id] && !$("#viewer").hidden) { closeViewer(); App.pickNext(); }
+  });
+  function loadFiles() { return load(); }
   var EXT: Record<string, string> = {
     image: "png jpg jpeg gif webp avif bmp ico svg apng jfif tif tiff tga exr hdr psd heic heif", video: "mp4 webm mov m4v ogv mkv", audio: "mp3 wav ogg oga m4a aac flac opus weba",
     pdf: "pdf", model: "glb gltf obj stl ply fbx 3mf dae usdz usd usda usdc 3ds amf wrl vrml vox pcd xyz vtk vtp lwo md2 bvh gcode nc step stp iges igs brep brp", word: "docx odt rtf", sheet: "xlsx xlsm xlsb xls ods csv tsv numbers", slides: "pptx", zip: "zip tar gz tgz jar cbz apk",
@@ -163,7 +162,7 @@ NotesApp.part(function (App) {
     if (!askedPersist && navigator.storage && navigator.storage.persist) { askedPersist = true; navigator.storage.persist().catch(function () {}); }
     var now = Date.now(), rec: any = Object.assign({ id: uid(), name: (f.name || "file").slice(0, 200), type: f.type || "", size: f.size, folder: "", created: now, updated: now, att: false, trashed: 0 }, extra || {});
     rec.blob = f;
-    return HubFiles.put(rec).then(function () { var m: any = {}; for (var k in rec) if (k !== "blob") m[k] = rec[k]; App.FILES[rec.id] = m; return m; });
+    return HubFiles.put(rec).then(function () { var m: any = {}; for (var k in rec) if (k !== "blob") m[k] = rec[k]; App.FILES[rec.id] = m; App.findChanged(); return m; });
   }
   var MAX_FILE = App.MAX_FILE = 1024 * 1048576;
   function addFiles(list: FileList | null, folder: string) {
@@ -208,17 +207,17 @@ NotesApp.part(function (App) {
       (m.att ? "" : '<button type="button" class="fvc-b" data-fvc="reveal">' + ic("folderOpen") + "Show in files</button>") + "</div></div>";
     var rb = host.querySelector('[data-fvc="reveal"]'); if (rb) rb.addEventListener("click", function (e) { e.stopPropagation(); App.revealFile(m.id); });
   }
-  /* got(v): what the viewer can be asked to do, for the tools */
-  function renderFile(host: HTMLElement, m: FileMeta, compact: boolean, got?: (h: any) => void) {
+  /* got(v): what the viewer can be asked to do, for the tools. has: the file, when it was just read (passages.ts) */
+  function renderFile(host: HTMLElement, m: FileMeta, compact: boolean, got?: (h: any) => void, has?: LocalFile) {
     got = got || function () {};
     var dead = false, kills: (() => void)[] = [];
     var kill = function () { dead = true; kills.forEach(function (f) { try { f(); } catch (e) {} }); kills = []; };
     var away = function () { host.replaceChildren(HubStates.empty({ icon: navigator.onLine === false ? "offline" : "empty", title: navigator.onLine === false ? "You\u2019re offline" : "This file isn\u2019t here yet", text: fileAway(), small: true, go: ["Try again", function () { host.replaceChildren(HubStates.skeleton("file")); Promise.resolve(HubFiles.sync()).then(function () { if (!dead) { if (m) start(); else away(); } }); }] })); };
     host.replaceChildren(HubStates.skeleton("file"));
-    if (!m) { if (App.filesReady) away(); return kill; }
+    if (!m) { if (App.filesReady) away(); else { var late = setTimeout(away, 4000); kills.push(function () { clearTimeout(late); }); } return kill; }
     var K = fileKind(m.name, m.type), ext = extOf(m.name);
     start(); return kill;
-    function start() { ((m as any)._b ? Promise.resolve({ blob: (m as any)._b }) : fileGet(m.id)).then(function (r: any) {
+    function start() { ((m as any)._b ? Promise.resolve({ blob: (m as any)._b }) : has ? Promise.resolve(has) : fileGet(m.id)).then(function (r: any) {
       if (dead) return;
       if (!r || !r.blob) return away();
       var blob = r.blob, url = URL.createObjectURL(blob); kills.push(function () { URL.revokeObjectURL(url); });
@@ -231,8 +230,8 @@ NotesApp.part(function (App) {
       else if (K === "video") kills.push(HubPlayer.mount(host, { url: url, kind: "video", title: m.name, onError: fail }));
       else if (K === "audio") kills.push(HubPlayer.mount(host, { url: url, kind: "audio", title: m.name, onError: fail }));
       else if (K === "pdf") {
-        host.innerHTML = '<div class="fv-pdf"></div>'; host.firstChild!.appendChild(HubStates.skeleton("page"));
-        import("/viewers/pdf.js").then(function (v) { if (dead) return; var mine = !compact && !m.trashed && !!App.FILES[m.id]; return v.mount($(".fv-pdf", host), blob, { compact: !!compact, name: m.name, onError: fail, quotes: mine ? App.quotesOf(m) : null, reads: import("/features/files/pdf-khmer.js").then(function (k) { return k.reader(blob); }) }).then(function (p) { if (dead) return p.destroy(); kills.push(p.destroy); if (mine) { App.quoteView(m.id, p); kills.push(function () { App.quoteView(m.id, null); }); } }); }).catch(fail);
+        host.innerHTML = '<div class="fv-pdf"></div>'; host.firstChild!.appendChild(HubStates.skeleton("page")); if (window.HubPdfSearch && !compact && App.FILES[m.id]) HubPdfSearch.opened(m.id);
+        import("/viewers/pdf.js").then(function (v) { if (dead) return; var mine = !compact && !m.trashed && !!App.FILES[m.id]; return v.mount($(".fv-pdf", host), blob, { compact: !!compact, name: m.name, onError: fail, quotes: mine ? App.passageQuotes(m, HubFiles.ver(r)) : null, reads: import("/features/files/pdf-khmer.js").then(function (k) { return k.reader(blob); }) }).then(function (p) { if (dead) return p.destroy(); kills.push(p.destroy); if (mine) { App.quoteView(m.id, p); App.passageView(m.id, p); kills.push(function () { App.quoteView(m.id, null); }); } }); }).catch(fail);
       }
       else if (K === "model") {
         host.innerHTML = '<div class="fv-model"><span class="fv-hint">' + (compact ? "Drag to turn · right-drag to move · open full size to zoom" : "Drag to turn · scroll to zoom · right-drag to move") + "</span></div>";
@@ -407,11 +406,11 @@ NotesApp.part(function (App) {
   function leaveFile() { var b = backNote; closeViewer(); if (b && App.N[b] && !App.N[b].trashed) App.openNote(b); else App.pickNext(); }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && app.classList.contains("file-mode") && !App.pops.length && !document.fullscreenElement && !document.querySelector("dialog[open],.hp.fs") && !/^(INPUT|TEXTAREA)$/.test((e.target! as HTMLElement).tagName) && !(e.target! as HTMLElement).closest(".fv-edit")) { e.preventDefault(); leaveFile(); } });
   function closeViewer() {
-    closeTools(); if (viewerKill) { viewerKill(); viewerKill = null!; } view1 = live = edit1 = null!;
+    if (App.passageEnd) App.passageEnd(); closeTools(); if (viewerKill) { viewerKill(); viewerKill = null!; } view1 = live = edit1 = null!;
     var v = $("#viewer"); if (!v.hidden) { v.hidden = true; v.innerHTML = ""; }
     app.classList.remove("file-mode");
   }
-  function openFile(id: string) {
+  function openFile(id: string, has?: LocalFile) {
     var m: AiBox = App.FILES[id] as AiBox; if (!m) return; if (App.tileShow) App.tileShow("note"); if (App.cur) backNote = App.cur.id;
     if (App.cur) App.leaveCurrent();
     App.cur = null!; App.teardownEmbeds(); closeViewer(); App.closeFind && App.closeFind();
@@ -426,7 +425,7 @@ NotesApp.part(function (App) {
     if (editable) {
       $(".fv-head .sp", v).insertAdjacentHTML("afterend", '<span class="fv-state"></span>' + (LIVE.test(extOf(m.name)) ? '<span class="fv-seg" role="radiogroup" aria-label="View">' + [["edit", "edit", "Edit"], ["both", "split", "Side by side"], ["view", "eye", "Preview"]].map(function (x) { return '<button type="button" role="radio" data-fv="look" data-v="' + x[0] + '" aria-label="' + x[2] + '" data-tip="' + x[2] + '">' + ic(x[1]) + "</button>"; }).join("") + "</span>" : ""));
       viewerKill = editLive($(".fv-body", v), m as unknown as FileMeta, K);
-    } else viewerKill = renderFile($(".fv-body", v), m as unknown as FileMeta, false, function (h: any) { view1 = h; });
+    } else viewerKill = renderFile($(".fv-body", v), m as unknown as FileMeta, false, function (h: any) { view1 = h; }, has);
     if (!m.trashed && (App.PANE || innerWidth < 1200 ? false : prefs().tools !== 0)) openTools();
     renderSide(); App.paintStatus();
     if (small()) app.classList.remove("side-open");

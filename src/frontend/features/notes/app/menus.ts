@@ -89,7 +89,9 @@ NotesApp.part(function (App) {
   App.popAt = popAt; App.rangeRect = rangeRect; App.swatchMenu = swatchMenu; App.tableMenu = tableMenu; App.toggleOff = toggleOff;
 
   App.pops = [];
-  function dropPop(p: HTMLDivElement) { if (p._sub) { p._sub.remove(); p._sub = null!; } p.remove(); if (p._onClose) { var f = p._onClose; p._onClose = null!; f(); } if (p._anchor && p._anchor.setAttribute) p._anchor.setAttribute("aria-expanded", "false"); }
+  /* says whether its menu is open. A note's row in the list keeps its buttons as long as one of them has its menu open (acts-on) */
+  function expanded(anchor: any, on: boolean) { if (!anchor || !anchor.setAttribute) return; anchor.setAttribute("aria-expanded", String(on)); var row = anchor.closest(".acts") && anchor.closest(".tr-note"); if (row) row.classList.toggle("acts-on", on); }
+  function dropPop(p: HTMLDivElement) { if (p._sub) { p._sub.remove(); p._sub = null!; } p.remove(); if (p._onClose) { var f = p._onClose; p._onClose = null!; f(); } expanded(p._anchor, false); }
   function closePops(except?: HTMLDivElement) { App.pops = App.pops.filter(function (p) { if (p === except) return true; dropPop(p); return false; }); }
   /* a second click on the button that opened a menu closes it */
   function toggleOff(anchor: ToggleOffAnchor | EventTarget | DOMRect | null | undefined) {
@@ -119,7 +121,7 @@ NotesApp.part(function (App) {
     if (opt.above || y + h > innerHeight - 8) y = Math.max(8, r.top - h - 6);
     x = Math.max(8, Math.min(x, innerWidth - w - 8));
     p.style.left = x + "px"; p.style.top = y + "px";
-    if (anchor.setAttribute) anchor.setAttribute("aria-expanded", "true");
+    expanded(anchor, true);
     return p;
   }
   /* items: [icon, name, what it does, keys, on or off]. A list in place of what it does is a menu beside this one; { caps: items } is a row of keycaps */
