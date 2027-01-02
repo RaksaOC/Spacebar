@@ -54,9 +54,20 @@ async function marks(doc: DocState, code: string, res: any, out: Out, deep: numb
 async function steps(doc: DocState, p: any) { const c: any = doc.get(p.Contents); let code = ""; for (const x of Array.isArray(c) ? c : [c]) { const s: any = doc.get(x), b = s && await C.open(doc, s); if (b) code += latin(b) + "\n"; } return code; }
 /** every string a page draws, as the codes of its font */
 export async function strings(doc: DocState, n: number, fonts: Map<any, Font>, each: (f: Font, s: string) => void) { const p: any = doc.get(doc.pages[n] as any); await marks(doc, await steps(doc, p), doc.get(p.Resources), { marks: [], text: [], fonts, quiet: 0, each }, 0); }
+// Search bytes directly. Converting an image-heavy PDF to a Latin string
+// here used several copies of the file just to test for two markers.
+export function contains(bytes: Uint8Array, word: string) {
+  const first = word.charCodeAt(0), end = bytes.length - word.length;
+  for (let i = bytes.indexOf(first); i >= 0 && i <= end; i = bytes.indexOf(first, i + 1)) {
+    let j = 1;
+    while (j < word.length && bytes[i + j] === word.charCodeAt(j)) j++;
+    if (j === word.length) return true;
+  }
+  return false;
+}
 /** The text a PDF says its glyphs stand for ("ActualText"). Chrome and Google Docs write Khmer, Arabic and other joined scripts this way: the glyphs alone lose letters. */
 export async function spoken(bytes: Uint8Array): Promise<(page: number) => Promise<Said | null>> {
-  const none = async () => null; if (!/ActualText|FlateDecode/.test(latin(bytes))) return none; let doc: DocState; try { doc = await C.load(bytes); } catch { return none; } if ((doc.trailer as any).Encrypt) return none;
+  const none = async () => null; if (!contains(bytes, "ActualText") && !contains(bytes, "FlateDecode")) return none; let doc: DocState; try { doc = await C.load(bytes); } catch { return none; } if ((doc.trailer as any).Encrypt) return none;
   const fonts = new Map<any, Font>(), info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer), skia = by instanceof C.St && /Skia/.test(words(latin(by.b))); return async (page) => { try { const p: any = doc.get(doc.pages[page] as any), out: Out = { marks: [], rooms: [], rims: [], text: [], fonts, quiet: 0 }; await marks(doc, await steps(doc, p), doc.get(p.Resources), out, 0); return { rooms: out.rooms, rims: out.rims, marks: out.marks.some((x) => x !== null) || out.rims!.some(Boolean) ? out.marks : null, text: out.text.join(""), skia }; } catch { return null; } };
 }
 const ACCENT: Record<string, string> = { "\u00b4": "\u0301", "`": "\u0300", "\u00a8": "\u0308", "\u02c6": "\u0302", "^": "\u0302", "\u02dc": "\u0303", "~": "\u0303", "\u02c7": "\u030c", "\u00b8": "\u0327", "\u02da": "\u030a", "\u00af": "\u0304", "\u02d8": "\u0306", "\u02dd": "\u030b", "\u02d9": "\u0307", "\u02db": "\u0328" };

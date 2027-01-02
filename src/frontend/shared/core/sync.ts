@@ -51,6 +51,16 @@ import type { User } from "@/models/account.ts";
   /* ---------- stamp every write ---------- */
   /* notes: the version the server had when this page started changing one, so two sets of changes can be put together (note-live.ts) */
   var base: Record<string, { v: string; t: number }> = {}, quick = false, NOTE = /^hub-note-/;
+  /* notes: what this page wrote itself (short names of the last versions). When the answer to a save is slow or lost, the server sends one of them back,
+     and that is not someone else's change: put together with what was typed since, the words at the caret came twice */
+  var wrote: Record<string, string[]> = {};
+  function mine(k: string) { var v = user && NOTE.test(k) ? at(k) : null; if (v === null) return; var L = wrote[k] = wrote[k] || []; L.push(nameOf(v)); if (L.length > 300) L.shift(); }
+  /* notes: what was sent and not answered yet. The server may have one of them, and someone else's change may be made on top of it: it says which (a) */
+  var sent: Record<string, { v: string; t: number }[]> = {};
+  function sending(k: string, v: string | null, t: number) {
+    if (v === null || !NOTE.test(k)) return; var L = sent[k] = sent[k] || [], size = 0; if (!L.length || L[L.length - 1].t !== t) L.push({ v: v, t: t });
+    L.forEach(function (x) { size += x.v.length; }); while (L.length > 1 && (L.length > 60 || size > 1e7)) size -= L.shift()!.v.length;
+  }
   window.HUB_PAGE = (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20);
   /* one old version that is safe in the account makes way, the biggest first */
   function room(meta: Record<string, number>, dirty: Record<string, number>, miss: Record<string, number>) {
@@ -76,7 +86,7 @@ import type { User } from "@/models/account.ts";
     var meta = jget(META, {}); meta[k] = h.t; note(META, meta); if (h.d) { var d = jget(DIRTY, {}); d[k] = 1; note(DIRTY, d); }
   }
   function touch(k: string, was?: string | null) {
-    var meta = jget(META, {}), t = Date.now(), h = held[k];
+    var meta = jget(META, {}), t = Date.now(), h = held[k]; mine(k);
     if (h) { if (user && NOTE.test(k) && was && h.t && !h.d) base[k] = { v: was, t: h.t }; h.t = Math.max(t, h.t + 1); h.d = 1; later(); return said(); }
     if (user && NOTE.test(k) && was && meta[k] && !(jget(DIRTY, {}) as Record<string, unknown>)[k]) base[k] = { v: was, t: (meta as Record<string, any>)[k] };
     if ((meta as Record<string, any>)[k] >= t) t = (meta as Record<string, any>)[k] + 1;
@@ -113,20 +123,22 @@ import type { User } from "@/models/account.ts";
       headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   }
   /* put the server's copy here when it's newer; answers with the keys that changed */
-  function take(items: Record<string, any>) {
+  function take(items: Record<string, any>, refused?: boolean) {
     var names = Object.keys(items || {}).filter(function (k) { return !SKIP.test(k); }), hook = api.hook, changed: string[] = [];
     if (hook && names.length) hook.before(names as any); /* what is being typed right now is saved first, so it counts */
     var stamps = function (k: string, t: number) { var m = jget(META, {}); m[k] = t; note(META, m); }, found = function (k: string) { var m = jget(MISS, {}); if (m[k]) { delete m[k]; jset(MISS, m); } };
     names.sort(function (a, b) { return (OLD.test(a) as unknown as number) - (OLD.test(b) as unknown as number); }).forEach(function (k) {
-      var it = items[k], b = base[k], mine = at(k), t = stamp(k, jget(META, {})), h = held[k];
-      if (it.t !== t && b && (h ? h.d : jget(DIRTY, {})[k]) && it.v !== null && mine !== null && window.NoteMerge) {
-        if (it.t === b.t) return; var both = NoteMerge.note(b.v, mine, it.v); base[k] = { v: it.v, t: it.t }; var t2 = Math.max(Date.now(), it.t + 1);
-        if (both !== mine) { if (put(k, both)) fits(k); else holdIt(k, both, t2, 1); changed.push(k); }
+      var it = items[k], b = base[k], now = at(k), t = stamp(k, jget(META, {})), h = held[k];
+      if (it.t !== t && b && (h ? h.d : jget(DIRTY, {})[k]) && it.v !== null && now !== null && window.NoteMerge) {
+        /* only for what was refused: the rest is sent first, and comes back here if someone else really wrote in between. An own older save is just the new base */
+        if (!refused || it.t === b.t) return; (sent[k] || []).forEach(function (x) { if (x.t === it.a) b = x; }); delete sent[k]; base[k] = { v: it.v, t: it.t }; if (wrote[k] && wrote[k].indexOf(nameOf(it.v)) >= 0) return;
+        var both = NoteMerge.note(b.v, now, it.v), t2 = Math.max(Date.now(), it.t + 1);
+        if (both !== now) { if (put(k, both)) fits(k); else holdIt(k, both, t2, 1); mine(k); changed.push(k); }
         if (held[k]) { held[k].t = t2; held[k].d = 1; } else stamps(k, t2); return;
       }
-      if (!(it.t > t)) { if (!h) found(k); return; } delete base[k]; var v = OLD.test(k) ? slim(it.v) : it.v;
+      if (!(it.t > t)) { if (!h) found(k); return; } delete base[k]; delete sent[k]; var v = OLD.test(k) ? slim(it.v) : it.v;
       if (it.v === null) { if (rd(k) !== null || h) { raw.rem.call(LS, k); delete held[k]; changed.push(k); } }
-      else if (mine !== v) {
+      else if (now !== v) {
         if (!put(k, v)) { if (!OLD.test(k) || h) { holdIt(k, v, it.t, 0); changed.push(k); } else { raw.rem.call(LS, k); var gone = jget(META, {}), miss = jget(MISS, {}); delete gone[k]; jset(META, gone); miss[k] = Date.now(); note(MISS, miss); } return; }
         delete held[k]; changed.push(k);
       } else if (h) { h.t = it.t; h.d = 0; return; }
@@ -154,6 +166,7 @@ import type { User } from "@/models/account.ts";
     busy = true;
     return parts.reduce(function (p, items) {
       return p.then(function () {
+        Object.keys(items).forEach(function (k) { sending(k, items[k].v, items[k].t); });
         /* a browser sends at most 64 KB for a page that is closing, and refuses more: what is bigger goes the ordinary way */
         return req("POST", "sync", { items: items, c: window.HUB_PAGE }, keep && Object.keys(items).reduce(function (n, k) { return n + (items[k].v ? items[k].v.length : 0) + 300; }, 0) < 2e4).then(function (r) {
           if (r.status === 401) { signedOut(); throw 0; }
@@ -164,13 +177,14 @@ import type { User } from "@/models/account.ts";
         }).then(function (res) {
           var d = jget(DIRTY, {}), m = jget(META, {});
           Object.keys(items).forEach(function (k) {
+            if (!(res.refused && res.refused[k] && res.refused[k].b)) delete sent[k];
             var h = held[k]; if (res.big && res.big.indexOf(k) >= 0) { told[k] = items[k].t; var n = NOTE.test(k) ? jnote(k) : ""; if (!OLD.test(k)) toast((n ? "\u201c" + n + "\u201d" : "Something") + " is too big for your account. Take some images out."); return; }
             if (h) { if (res.refused && res.refused[k] && res.refused[k].b) { again = true; return; } if (h.t === items[k].t) { h.d = 0; delete base[k]; } else if (NOTE.test(k) && !(res.refused && res.refused[k])) base[k] = { v: items[k].v, t: items[k].t }; return; }
             var no = res.refused && res.refused[k]; if (no && no.b) { again = true; return; } /* changed by someone else meanwhile: put together below, then sent again */
             if ((m[k] || 1) === items[k].t) { delete d[k]; delete base[k]; } else if (NOTE.test(k) && items[k].v !== null && !no) base[k] = { v: items[k].v, t: items[k].t };
           });
           jset(DIRTY, d);
-          show(take(res.refused));
+          show(take(res.refused, true));
           jset(WHEN, Date.now()); paint();
         });
       });
@@ -262,7 +276,7 @@ import type { User } from "@/models/account.ts";
 
   function signIn() { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search); }
   /* lessons are kept in a database of their own (lesson-store.ts) */
-  function forget() { try { indexedDB.deleteDatabase("hub-lessons"); indexedDB.deleteDatabase("hub-tasks"); indexedDB.deleteDatabase("hub-sheets"); indexedDB.deleteDatabase("hub-clip"); raw.rem.call(LS, "sync:clip"); if (window.SheetStore) SheetStore.forget(); else Object.keys(LS).forEach(function (k) { if (k.indexOf("sheet:last:") === 0) raw.rem.call(LS, k); }); } catch (e) {} }
+  function forget() { try { indexedDB.deleteDatabase("hub-lessons"); indexedDB.deleteDatabase("hub-tasks"); indexedDB.deleteDatabase("hub-sheets"); indexedDB.deleteDatabase("hub-clip"); raw.rem.call(LS, "sync:clip"); raw.rem.call(LS, "sync:pdf-search"); indexedDB.deleteDatabase("hub-pdf-search"); /* the searchable copy of PDFs (features/pdf-search) */ if (window.SheetStore) SheetStore.forget(); else Object.keys(LS).forEach(function (k) { if (k.startsWith("sheet:last:") || k.startsWith("sync:sheet-rev:")) raw.rem.call(LS, k); }); } catch (e) {} }
   /* files too (file-store.ts): what the account has goes from here */
   function files(all: boolean | undefined) { return new Promise(function (ok) { var go = function () { HubFiles.leave(all === true).then(ok, ok); }; if (window.HubFiles) return go(); var s = document.createElement("script"); s.src = "/shared/core/file-store.js"; s.onload = go; s.onerror = ok; document.head.appendChild(s); }); }
   function signOut(del?: string) {

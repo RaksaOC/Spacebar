@@ -155,6 +155,7 @@ textarea.title::placeholder{color:color-mix(in srgb,var(--ink) 30%,transparent)}
 .spell-d{width:min(480px,94vw)!important}.spell-d p{margin:0 0 10px}.spell-d textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--l);border-radius:10px;background:transparent;color:inherit;font:inherit;resize:vertical}.spell-d .btn{width:auto}.spell-d small{display:block;margin-top:8px;color:var(--muted)}.nt-over{position:absolute;z-index:3;box-sizing:border-box;margin:0;border:0;overflow:hidden;pointer-events:none;color:transparent;overflow-wrap:break-word}.nt-over[hidden]{display:none}.nt-over u{text-decoration:underline wavy #e03131 1.5px;text-underline-offset:.16em;text-decoration-skip-ink:none}.nt-over u.g{text-decoration-color:#3b8cff}@media print{.nt-over{display:none}}
 ::highlight(nf){background:rgba(255,212,59,.55);color:inherit}
 ::highlight(nf-cur){background:#ff922b;color:#000}
+::highlight(nt-at){background:rgba(255,212,59,.55);color:inherit}
 
 /* footer */
 .foot{display:flex;align-items:center;gap:14px;padding:6px 16px;border-top:1px solid var(--nb);font-size:12px;color:var(--muted);flex:none;flex-wrap:wrap}
@@ -363,7 +364,7 @@ kbd{font-family:var(--f-mono);font-size:11.5px;background:var(--surface-2);borde
 .tr-note.on{border-color:color-mix(in srgb,var(--acc) 45%,transparent)}
 .tr-note .acts{position:absolute;right:5px;top:2px;display:none;gap:1px}
 .tr-note:hover .acts,.tr-note:focus-within .acts{display:flex}
-.tr-note:has(.acts [aria-expanded=true]) .acts{display:flex}@media (hover:none){.tr-note .acts{display:flex}.tr-note .pin{right:34px}.tr-note:hover .pin{display:block}}.tr-note:has(.acts button+button) .t{padding-right:52px}.tr-note .acts button{width:24px;height:24px;border:0;background:transparent;color:var(--muted);border-radius:6px;display:grid;place-items:center;cursor:pointer}
+.tr-note.acts-on .acts{display:flex}@media (hover:none){.tr-note .acts{display:flex}.tr-note .pin{right:34px}.tr-note:hover .pin{display:block}}.tr-note.acts-2 .t{padding-right:52px}.tr-note .acts button{width:24px;height:24px;border:0;background:transparent;color:var(--muted);border-radius:6px;display:grid;place-items:center;cursor:pointer}
 .tr-note .acts button:hover,.tr-note .acts [aria-expanded=true]{color:var(--ink);background:var(--surface-2,rgba(128,128,128,.18))}.tr-note .acts svg{width:14px;height:14px}
 .tr-note .pin{position:absolute;right:8px;top:8px;width:12px;height:12px;color:var(--acc)}
 .tr-note:hover .pin{display:none}@media (hover:hover){.tr-note:focus-within .pin,.tr-fold:focus-within .pin{display:none}}
@@ -907,6 +908,10 @@ html,body{overscroll-behavior-x:none}
 <script src="/features/notes/due.js" defer></script>
 <script src="/features/tasks/task-store.js" defer></script>
 <script src="/features/sheet/sheet-store.js" defer></script>
+<script src="/shared/core/workspace-search.js" defer></script>
+<script src="/shared/core/workspace-read.js" defer></script>
+<script src="/features/pdf-search/pdf-search.js" defer></script>
+<script src="/features/pdf-search/pdf-find.js" defer></script>
 <script src="/features/notes/app/app.js" defer></script>
 <script src="/features/notes/app/core.js" defer></script>
 <script src="/features/notes/app/markdown.js" defer></script>
@@ -953,6 +958,9 @@ html,body{overscroll-behavior-x:none}
 <script src="/features/notes/app/context-menu.js" defer></script>
 <script src="/features/notes/app/keys.js" defer></script>
 <script src="/features/notes/app/live.js" defer></script>
+<script src="/features/notes/app/spots.js" defer></script>
+<script src="/features/notes/app/passages.js" defer></script>
+<script src="/features/notes/app/find-here.js" defer></script>
 <script src="/features/notes/app/tour.js" defer></script>
 <script src="/features/notes/app/start.js" defer></script>
 <script src="/features/notes/find.js" defer></script>

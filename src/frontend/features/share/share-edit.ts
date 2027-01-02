@@ -69,18 +69,27 @@ export interface BarState {
     var sv = document.createElement("span"), off = false; sv.className = "sv"; sv.setAttribute("role", "status"); o.name.before(sv);
     function state(s: string) { off = s === "off"; sv.textContent = s === "off" ? "Not saved. Trying again\u2026" : ""; }
     function changed() { dirty = true; dispatchEvent(new Event("hub-wrote")); clearTimeout(timer); timer = setTimeout(send, people.length ? 260 : 700); }
+    /* saves whose answer never came. The server may have them all the same: when one comes back, it is not someone else's change */
+    var lost: { n: number; title: string; html: string; form: string }[] = [], count = 0, form = function (title: string, html: string) { return title + "\n" + NoteMerge.split(html).join(""); };
     function send() {
-      if (busy) { again = true; return; } if (!dirty) return; busy = true; dirty = false; var html = o.whole(), t = name(), B = drawn, some = Object.keys(B).length; drawn = {}; var back = function () { drawn = Object.assign({}, B, drawn); };
-      fetch("/api/share?id=" + encodeURIComponent(o.id!), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ rev: base.rev, title: t, html: html, boards: some ? B : undefined, c: HubLive.id }) }).then(function (r) {
-        if (r.status === 200) return r.json().then(function (j) { base = { html: html, title: t, rev: j.rev }; o.set({ html: html, title: t, rev: j.rev, updated: j.updated }); state("ok"); });
-        if (r.status === 409) return r.json().then(function (j) { back(); dirty = true; join(Object.assign({}, o.note(), j)); });
+      if (busy) { again = true; return; } if (!dirty) return; busy = true; dirty = false; var html = o.whole(), t = name(), B = drawn, some = Object.keys(B).length; drawn = {}; var nr = ++count; var back = function () { drawn = Object.assign({}, B, drawn); };
+      fetch("/api/share?id=" + encodeURIComponent(o.id!), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ rev: base.rev, title: t, html: html, boards: some ? B : undefined, c: HubLive.id, n: nr }) }).then(function (r) {
+        if (r.status === 200) return r.json().then(function (j) { base = { html: html, title: t, rev: j.rev }; lost = []; o.set({ html: html, title: t, rev: j.rev, updated: j.updated }); state("ok"); });
+        if (r.status === 409) return r.json().then(function (j) { back(); dirty = true; state("ok"); /* the server is there again: what is typed goes at once */ join(Object.assign({}, o.note(), j)); });
         if (r.status === 404 || r.status === 403) return location.reload();
         if (r.status === 413) { o.toast("This note is full. Take something out first."); return; } throw 0;
-      }).catch(function () { back(); dirty = true; state("off"); clearTimeout(timer); timer = setTimeout(send, 4000); }).then(function () { busy = false; if (again || (dirty && !off)) { again = false; if (wantPull) { wantPull = false; pull(); } else send(); } else if (wantPull) { wantPull = false; pull(); } });
+      }).catch(function () { lost.push({ n: nr, title: t, html: html, form: form(t, html) }); if (lost.length > 50) lost.shift(); back(); dirty = true; state("off"); clearTimeout(timer); timer = setTimeout(send, 4000); }).then(function () { busy = false; if (again || (dirty && !off)) { again = false; if (wantPull) { wantPull = false; pull(); } else send(); } else if (wantPull) { wantPull = false; pull(); } });
     }
     /* theirs is the newest saved version: mine goes on top of it */
-    function join(n: { rev: number; html: string; title: string; boards: any }) {
-      if (n.rev === base.rev) return; var mine = o.whole(), t = name(), html = NoteMerge.html(base.html, mine, n.html), was = base.html, tt = t === base.title ? n.title : t;
+    function join(n: { rev: number; html: string; title: string; boards: any; had?: number }) {
+      if (n.rev === base.rev) return;
+      /* an own save that did arrive: only the base moves on, what was typed since stays as it is */
+      if (lost.length) {
+        var now = form(n.title, n.html); if (lost.some(function (x) { return x.form === now; })) { base = { html: n.html, title: n.title, rev: n.rev }; return; }
+        /* someone wrote on top of one of them, maybe: only the answer to a save says which one arrived (had). That one is what both started from */
+        if (n.had === undefined && dirty) return; lost.forEach(function (x) { if (x.n === n.had) base = { html: x.html, title: x.title, rev: 0 }; }); lost = [];
+      }
+      var mine = o.whole(), t = name(), html = NoteMerge.html(base.html, mine, n.html), was = base.html, tt = t === base.title ? n.title : t;
       base = { html: n.html, title: n.title, rev: n.rev }; if (document.activeElement !== title || t !== tt) { if (title.textContent !== tt) title.textContent = tt; }
       bar.merged(was, n.html); o.show(Object.assign({}, n, { html: html, title: tt, boards: Object.assign({}, n.boards, drawn) }) as any); bar.refresh(); if (o.whole() !== NoteMerge.split(n.html).join("") || tt !== n.title) dirty = true; HubLive.redraw();
     }

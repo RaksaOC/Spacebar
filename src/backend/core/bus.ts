@@ -25,6 +25,18 @@ export function saved(user: string, keys: string[], by = "", agent = ""): void {
   for (const k of keys) if (k.startsWith("hub-note-")) publish(noteRoom(user, k.slice(9)), { t: "note", by });
 }
 
+/* ---------- which save of a page was the last one kept ---------- */
+/* A page whose answer got lost can't know if its save arrived. When a later one is refused, it is told this number, and so knows which of its
+   versions the other person's started from. In memory: without it, the page does with the last version it is sure of. */
+const arrived = ((globalThis as unknown as { hubArrived?: Map<string, number> }).hubArrived ??= new Map<string, number>());
+const pageKey = (user: string, key: string, c: string): string => `${user}|${key}|${c.slice(0, 40)}`;
+export function keep(user: string, key: string, c: string, n: number): void {
+  if (!c || !Number.isFinite(n)) return;
+  const k = pageKey(user, key, c); arrived.delete(k); arrived.set(k, n);
+  if (arrived.size > 20_000) arrived.delete(arrived.keys().next().value!); // the oldest goes first
+}
+export const lastKept = (user: string, key: string, c: string): number | undefined => arrived.get(pageKey(user, key, c));
+
 /* ---------- who has a shared note open ---------- */
 const AWAY = 45_000, COLORS = ["#e03131", "#1c7ed6", "#2f9e44", "#e8590c", "#7048e8", "#c2255c", "#0c8599", "#a07000"];
 export function people(room: string): Person[] {

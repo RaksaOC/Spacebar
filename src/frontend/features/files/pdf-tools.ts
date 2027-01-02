@@ -662,7 +662,7 @@ const cutOff = (() => {
     page!.el.classList.toggle("all", !chosen(v, n).includes(i)); place(); return page!.el;
   });
   return {
-    live(v: ToolValues, ctx: ToolContext, box?: HTMLElement) { if (now !== v) { now = v; page = null; back = []; fore = []; document.addEventListener("keydown", keys, true); } form = box; return L.live(v, ctx); },
+    live(v: ToolValues, ctx: ToolContext, box?: HTMLElement) { if (now !== v) { now = v; page = null; back = []; fore = []; document.addEventListener("keydown", keys, true); } form = box; box?.classList.add("ft-cuts"); /* on a narrow screen its four sides are in one row, and the pages under them */ return L.live(v, ctx); },
     off(ctx: ToolContext) { document.removeEventListener("keydown", keys, true); now = {}; page = null; L.off(ctx); },
   };
 })();

@@ -1,4 +1,4 @@
-# Runs on every pull request: the types must be right and the site must build.
+# Runs on every pull request: the tests that need no browser must pass, the types must be right and the site must build.
 name: Check
 on:
   pull_request:
@@ -18,5 +18,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npx next typegen && npm run typecheck
       - run: npm run build

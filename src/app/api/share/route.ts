@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { currentUser } from "@/backend/auth/auth";
-import { publish, noteRoom } from "@/backend/core/bus";
+import { keep, lastKept, publish, noteRoom } from "@/backend/core/bus";
 import { getDb } from "@/backend/core/db";
 import { json, limit, originAllowed } from "@/backend/core/guard";
 import { cleanHtml } from "@/backend/notes/note-html";
@@ -24,8 +24,9 @@ import type { Note } from "@/models/note";
    GET    ?id=<link>&file=<id>  a picture in it
    GET  ?id=<link>&raw          what is in a file of a shared project, as a download
    GET                          my own links
-   PUT    ?id=<link>  { rev, title, html, boards?, c }   an edit, on a link that allows it. rev is the version it was made from: if the
-                                note has moved on, the answer is 409 with the newest one, and the page puts the two together. boards:
+   PUT    ?id=<link>  { rev, title, html, boards?, c, n }   an edit, on a link that allows it. rev is the version it was made from: if the
+                                note has moved on, the answer is 409 with the newest one, and the page puts the two together (had: the n of the last
+                                edit of this page, c, that was kept). boards:
                                 the canvases that were drawn on, { id: drawing }
    POST   ?copy=<link>          a copy of the note, with its pictures, for my own Spacebar
    POST   { note, edit? }       make a link for my note (or get the one it has); edit: people with the link can change it
@@ -77,10 +78,10 @@ export async function PUT(req: Request): Promise<Response> {
   if (!s || !got) return json({ error: "gone" }, 404);
   if (s.can !== 2 || got.note.kind === "lesson" || got.note.kind === "deck" || got.note.kind === "tasks" || got.note.kind === "sheet") return json({ error: "read only" }, 403); // a lesson is changed through /api/lessons
   if (Number(req.headers.get("content-length")) > MAX_NOTE) return json({ error: "too large" }, 413);
-  let b: { rev?: number; title?: string; html?: string; c?: string; boards?: Record<string, unknown> };
+  let b: { rev?: number; title?: string; html?: string; c?: string; n?: number; boards?: Record<string, unknown> };
   try { b = await req.json(); } catch { return json({ error: "bad request" }, 400); }
   if (typeof b.html !== "string" || typeof b.title !== "string" || b.html.length > MAX_NOTE) return json({ error: "bad request" }, 400);
-  if (b.rev !== got.rev) return json(asText(got.note, got.rev), 409);
+  if (b.rev !== got.rev) return json({ ...asText(got.note, got.rev), had: lastKept(s.user_id, `share ${s.note_id}`, String(b.c ?? "")) ?? 0 }, 409);
   const n: Note = { ...got.note, title: b.title.replace(/\s+/g, " ").trim().slice(0, 300), html: onlyShown(s.s, got.note.html, cleanHtml(b.html)), updated: Date.now() };
   if (b.boards && typeof b.boards === "object") { // the canvases they drew on: only ones that are in the note
     const boards: NonNullable<Note["boards"]> = { ...(got.note.boards ?? {}) };
@@ -88,6 +89,7 @@ export async function PUT(req: Request): Promise<Response> {
     n.boards = boards;
   }
   if (!putNote(s.user_id, n, String(b.c ?? ""), "", history(s.user_id, got.note, 0, 10 * 60_000))) return json({ error: "storage full" }, 413);
+  keep(s.user_id, `share ${s.note_id}`, String(b.c ?? ""), Number(b.n));
   if (s.s.kind === "project") did(s.s.id, s.me?.id ?? null, s.me?.name || "Guest", "edited", n.id);
   return json({ rev: readNote(s.user_id, s.note_id)?.rev ?? 0, updated: n.updated });
 }

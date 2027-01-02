@@ -33,6 +33,11 @@ NotesApp.part(function (App) {
   App.sheetPut = function (t) { if (inst) inst.put(t); };
   App.sheetStudy = function (ask?) { if (!inst) return false; return ask ? inst.S.hasCards() : inst.S.study(); };
   App.sheetAt = function () { if (inst) at(inst.S.at()); };
+  /** Goes to a cell or a sheet by its id: null when the page isn't ready, false when it has gone or is hidden. */
+  App.sheetTo = function (to) {
+    if (!inst) return null; var S = inst.S, K = S.K, R = S.B.recs[to.sheet!]; if (!R || R.f.x || R.f.hide) return false; if (to.row === undefined) { S.open(to.sheet); return true; } var L = K.lay(to.sheet), r = L.ri[to.row], c = L.ci[to.col!];
+    if (r === undefined || c === undefined || (L.rr[r] && L.rr[r].f.hide) || (L.cr[c] && L.cr[c].f.hide) || K.hidden(to.sheet, r)) return false; S.goto(to.sheet, { r1: r, c1: c, r2: r, c2: c }); return true;
+  };
   App.sheetTalk = { now: function () { return inst ? inst.S.a1(inst.S.cur(), true) : ""; }, go: function (q) { if (inst) inst.S.find1(q); } };
   function at(p: number[] | null) { if (window.HubLive && HubLive.here()) HubLive.at(p); }
   /* an answer that comes in bit by bit */

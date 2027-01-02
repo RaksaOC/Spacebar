@@ -11,6 +11,7 @@ import type { Note, Folder } from "@/models/note.ts";
 import type { CanvasItem, CanvasDoc } from "@/models/canvas.ts";
 import type { FileMeta } from "@/models/file.ts";
 import type { OrbitBox, ProjectCard } from "@/view-models/orbit.ts";
+import type { WorkspaceFound, WorkspaceHit, WorkspaceMore } from "@/view-models/workspace-search.ts";
 
 export interface LateArgs {
   id?: string;
@@ -83,6 +84,12 @@ export interface Out {
   from?: string;
   d: string;
   key?: string;
+  /** what was found: the thing itself, and what to mark in its name and in the words under it */
+  hit?: WorkspaceHit;
+  /** or the way to more of one thing */
+  more?: WorkspaceMore;
+  marks?: [number, number][];
+  sides?: [number, number][];
 }
 export interface MOODState {
   look: string;
@@ -131,8 +138,10 @@ export interface KINDState {
     FILES.forEach(function (f) { if (!f.att && !f.trashed) by[of(f.folder)].files++; });
     return L.sort(order());
   }
-  function loadFiles() { return HubFiles.all().then(function (a) { FILES = a.map(function (f: any) { return { id: f.id, name: f.name || "File", folder: f.folder, att: f.att, trashed: f.trashed }; }); paint(); }).catch(function () {}); }
-  HubFiles.on = loadFiles; HubFiles.say = function (t, b, fn) { toast(t, fn, b); };
+  /* the same, as it was read last: paint() reads it again, and everything that changes something calls that */
+  var HERE: ProjectCard[] | null = null; function now() { return HERE || (HERE = all()); }
+  var loadFiles = HubFiles.watch(function (a) { FILES = a.map(function (f: any) { return { id: f.id, name: f.name || "File", folder: f.folder, att: f.att, trashed: f.trashed, updated: f.updated } as FileMeta; }); paint(); });
+  HubFiles.say = function (t, b, fn) { toast(t, fn, b); };
 
   /* ---------- the folders on the page ---------- */
   function more(b: HTMLButtonElement, p: Folder, items: () => ((string | (() => void))[] | { now: string | undefined; name: string; f: (c: any) => void; })[]) { b.type = "button"; b.setAttribute("aria-label", "More for " + p.n); b.setAttribute("data-tip", "More"); b.setAttribute("aria-haspopup", "menu"); b.appendChild(svg(DOTS)); (b.firstChild as HTMLElement).setAttribute("stroke-width", "3"); b.addEventListener("click", function () { options(b, items()); }); return b; }
@@ -162,10 +171,10 @@ export interface KINDState {
     x.addEventListener("dragleave", function (e) { if (!x.contains((e as MouseEvent).relatedTarget as Node)) x.classList.remove("over"); }); x.addEventListener("drop", function (e) { if (!drag) return; e.preventDefault(); var p = drag; drag = null; put(p, gid); });
   }
   function paint() {
-    var L = all(), G = groups(), first = StudyHubSync.first(), none = !!first && !G.length && L.length === 1 && !L[0].notes.length, g = G.filter(function (x: any) { return x.id === inG; })[0], head = $("ph"), h = el("h2"), n = el("button", "pj-new"); if (!g) inG = "";
+    HERE = null; FIND.changed(); var L = now(), G = groups(), first = StudyHubSync.first(), none = !!first && !G.length && L.length === 1 && !L[0].notes.length, g = G.filter(function (x: any) { return x.id === inG; })[0], head = $("ph"), h = el("h2"), n = el("button", "pj-new"); if (!g) inG = "";
     if (naming && document.activeElement === naming.i) { naming.late = true; return; } /* a name is being typed: later */
     HubTabs.paint(); if (menu && !menu.m.matches(".hm-pad")) shut(); document.title = (g ? g.n + " \u00b7 " : "") + "Spacebar";
-    orbit(L, G, none && first); if (document.activeElement === q || !hits.hidden) find(); recent(L);
+    orbit(L, G, none && first); if (document.activeElement === q || !hits.hidden) find(true); recent(L);
     if (g) { var up = el("a", "", "Projects"); up.href = "#all"; dropOn(up, ""); h.appendChild(up); h.appendChild(document.createTextNode(g.n)); } else h.textContent = "Projects";
     var tl = document.createElement("img"); tl.src = "/features/tidy/tidy.svg"; tl.alt = ""; head.replaceChildren(h); if (!g) { var nf = el("button", "btn hm-sort"); nf.type = "button"; nf.title = "New folder"; nf.setAttribute("aria-label", "New folder"); nf.appendChild(svg(FPLUS)); nf.addEventListener("click", function () { nameGroup(null); }); head.appendChild(nf); }
     var so = el("button", "btn hm-sort"); so.type = "button"; so.title = "Sort"; so.setAttribute("aria-label", "Sort projects"); so.setAttribute("aria-haspopup", "menu"); so.appendChild(svg(SORT)); head.appendChild(so);
@@ -239,12 +248,19 @@ export interface KINDState {
     var ids = all().filter(function (p) { return p.g === g.id; }).map(function (p) { return p.id; }); ids.forEach(function (id) { setG(id, ""); }); jset(GK, groups().filter(function (x) { return x.id !== g.id; })); paint();
     toast("Folder \u201c" + g.n + "\u201d deleted. Its projects are still here", function () { jset(GK, groups().concat([g])); ids.forEach(function (id) { setG(id, g.id); }); paint(); });
   }
+  /* By what the notes say. Of a spreadsheet or slides that is what can be seen in them, read like the search does: what their note keeps may have more. One that can't be read within 2 s goes by its name */
   function tidy() {
-    var ps = all().filter(function (p) { return p.id; }), h = function (t: unknown): string { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as Record<string, string>)[c]; }); };
+    var ps = all().filter(function (p) { return p.id; }), say: Record<string, string> = {}, L = ([] as Note[]).concat.apply([], ps.map(function (p) { return p.notes.slice(0, 40) as Note[]; })).filter(own), t = setTimeout(go, 2000), went = false;
+    function own(n: Note) { return n.kind === "sheet" || n.kind === "deck"; }
+    function go() { if (went) return; went = true; clearTimeout(t); sortAll(ps, function (n) { return own(n) ? say[n.id] || "" : plain(n.html); }); }
+    (function next() { var n = L.shift(); if (!n || went) return go(); Promise.resolve(WorkspaceRead.read(n, FIND.from)).then(function (x) { say[n!.id] = x.entries.map(function (e) { return e.parts.map(function (p) { return p.t; }).join(" "); }).join(" "); next(); }); })();
+  }
+  function sortAll(ps: ProjectCard[], words: (n: Note) => string) {
+    var h = function (t: unknown): string { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as Record<string, string>)[c]; }); };
     NoteSort.open({ word: "project", el: function (t: any, c, x) { var e = el(t, c); if (x) e.innerHTML = x; return e; }, esc: h, ic: function () { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'; }, plural: plural, toast: function (m, _, u) { toast(m, u); },
       path: function (id) { var g = groups().filter(function (x) { return x.id === id; })[0]; return g ? g.n : ""; }, show: function (id) { location.href = "notes?project=" + id; }, colors: ["#4c6ef5", "#12b886", "#fab005", "#f76707", "#e64980", "#7950f2", "#15aabf", "#82c91e"],
       folders: groups().map(function (g, i) { return { id: g.id, name: g.n, parent: "", color: ["#4c6ef5", "#12b886", "#fab005", "#f76707", "#e64980", "#7950f2"][i % 6] }; }),
-      notes: ps.map(function (p) { return { id: p.id, title: p.n, text: p.notes.slice(0, 40).map(function (n) { return (n as HTMLElement).title + " " + plain((n as any).html).slice(0, 3000); }).join(" "), folder: p.g, html: "", deck: false }; }),
+      notes: ps.map(function (p) { return { id: p.id, title: p.n, text: p.notes.slice(0, 40).map(function (n) { return n.title + " " + words(n as Note).slice(0, 3000); }).join(" "), folder: p.g, html: "", deck: false }; }),
       move: function (gs) {
         var made: any[] = [], moved: string[] = [], full = false; gs.forEach(function (x) {
           var G = groups(), to = x.folder, same = !to && G.filter(function (g: any) { return g.n.toLowerCase() === x.name.toLowerCase(); })[0]; if (same) to = same.id; if (!to) { to = uid(); made.push(to); if (!jset(GK, G.concat([{ id: to, n: x.name }]))) { full = true; return; } }
@@ -279,7 +295,8 @@ export interface KINDState {
       ["reflect", "Reflection", '<path d="M24 33v10M18 43h12" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="24" cy="19" rx="14" ry="15" fill="#ffc24a" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="24" cy="19" rx="9" ry="10" fill="#8fe0e8" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 18l4-5M23 22l5-6" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>', "What happened, what next"]]]
   ];
   var PAGE = "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5";
-  function fresh(id: string, title?: string) { return "notes?project=home&new=" + id + (title ? "&title=" + encodeURIComponent(title) : ""); }
+  /* the name goes behind the #, so that it is never sent anywhere (notes/app/start.ts takes it from there) */
+  function fresh(id: string, title?: string) { return "notes?project=home&new=" + id + (title ? "#title=" + encodeURIComponent(title) : ""); }
   function art(x: string) { return '<svg viewBox="0 0 48 48" fill="none" aria-hidden="true">' + x.replace(/(\.\d)00/g, "$1") + "</svg>"; }
   function key(k: string[]) { var a = el("a", "hm-k"); a.href = k[4] || fresh(k[0]); a.draggable = false; a.innerHTML = art(k[2]); a.appendChild(el("span", "", k[1])); if (k[3]) a.setAttribute("data-tip", k[3]); return a; }
   KEYS.forEach(function (k) { $("keys").appendChild(key(k)); });
@@ -287,63 +304,97 @@ export interface KINDState {
     b.addEventListener("click", function () { pad(b, "hm-more", function (m) { REST.forEach(function (g, i) { var s = el("div"); s.setAttribute("role", "group"); s.setAttribute("aria-label", g[0]); s.appendChild(el("b", "", g[0])); g[1].forEach(function (k) { var a = key(k); a.setAttribute("role", "menuitem"); s.appendChild(a); }); m.appendChild(s); }); }); });
   })();
 
-  var q = $("q"), hits = $("hits"), bar = $("find"), helm = $("helm"), pick = -1, TXT: Record<string, { u: any; t: string }> = {},
-    SIGN: Record<string, string> = { sheet: "M4 4h16v16H4zM4 9.500h16M4 15h16M10 4v16", tasks: "M4 7l1.8 1.8L9 5.5M4 16l1.8 1.8L9 14.5M12.5 7.5H20M12.5 16.5H20", deck: "M3.5 5h17v11h-17zM12 16v4M8 20h8", canvas: "M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01" }; /* what a note looks like in the list of what was found */
+  var q = $("q"), hits = $("hits"), bar = $("find"), helm = $("helm"), pick = -1,
+    SIGN: Record<string, string> = { pdf: "M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 15.5h6", sheet: "M4 4h16v16H4zM4 9.500h16M4 15h16M10 4v16", tasks: "M4 7l1.8 1.8L9 5.5M4 16l1.8 1.8L9 14.5M12.5 7.5H20M12.5 16.5H20", deck: "M3.5 5h17v11h-17zM12 16v4M8 20h8", canvas: "M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01" }; /* what a note looks like in the list of what was found */
   function plain(h: string) { var t = document.createElement("textarea"); t.innerHTML = String(h || "").replace(/(src|href)="data:[^"]*"/g, "").replace(/<[^>]*>?/g, " "); return t.value.replace(/\s+/g, " ").trim(); }
-  /* besides its words, a note is found by its project, by what it is and by when it was edited: "slides thesis", "yesterday", "this week" */
-  function tags(n: Note) { var d = new Date().setHours(0, 0, 0, 0), t = +n.updated || 0; return ((n.kind) === "deck" ? "slides slide" : n.kind === "lesson" ? "lesson lessons" : n.kind === "canvas" ? "canvas drawing" : n.kind === "tasks" ? "tasks task board to-do todo kanban" : n.kind === "sheet" ? "spreadsheet sheet table excel csv" : "") + (t >= d ? " today this week" : t >= d - 864e5 ? " yesterday this week" : t >= d - 6 * 864e5 ? " this week" : t >= d - 13 * 864e5 ? " last week" : ""); }
-  function find() {
-    var v = (q as HTMLInputElement).value.replace(/\s+/g, " ").trim(), low = v.toLowerCase().replace(/[?!.,]+(?= |$)/g, ""), W = low.split(" ").filter(function (w: string) { return w && !SMALL.test(w); }), out: Out[] = []; hits.hidden = document.activeElement !== q || !$("ans").hidden; q.setAttribute("aria-expanded", String(!hits.hidden)); if (hits.hidden) return; if (!W.length) W = low.split(" ");
-    bar.classList.toggle("long", v.length > 24); var L = all(), has = function (t: string, own?: any) { t = t.toLowerCase(); own = own ? own.split(" ") : []; return W.every(function (w: string) { return t.indexOf(w) >= 0 || own.indexOf(w) >= 0; }); };
-    var note = function (n: any) { var t = String(n.title || "").trim() || "Untitled"; out.push({ href: "notes?note=" + encodeURIComponent(n.id), name: t, at: v && n._p.n, side: v && !has(t) && bit(TXT[n.id].t, W) || ago(n.updated).replace(/ /g, "\u00a0"), c: n._p.c, from: n._p.id, d: n.kind === "lesson" ? BOOK : SIGN[n.kind as string] || PAGE }); };
-    var ns = ([] as any[]).concat.apply([] as any[], L.map(function (p) { return p.notes; })).sort(function (a, b) { return b.updated - a.updated; }), room = HomeOrbit.room();
-    if (!v) { ns.slice(0, room - 1).forEach(note); if (out.length > 5 && out.length % 2 === 0) out.pop(); /* an even ring has a planet under the foot of the helmet */ if (!ns.length) out.push({ href: fresh("blank"), key: "new", name: "New note", d: PLUS }); mood(""); return list(out, []); } /* nothing typed yet: what was edited last */
-    var titled: { title: string }[] = [], inside: any[] = [], some: any[][] = []; ns.forEach(function (n) { var c = TXT[n.id]; if (!c || c.u !== n.updated) c = TXT[n.id] = { u: n.updated, t: plain(n.html) }; if (has(String(n.title || ""))) return titled.push(n); if (has(n.title + " " + n._p.n + " " + c.t, tags(n))) return inside.push(n);
-      var t = (" " + n.title + " " + c.t).toLowerCase(), k = W.filter(function (w: any) { return w.length > 3 && t.indexOf(" " + w) >= 0; }).length; if (k) some.push([k, n]); });
-    var first = function (t: string) { t = " " + t.toLowerCase(); return W.some(function (w: any) { return t.indexOf(" " + w) >= 0; }) ? 0 : 1; }; titled.sort(function (a, b) { return first(a.title) - first(b.title); }); /* a word that starts with it, before one that only has it inside */
-    var part = !titled.length && !inside.length; if (part) inside = some.sort(function (a, b) { return b[0] - a[0]; }).slice(0, 5).map(function (x) { return x[1]; }); /* nothing has every word: what has most of them */
-    out.push({ href: "#ask", key: "ask", name: "Ask AI", d: ASK });
-    groups().filter(function (g) { return has(g.n); }).slice(0, 2).forEach(function (g) { out.push({ href: "#f=" + g.id, name: g.n, at: "Folder", side: "", c: g.c || "#d3cdbd", d: FOLD }); });
-    L.filter(function (p) { return has(p.n); }).sort(function (a, b) { return first(a.n) - first(b.n); }).slice(0, 3).forEach(function (p) { out.push({ href: "notes?project=" + (p.id || "home"), name: p.n, at: "Project", side: plural(p.notes.length, "note"), c: p.c, from: p.id, d: FOLD }); });
-    var F = FILES.filter(function (f) { return !f.att && !f.trashed && has(f.name); }).slice(0, 3); titled.concat(inside).slice(0, Math.max(3, HomeOrbit.seats() + 1 - out.length - F.length)).forEach(note);
-    F.forEach(function (f) { out.push({ href: "notes?file=" + encodeURIComponent(f.id), name: f.name, at: "File", side: "", c: "#d3cdbd", d: PAGE }); });
-    var n = out.length - 1; out.push({ href: fresh("blank", v), key: "new", name: "New note", d: PLUS }); mood(n ? "glad" : "lost");
-    if (isAI() && pick < 0) pick = 0; if (pick < 0) pick = n && !(part && !/^(Project|Folder|File)$/.test(out[1].at!) || /\?$/.test(v) || ASKS.test(low) || low.split(" ").length > 5) ? 1 : 0; /* Enter: a question goes to the AI, anything else opens what fits best */
-    list(out, W);
+  /* what is looked through, and how (find-all.ts). start: the first one shown, when there are more than fit; open: how many more of one thing were asked for. kept: the one the person chose, which stays
+     chosen while more comes in, and when it has gone nothing takes its place. busy: something is still being read, and what fits best isn't known yet.
+     onward: whether the last row goes on, or back to the first. turn: which of them was just asked for, until there is something to choose there; had: what was shown before it. best: the one that was chosen for
+     them, which isn't swapped for another while they look at it, and when it was a passage in a PDF that has gone, nothing takes its place either. deep: more pages of PDFs were asked for; ours: what was found before that; going: counts what was clicked, and only the last one opens.
+     BOTH is FIND and what is inside PDFs, when that is turned on (pdf-find.ts) */
+  var FIND = HomeFind.make({ all: now, folders: folders, groups: groups, files: function () { return FILES; }, need: need }), BOTH = PdfFind.make({ words: FIND, place: FIND.place }), start = 0, kept = "", best = "", deep = false, ours: Record<string, 1> = {}, going = 0, onward = false, turn: "" | "on" | "back" = "", had: Record<string, 1> = {}, seek = false, busy = false, open: Record<string, number> = {}, told = 0, /* what Enter said when it had nothing to open. It stays until they go on, whatever is drawn meanwhile */ gone = "", last = { count: "", note: "" }, say = $("say"), HIT = new WeakMap<Element, WorkspaceHit | WorkspaceMore>(), FOUND: WorkspaceHit[] = [];
+  function stopResults() {
+    BOTH.stop(); FOUND = []; ours = {}; deep = false;
+    HIT = new WeakMap();
+    hits.replaceChildren();
+    q.removeAttribute("aria-activedescendant");
   }
-  var SMALL = /^(a|an|the|of|to|in|on|at|by|for|and|or|but|is|are|was|were|be|it|its|this|that|these|those|as|with|from|about|than|then|so|if|do|does|did|can|could|should|would|will|have|has|had|i|me|my|we|our|you|your|what|which|who|whom|whose|when|where|why|how|tell|explain|describe|give|show|please|notes?|write|wrote)$/, ASKS = /^(what|which|who|whom|whose|when|where|why|how|is|are|was|were|do|does|did|can|could|should|would|will|tell|explain|describe|compare|summari[sz]e|give|ask)\b/;
-  /* the words around the first one that was found */
-  function bit(t: string, W: string[]) { var l = t.toLowerCase(), at = Math.min.apply(null, W.map(function (w) { var i = l.indexOf(w); return i < 0 ? 1e9 : i; })); if (at > 1e8) return ""; var from = at < 26 ? 0 : l.lastIndexOf(" ", at - 14) + 1; return (from ? "\u2026\u2060" : "") + t.slice(from, from + 90).trim(); }
-  /* a text with the found words marked */
-  function marked(e: HTMLElement, t: any, W: string[]) { e.replaceChildren(); var R = W.filter(function (w) { return w.length > 1; }).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }); if (!R.length) return e.append(t); t.split(new RegExp("(" + R.join("|") + ")", "ig")).forEach(function (x: any, i: number) { if (i % 2) e.appendChild(el("mark", "", x)); else if (x) e.append(x as string | Node); }); }
+  function anew() { pick = -1; kept = best = turn = gone = ""; deep = false; going++; start = 0; open = {}; }
+  function keyOf(x: Out) { return x.key || (x.more ? x.more.key : hitKey(x.hit, x.href)); }
+  /* two passages of one PDF have a key each, whatever their address says */
+  function hitKey(h: WorkspaceHit | undefined, href?: string) { return h && h.passage ? h.key : href || WorkspaceSearch.href(h!); }
+  function rowKey(h: WorkspaceHit | WorkspaceMore) { return "more" in h ? h.key : hitKey(h); }
+  /* again: the same words, because something may have changed. What is there stays until the first of it was read, so that nothing blinks */
+  function find(again?: boolean) {
+    var v = (q as HTMLInputElement).value.replace(/\s+/g, " ").trim(), out: Out[] = []; hits.hidden = document.activeElement !== q || !$("ans").hidden; q.setAttribute("aria-expanded", String(!hits.hidden)); if (hits.hidden) { stopResults(); busy = false; return tell("", ""); }
+    bar.classList.toggle("long", v.length > 24); if (v) return BOTH.find(v, function (r) { var wait = again && !r.done && !r.read; again = false; busy = !r.done && !r.sure; if (!wait) found(v, r); });
+    stopResults(); busy = false; tell("", ""); start = 0; open = {}; if (told === 1) told = 2; var ns = ([] as any[]).concat.apply([] as any[], now().map(function (p) { return p.notes; })).sort(function (a, b) { return b.updated - a.updated; });
+    ns.slice(0, HomeOrbit.room() - 1).forEach(function (n: any) { out.push({ href: "notes?note=" + encodeURIComponent(n.id), name: String(n.title || "").trim() || "Untitled", side: ago(n.updated).replace(/ /g, "\u00a0"), c: n._p.c, from: n._p.id, d: n.kind === "lesson" ? BOOK : SIGN[n.kind as string] || PAGE }); });
+    if (out.length > 5 && out.length % 2 === 0) out.pop(); /* an even ring has a planet under the foot of the helmet */ if (!ns.length) out.push({ href: fresh("blank"), key: "new", name: "New note", d: PLUS }); mood(""); pick = chosen(out); list(out); /* nothing typed yet: what was edited last */
+  }
+  /* where the one the person chose is now: -1 when they chose none, or it has gone */
+  function chosen(out: Out[]) { return kept ? out.findIndex(function (x) { return keyOf(x) === kept; }) : -1; }
+  function found(v: string, r: WorkspaceFound) {
+    FOUND = r.hits; var out: Out[] = [{ href: "#ask", key: "ask", name: "Ask AI", d: ASK }], H = WorkspaceSearch.some(r.hits, open, function (h) { return rowKey(h) === kept; }), seats = HomeOrbit.seats(), flat = !!hits.closest(".flat"), by: Record<string, ProjectCard> = {}; now().forEach(function (p) { by[p.id] = p; });
+    var p = r.pdf, hit = function (h: WorkspaceHit | WorkspaceMore) { return !("more" in h); }, old = kept === "new pdf" && deep; if (old) { var come = H.filter(function (h) { return hit(h) && !ours[rowKey(h)]; })[0]; if (come) { kept = rowKey(come); deep = false; } } if (r.done) deep = false;
+    /* the one that is chosen stays where it can be seen, also when what comes in pushes it on */
+    var at = kept ? H.findIndex(function (h) { return kept === rowKey(h); }) : -1, grown = flat ? Object.keys(open).reduce(function (n, k) { return n + open[k]; }, 0) : 0; if (!flat && (seek || at >= start + seats || (at >= 0 && at < start))) start = Math.floor(Math.max(0, at) / seats) * seats; seek = false; if (start >= H.length) start = 0;
+    var end = start + seats + grown, n = 0; if (flat) end = Math.max(end, at + 1);
+    if (flat && !H.slice(end).some(hit)) end = Math.max(end, H.length); /* rows that only show more of one thing don't need a step of their own */ var rest = H.slice(end, end + seats).filter(hit).length; onward = end < H.length;
+    H.slice(flat ? 0 : start, end).forEach(function (h) {
+      n++; var p = by[h.project]; if ("more" in h) { out.push({ href: "#more", more: h, name: h.name, side: h.title, c: p ? p.c : COL[0], from: h.project, d: h.n ? DOWN : UP }); return; }
+      var own = /^(project|group)$/.test(h.kind), file = /^(file|pdf)$/.test(h.kind), t = h.title || "Untitled", x = h.passage ? WorkspaceSearch.near(h.text, h.passage.marks, 12) : h.text ? WorkspaceSearch.excerpt(h.text, r.q, 84, 12) : null;
+      out.push({ href: WorkspaceSearch.href(h), hit: h, name: t, marks: WorkspaceSearch.marks(t, r.q), at: [own ? "" : h.where, WorkspaceSearch.what(h)].filter(Boolean).join(" \u00b7 "), side: x ? x.t : h.kind === "project" ? plural(p.notes.length, "note") : h.updated && !own ? ago(h.updated).replace(/ /g, "\u00a0") : "", sides: x ? x.m : [], c: own && h.kind === "group" ? (groups().filter(function (g) { return g.id === h.id; })[0] || {} as Folder).c || "#d3cdbd" : file ? "#d3cdbd" : p ? p.c : COL[0], from: h.kind === "group" || file ? undefined : h.project, d: h.kind === "lesson" ? BOOK : SIGN[({ task: "tasks", slide: "deck", slides: "deck" } as Record<string, string>)[h.kind] || h.kind] || PAGE });
+    });
+    if (onward || start) out.push({ href: "#more", key: "new more", name: rest ? rest + " more" : onward ? "More" : "Back to the first", d: onward ? DOWN : UP });
+    /* PDFs that weren't looked through yet, or another try: there at once, as what they bring is mostly better than the end of a long list */ if (p && (p.next || deep)) out.push({ href: "#more", key: "new pdf", name: !p.next ? "Searching PDFs\u2026" : p.next === "again" ? "Try PDFs again" : "Search more PDFs", d: p.next === "again" ? RETRY : DOWN }); out.push({ href: fresh("blank", v), key: "new", name: "New note", d: PLUS }); if (n || r.done) mood(n ? "glad" : "lost");
+    /* Enter opens what the person chose. With nothing chosen that is what fits best, once everything was read and when all the words are in it; the AI is only asked in its own mode, or when it was chosen */
+    var to = turn ? out.filter(function (x) { return x.hit && !(turn === "on" && had[keyOf(x)]); })[0] : undefined; if (to) kept = keyOf(to); if (to || r.done) turn = "";
+    pick = chosen(out); if (!kept && /^pdf\//.test(best) && !r.hits.some(function (h) { return h.key === best; })) pick = isAI() ? 0 : -1; else if (!kept) { var stays = best && !start ? out.findIndex(function (x) { return keyOf(x) === best; }) : -1; pick = isAI() ? 0 : stays >= 0 ? stays : (r.done || r.sure) && n && r.hits[0].tier < 7 ? out.findIndex(function (x) { return !!x.hit; }) : -1; if (!isAI() && pick >= 0 && !start) best = keyOf(out[pick]); } list(out); if (to || (old && kept !== "new pdf")) mark(true); if (r.done) { if (!told) told = 1; r.cover.preview += FIND.lost(); } last = WorkspaceSearch.say(r, told === 1); if (pick >= 0) gone = ""; tell(gone ? "" : last.count, gone || last.note);
+  }
+  /* the rest of what was found: on a phone below it, else in its place. Or the first ones again. What is chosen then is the first one that wasn't there before, or the very first: never a row that only leads somewhere */
+  function further() { had = {}; ([] as HTMLElement[]).forEach.call(hits.children, function (a) { had[a.dataset.key!] = 1; }); turn = onward ? "on" : "back"; start = onward ? start + HomeOrbit.seats() : 0; kept = ""; find(); q.focus(); }
+  /* more pages of PDFs, or another try. That row stays the chosen one until something new comes, which is chosen then, unless they chose something else meanwhile */
+  function deeper() { ours = {}; ([] as HTMLElement[]).forEach.call(hits.children, function (a) { ours[a.dataset.key!] = 1; }); FOUND.forEach(function (h) { ours[rowKey(h)] = 1; }); deep = true; kept = "new pdf"; BOTH.more(); q.focus(); }
+  /* more of one thing, in its place, or only the first ones again */
+  function part(m: WorkspaceMore) { open[m.more] = m.n ? (open[m.more] || 0) + m.n : 0; kept = m.next ? hitKey(m.next) : m.key; seek = true; find(); q.focus(); }
+  /* how many there are is for who can't see them; the rest is for everyone */
+  function tell(count: string, note: string) { if (say.dataset.say === count + note) return; say.dataset.say = count + note; say.replaceChildren(); if (count) say.appendChild(el("span", "sr", count + " ")); if (note) say.appendChild(el("span", "", note)); }
   /* the face of the helmet: glad, lost, busy or talk */
   function mood(m: string) { helm.dataset.mood = m; }
   /* what was found flies in around the helmet (orbit.ts); what stays found stays the same planet and only moves */
-  var ASK = "M4 5.5h16v11H11L6.5 20v-3.5H4zM8.5 11h.01M12 11h.01M15.5 11h.01";
-  function list(out: Out[], W: string[]) {
-    hits.classList.toggle("wings", !!W.length);     var was: Record<string, HTMLElement> = {}, from: Record<string, string | undefined> = {}; ([] as HTMLElement[]).forEach.call(hits.children, function (a) { was[a.dataset.key!] = a; }); pick = Math.min(pick, out.length - 1);
+  var ASK = "M4 5.5h16v11H11L6.5 20v-3.5H4zM8.5 11h.01M12 11h.01M15.5 11h.01", DOWN = "M6 9l6 6 6-6", UP = "M6 15l6-6 6 6", RETRY = "M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4h-4";
+  function list(out: Out[]) {
+    var wide = out[0].key === "ask"; hits.classList.toggle("wings", wide); var was: Record<string, HTMLElement> = {}, from: Record<string, string | undefined> = {}; ([] as HTMLElement[]).forEach.call(hits.children, function (a) { was[a.dataset.key!] = a; }); pick = Math.min(pick, out.length - 1);
     var els = out.map(function (x, i) {
-      var k = x.key || x.href, a = was[k] as HTMLAnchorElement; if (!a) {
-        a = el("a", "ht" + (x.key ? " " + x.key : "")); a.dataset.key = k; a.tabIndex = -1; a.draggable = false; a.setAttribute("role", "option"); var s = el("span"), m = el("em"); if (!x.key) { a.style.setProperty("--c", x.c!); s.style.color = over(x.c!); HomeOrbit.skin(a, s, x.c, x.from == null ? k.replace(/^#f=/, "g") : "p" + x.from, i); } var ic = svg(x.d); ic.setAttribute("class", "ic"); s.appendChild(ic); a.appendChild(s); m.appendChild(el("b")); if (!x.key) m.appendChild(el("small")); a.appendChild(m);
-        a.addEventListener("pointerdown", function (e) { e.preventDefault(); }); a.addEventListener("click", function (e) { if (k === "ask") { e.preventDefault(); return askAll(); } if (a.getAttribute("href")![0] === "#") { (q as HTMLInputElement).value = ""; q.blur(); } });
+      var k = keyOf(x), a = was[k] as HTMLAnchorElement; if (!a) {
+        a = el("a", "ht" + (x.key ? " " + x.key : "")); a.dataset.key = k; a.tabIndex = -1; a.draggable = false; a.setAttribute("role", "option"); var s = el("span"), m = el("em"); a.addEventListener("click", function (e) { var h = HIT.get(a); if (h && !("more" in h) && h.passage) { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) { e.preventDefault(); passage(a.href, h); } return; } going++; if (!h || "more" in h || FIND.ok(h.id, h.kind)) return; e.preventDefault(); e.stopImmediatePropagation(); toast("That isn\u2019t here any more."); paint(); }); if (!x.key) { a.style.setProperty("--c", x.c!); if (x.more) s.style.color = "var(--ink)"; else { s.style.color = over(x.c!); HomeOrbit.skin(a, s, x.c, x.from == null ? k.replace(/^#f=/, "g") : "p" + x.from, i); } } var ic = svg(x.d); ic.setAttribute("class", "ic"); s.appendChild(ic); a.appendChild(s); m.appendChild(el("b")); if (!x.key) m.appendChild(el("small")); a.appendChild(m);
+        a.addEventListener("pointerdown", function (e) { e.preventDefault(); }); a.addEventListener("click", function (e) { if (k === "ask") { e.preventDefault(); return askAll(); } if (k === "new more") { e.preventDefault(); return further(); } if (k === "new pdf") { e.preventDefault(); return deeper(); } var h = HIT.get(a); if (h && "more" in h) { e.preventDefault(); return part(h); } if (a.getAttribute("href")![0] === "#") { (q as HTMLInputElement).value = ""; q.blur(); } });
       }
-      a.id = "hit" + i; a.href = x.href; marked(a.querySelector("b"), x.name, x.key ? [] : W); if (!x.key) { var sm = a.querySelector("small"); marked(sm, x.side, W); if (x.at) sm.prepend(el("i", "", x.at)); } from[a.id] = x.from; return a;
+      a.id = "hit" + i; a.href = x.href; if (x.hit || x.more) HIT.set(a, (x.hit || x.more)!); else HIT.delete(a); if (x.href === "#more") a.querySelector(".ic path").setAttribute("d", x.d); if (k === "new more") { a.title = x.name; a.classList.toggle("back", x.d === UP); } /* next to the PDFs the way back is only its arrow (orbit.css) */ if (k === "new pdf") a.setAttribute("aria-disabled", String(x.name.slice(-1) === "\u2026")); WorkspaceSearch.paint(a.querySelector("b"), x.name, x.marks || []); if (!x.key) { var sm = a.querySelector("small"); WorkspaceSearch.paint(sm, String(x.side || ""), x.sides || []); if (x.at) sm.prepend(el("i", "", x.at)); } from[a.id] = x.from; return a;
     });
-    if (els.length !== hits.children.length || els.some(function (e, i) { return hits.children[i] !== e; })) { ([] as HTMLElement[]).slice.call(hits.children).forEach(function (e) { if (els.indexOf(e as HTMLAnchorElement) < 0) e.remove(); }); els.forEach(function (e, i) { if (hits.children[i] !== e) hits.insertBefore(e, hits.children[i] || null); }); } HomeOrbit.fan(els, from, !!W.length); mark();
+    if (els.length !== hits.children.length || els.some(function (e, i) { return hits.children[i] !== e; })) { ([] as HTMLElement[]).slice.call(hits.children).forEach(function (e) { if (els.indexOf(e as HTMLAnchorElement) < 0) e.remove(); }); els.forEach(function (e, i) { if (hits.children[i] !== e) hits.insertBefore(e, hits.children[i] || null); }); } HomeOrbit.fan(els, from, wide); mark();
   }
+  /* a passage in a PDF: the file is looked at once more, and Studio goes to the words. What is in the address are numbers, which Studio takes out of it (notes/app/start.ts). The last one that was clicked counts, and none when
+     they went on with something else meanwhile */
+  function passage(href: string, h: WorkspaceHit) { var me = ++going; BOTH.check(h.id, h.passage!.v, true).then(function (f) { if (me !== going) return; if (f) { location.href = href; return; } toast("That isn\u2019t here any more."); paint(); }); }
   function mark(go?: boolean) { if (pick < 0) q.removeAttribute("aria-activedescendant"); ([] as HTMLElement[]).forEach.call(hits.children, function (a, i) { a.setAttribute("aria-selected", i === pick); if (i === pick) { if (go) a.scrollIntoView({ block: "nearest" }); q.setAttribute("aria-activedescendant", a.id); } }); }
   function tap() { [bar, helm].forEach(function (e) { e.classList.add("tap"); setTimeout(function () { e.classList.remove("tap"); }, 110); }); }
-  q.addEventListener("input", function () { pick = -1; find(); }); q.addEventListener("focusin", function () { find(); need(AI).catch(function () {}); }); q.addEventListener("focusout", function () { if (document.activeElement === q) return; /* only the window lost the focus */ hits.hidden = true; q.setAttribute("aria-expanded", "false"); });
-  q.addEventListener("keydown", function (e) { var n = hits.children.length; if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !hits.hidden && n) { e.preventDefault(); pick = pick < 0 ? (e.key === "ArrowDown" ? 0 : n - 1) : (pick + (e.key === "ArrowDown" ? 1 : -1) + n) % n; mark(true); } if (e.key === "Escape") { if ((q as HTMLInputElement).value) { (q as HTMLInputElement).value = ""; find(); } else if (!$("ans").hidden) ans.close(); else { ai(false); q.blur(); } } if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !(q as HTMLInputElement).value && !hits.hidden && n) { e.preventDefault(); pick = pick < 0 ? 0 : HomeOrbit.beside(pick, e.key === "ArrowRight" ? 1 : -1); mark(true); } if (e.key === " " && !e.isComposing) tap(); });
-  /* Enter opens the row chosen with the arrows, and with none chosen asks: the answer, from every note and lesson, comes in a box under the bar (ask-all.ts) */
+  /* letters that are still being put together (Chinese, Japanese) aren't searched for. A phone's keyboard says that of every word, so there it makes no difference */
+  var composing = function (e: Event) { return ((e as InputEvent).isComposing || (e as KeyboardEvent).keyCode === 229) && !/Android/.test(navigator.userAgent); }, typed = function (e: Event) { if (composing(e)) return; anew(); find(); };
+  q.addEventListener("input", typed); q.addEventListener("compositionend", typed); q.addEventListener("focusin", function () { HERE = null; FIND.changed(); find(); need(AI).catch(function () {}); FIND.ready(); }); q.addEventListener("focusout", function () { if (document.activeElement === q) return; /* only the window lost the focus */ hits.hidden = true; q.setAttribute("aria-expanded", "false"); going++; stopResults(); busy = false; tell("", ""); });
+  q.addEventListener("keydown", function (e) { if (composing(e)) { if (e.key === "Enter") e.preventDefault(); return; } var n = hits.children.length, held = function () { turn = ""; going++; kept = pick < 0 ? "" : (hits.children[pick] as HTMLElement).dataset.key!; if (gone) { gone = ""; tell(last.count, last.note); } }; if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !hits.hidden && n) { e.preventDefault(); var wide = hits.classList.contains("wings"); /* Ask AI is the first one then, above what was found */ pick = pick < 0 ? (e.key === "ArrowDown" ? (wide ? 1 : 0) : wide ? 0 : n - 1) : (pick + (e.key === "ArrowDown" ? 1 : -1) + n) % n; held(); mark(true); } if (e.key === "Escape") { if ((q as HTMLInputElement).value) { (q as HTMLInputElement).value = ""; anew(); find(); } else if (!$("ans").hidden) ans.close(); else { ai(false); q.blur(); } } if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !(q as HTMLInputElement).value && !hits.hidden && n) { e.preventDefault(); pick = pick < 0 ? 0 : HomeOrbit.beside(pick, e.key === "ArrowRight" ? 1 : -1); held(); mark(true); } if (e.key === " " && !e.isComposing) tap(); });
+  /* Enter opens the one that is chosen. With none it only says why: what was typed goes to the AI in its own mode, and never because nothing else was there. The answer, from every note and lesson, comes in a box under the bar (ask-all.ts) */
   var ans: { close: () => void; ask: (a0: string) => void } = null!; bar.addEventListener("submit", function (e) {
-    e.preventDefault(); if (!hits.hidden && hits.children[pick]) return (hits.children[pick] as HTMLElement).click(); askAll();
+    e.preventDefault(); if (isAI() && (!kept || hits.hidden)) return askAll(); if (!$("ans").hidden) { ans.close(); return find(); }
+    if (busy && !kept) return tell("", "Searching\u2026"); if (!hits.hidden && hits.children[pick]) return (hits.children[pick] as HTMLElement).click(); if (kept || best) tell("", gone = kept === "new pdf" ? "Nothing more was found in PDFs." : "That isn\u2019t here any more.");
   });
-  var AI = ["/features/lessons/lesson-format.js", "/features/lessons/lesson-store.js", "/features/ask/ask-all.js"], MOOD: Record<string, string> = { look: "busy", read: "busy", talk: "talk", done: "glad", none: "lost", bad: "lost" };
+  var AI = ["/features/lessons/lesson-format.js", "/features/lessons/lesson-store.js", "/features/ask/ask-all.js"], asking = false, lent = false /* its mode is on only for the answer that is open */, MOOD: Record<string, string> = { look: "busy", read: "busy", talk: "talk", done: "glad", none: "lost", bad: "lost" };
   function askAll() {
-    var v = (q as HTMLInputElement).value.replace(/\s+/g, " ").trim(); if (!v) return q.focus(); ai(true); mood("busy");
-    need(AI).then(function () { (q as HTMLInputElement).value = ""; bar.classList.remove("long"); ans = ans || AskAll.mount($("ans"), { closed: function () { q.focus(); }, pic: source, state: function (s: string) { mood(MOOD[s] || ""); bar.classList.toggle("busy", s === "look" || s === "read" || s === "talk"); (q as HTMLInputElement).placeholder = s ? "Ask more" : isAI() ? "Ask AI" : "Search"; } }); ans.ask(v); find(); if (matchMedia("(pointer:coarse)").matches) q.blur(); else q.focus(); }).catch(function () { mood("lost"); toast("No connection."); });
+    var v = (q as HTMLInputElement).value.replace(/\s+/g, " ").trim(); if (!v) return q.focus(); if (asking) return; asking = true; if (!isAI()) { lent = true; ai(true); } mood("busy");
+    need(AI).then(function () { asking = false; anew(); (q as HTMLInputElement).value = ""; bar.classList.remove("long"); ans = ans || AskAll.mount($("ans"), { from: FIND.from, closed: function () { q.focus(); }, pic: source, state: function (s: string) { if (!s) ended(); mood(MOOD[s] || ""); bar.classList.toggle("busy", s === "look" || s === "read" || s === "talk"); (q as HTMLInputElement).placeholder = s ? "Ask more" : isAI() ? "Ask AI" : "Search"; } }); ans.ask(v); find(); if (matchMedia("(pointer:coarse)").matches) q.blur(); else q.focus(); }).catch(function () { asking = false; ended(); mood("lost"); toast("No connection."); });
   }
+  function ended() { if (lent) ai(false); lent = false; }
   /* white or navy, whichever reads better on a planet of this colour */
   function over(c: string) { var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c); if (!m) return ""; var l = [.2126, .7152, .0722].reduce(function (t, k, i) { return t + k * Math.pow(parseInt(m![i + 1], 16) / 255, 2.2); }, 0); return 1.05 / (l + .05) > (l + .05) / .058 ? "#fff" : ""; }
   /* where an answer comes from: the planet of its project, or a book for a lesson */
@@ -353,7 +404,7 @@ export interface KINDState {
   /* AI mode: a ring runs round the bar, and Enter asks */
   function ai(on: boolean) { $("ai").setAttribute("aria-pressed", String(on)); bar.classList.toggle("ai", on); (q as HTMLInputElement).placeholder = on ? "Ask AI" : "Search"; }
   function isAI() { return bar.classList.contains("ai"); }
-  $("ai").addEventListener("pointerdown", function (e) { e.preventDefault(); }); $("ai").addEventListener("click", function () { ai(!isAI()); pick = -1; if (document.activeElement === q) find(); else q.focus(); });
+  $("ai").addEventListener("pointerdown", function (e) { e.preventDefault(); }); $("ai").addEventListener("click", function () { ai(!isAI()); lent = false; anew(); if (document.activeElement === q) find(); else q.focus(); });
   helm.addEventListener("mousedown", function (e) { e.preventDefault(); }); helm.addEventListener("click", function () { tap(); if (!$("sky").classList.contains("open")) return q.focus(); (q as HTMLInputElement).value = ""; if (!$("ans").hidden) ans.close(); q.blur(); }); /* once to search, once more to go back. On the click: on a phone the helmet makes way, and the tap would land on what comes in its place */
   /* the space bar of the real keyboard goes there too, and so does whatever is typed on the page */
   document.addEventListener("keydown", function (e) { if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || (document.activeElement && document.activeElement !== document.body) || $("hero").hidden || document.querySelector("dialog[open]") || menu || naming) return; if (e.key === " ") { e.preventDefault(); tap(); } q.focus(); });
@@ -394,7 +445,7 @@ export interface KINDState {
   /* a lesson: its name as on its first page, and how it starts */
   function cover(pv: HTMLSpanElement, n: Note) { var c = el("span", "rc-ls"); c.appendChild(el("b", "", String(n.title || "").trim() || "Untitled")); c.appendChild(el("span", "", plain(String(n.html || "").slice(0, 6000)).slice(0, 420))); pv.appendChild(c); }
   /* canvases and slides are drawn by the canvas itself, brought in only when there is one to show */
-  var got: Record<string, Promise<unknown>> = {}; function need(list: string[]) { return list.reduce(function (p: any, f: string) { return p.then(function () { return got[f] || (got[f] = new Promise(function (ok, no) { var s = document.createElement("script"); s.src = f; s.onload = ok; s.onerror = no; document.head.appendChild(s); })); }); }, Promise.resolve()); }
+  var got: Record<string, Promise<unknown>> = {}; function need(list: string[]) { return list.reduce(function (p: any, f: string) { return p.then(function () { return got[f] || (got[f] = new Promise(function (ok, no) { var s = document.createElement("script"); s.src = f; s.onload = ok; s.onerror = function (e) { delete got[f]; s.remove(); no(e); }; document.head.appendChild(s); })); }); }, Promise.resolve()); }
   function slide(pv: HTMLSpanElement, n: Note) { var D = jget(DPFX + n.id, null); if (!D) return; need(["/features/notes/note-fonts.js", "/features/canvas/canvas.js", "/features/focus/ambience.js", "/features/slides/present-looks.js", "/features/slides/present.js", "/features/slides/deck.js"]).then(function () { return HubDeck.pages(D); }).then(function (p: { paint: (a0: number) => any }[]) { if (!p[0]) return; var c = p[0].paint(520); c.className = "sl"; pv.appendChild(c); }).catch(function () {}); }
   function drawing(pv: HTMLSpanElement, b: CanvasDoc | boolean | null) { var h = el("span", "bd"); pv.appendChild(h); need(["/features/notes/note-fonts.js", "/features/canvas/canvas.js"]).then(function () { if (h.isConnected) boards.push(NoteCanvas.mount(h, JSON.parse(JSON.stringify(b)), { embedded: true, preview: true, readOnly: true }) as any); }).catch(function () {}); }
 
@@ -472,10 +523,19 @@ export interface KINDState {
   function toast(msg: string, undo?: (() => void) | undefined, label?: string) { var t = document.getElementById("toast"); t.replaceChildren(el("span", "", msg)); if (undo) { var b = el("button", "", label || "Undo"); b.type = "button"; b.addEventListener("click", function () { t.hidden = true; undo(); }); t.appendChild(b); } t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, undo ? 9000 : 4000); }
 
   /* ---------- changed in another tab, or on another device ---------- */
-  var later: NodeJS.Timeout | number = 0, mine = function (k: string | null) { return !k || k === FK || k === HK || k === GK || k === SK || k.indexOf(PFX) === 0; };
+  var later: NodeJS.Timeout | number = 0, mine = function (k: string | null) { return !k || k === FK || k === HK || k === GK || k === SK || k.indexOf(PFX) === 0 || k.indexOf(DPFX) === 0; };
   function soon() { clearTimeout(later); later = setTimeout(paint, 120); }
   addEventListener("storage", function (e) { if (mine(e.key)) soon(); });
   if (window.StudyHubSync) StudyHubSync.hook = { before: function () {}, after: function (keys: any) { if (keys.some(mine)) soon(); return []; } };
+  /* tasks, cells and lessons have a place of their own, which doesn't say when another tab wrote in it: they are read again when someone comes back here */
+  var back = function () { if (document.hidden || hits.hidden || !(q as HTMLInputElement).value) return; HERE = null; FIND.changed(); find(true); }; document.addEventListener("visibilitychange", back); addEventListener("focus", back);
+  addEventListener("hub-sheet-revision", function () {
+    HERE = null; FIND.changed();
+    if (!hits.hidden && (q as HTMLInputElement).value) find();
+  });
+  addEventListener("storage", function (e) { if (e.key && e.key.indexOf("sheet:last:") === 0) back(); }); /* what a spreadsheet leaves behind when someone goes away from it (sheet-store.ts) */
+  /* signed in, out, or as someone else: nothing that was read before stays */
+  var who = function () { HERE = null; FILES = []; FOUND = []; ours = {}; BOTH.clear(); anew(); find(); loadFiles(); }; new MutationObserver(who).observe(document.documentElement, { attributes: true, attributeFilter: ["data-signed-in"] }); addEventListener("storage", function (e) { if (e.key === "sync:user") who(); });
   addEventListener("pageshow", function (e) { if (e.persisted) { paint(); loadFiles(); } });
   setInterval(function () { if (!document.hidden && !menu && !drag && !naming && !document.querySelector("dialog[open]")) paint(); }, 60e3);
   setTimeout(shared, 0); addEventListener("hub-first", shared); document.addEventListener("visibilitychange", function () { if (!document.hidden) shared(); });
