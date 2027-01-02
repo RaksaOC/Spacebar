@@ -40,6 +40,7 @@ public/                  what the browser gets
   assets/                pictures
 desktop/src/             the desktop app: main (the window, menus, sign-in, updates, and local.ts: Spacebar on this computer without an account, from the pages scripts/site.mts packs), pages (what runs beside a page), models.ts
 scripts/                 run by hand or before a build
+tests/                   checks of the search, without packages of their own
 ```
 
 Which may use which:
@@ -52,11 +53,25 @@ Which may use which:
 
 Loading, empty and error: use `HubStates` (`shared/ui/states.ts`), don't make new ones. `HubStates.load(box, { wait, get, show, none })` does all three, with "Try again".
 
+The search has tests. `npm test` runs those that need no browser, and so does every pull request. The others drive the Chrome of this computer, and need a server of their own with a folder that can be thrown away, because they sign up made-up people:
+
+```
+npm run frontend && DATA_DIR=/tmp/spacebar-test npx next dev -p 3199
+node tests/browser-read.mts http://localhost:3199
+OUTBOX=/tmp/spacebar-test/outbox node tests/browser-search.mts http://localhost:3199
+```
+
+For the spreadsheet regressions, run `tests/browser-search.mts` with `independent-v14`, `v15` or `v16` after the server URL. The `accounts` group also tests a reconnect after two offline edits, recovery from a missing local workbook, a row hidden in a second session followed by a reload, and reuse of a workbook ID by another account. Use the disposable development server and its local outbox for that group.
+
 `features/sheet/sheet-store.ts` reads the stored workbook and merges the pending fields in one IndexedDB transaction, even when a tab closes with full localStorage. An upload confirmation removes only the changes it covers. If the saved workbook disappears or becomes unreadable, the next successful local write can preserve queued edits separately as an incomplete record. Reopening online downloads a complete workbook and reapplies pending changes. Without a valid copy to recover from, cells stay out of search and Ask AI. A workbook can still match by title.
 
 When Studio receives a revision notice or downloads newer records, it tells open tabs to discard cached matches. Home, Studio, the sidebar and Ask AI all wait for the saved revision to catch up before using the cells again. Searching never triggers a workbook download. Changes on another device can only be detected once this browser has heard about them.
 
 In the `hub-sheets` database, the `books` store uses string keys for workbooks and single-element array keys `[id]` for the highest revision seen for each workbook. Read the two together in one transaction. A temporary `sync:sheet-rev:` entry covers navigation before the write commits and stays local. Deleting a workbook clears both keys. Signing out clears the database and temporary entries. Tabs exchange IDs and revision numbers through BroadcastChannel, with storage events as a fallback. If neither channel works, open lists refresh on focus.
+
+Without internet, and how fast it is, need a build: `npm run build && DATA_DIR=/tmp/spacebar-test npx next start -p 3198`, then `node tests/browser-offline.mts http://localhost:3198`, `node tests/browser-offline-first.mts http://localhost:3198` (Studio opened for the first time without internet) and, alone, `node tests/bench-search.mts http://localhost:3198` (with `stress` behind it: the longest cells, 200 slides, and everything read again while someone types; with `ai`: how long a question to the AI takes until it is sent, which the test answers itself; with `rest`: the filter above Studio's list, long conversations with the AI, and files that another tab keeps changing). `PART=1/3` in front of `browser-search.mts` runs one of three parts, to have them side by side. `CHROME` says where Chrome is when it isn't in the usual place.
+
+The search in PDFs has tests of its own: `tests/browser-pdf-index.mts` (what is read from a page), `tests/browser-pdf-search.mts`, `tests/browser-pdf-offline.mts`, `tests/browser-workspace-pdf.mts` (PDFs in the search bars of Home and Studio), `tests/bench-pdf-search.mts` and `tests/bench-workspace-pdf.mts`. They need a build as well. Run the benchmarks alone, and give each browser suite a server of its own when they run side by side: they sign up people, and a server only takes so many of those in a while. How to run them, and how all of it works, is in [PDF-SEARCH.md](PDF-SEARCH.md).
 
 A new page: `public/<name>.html`, a folder in `src/frontend/features`, and a line in `PAGES` in `next.config.ts`.
 
