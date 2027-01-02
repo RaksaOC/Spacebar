@@ -79,7 +79,7 @@ let pen: CanvasRenderingContext2D | null = null; const known: Record<string, boo
 /** heavy Khmer fonts: where one is missing, another has to be bold to look like it */
 const HEAVY = /^(bayon|koulen|dangrek|nida ?bayon|nokora black|kdam ?thmor|noto (sans|serif) khmer (black|extrabold|heavy))\b/i;
 export const plump = (f?: string) => !!f && HEAVY.test(f) && !here(f);
-function here(f: string) { pen ||= document.createElement("canvas").getContext("2d")!; if (known[f] == null) { const t = (s: string) => { pen!.font = `100px ${s}`; return pen!.measureText("mmiWl\u1780\u17d2\u1781\u17bb\u17c6").width; }; known[f] = t(`"${f}",monospace`) !== t("monospace") || t(`"${f}",serif`) !== t("serif"); } return known[f]; }
+export function here(f: string) { pen ||= document.createElement("canvas").getContext("2d")!; if (known[f] == null) { const t = (s: string) => { pen!.font = `100px ${s}`; return pen!.measureText("mmiWl\u1780\u17d2\u1781\u17bb\u17c6").width; }; known[f] = t(`"${f}",monospace`) !== t("monospace") || t(`"${f}",serif`) !== t("serif"); } return known[f]; }
 /** gives letters of a font without a name the one whose widths fit best */
 export function matched(R: Run[]) {
   const T = R.filter((r) => r.s.trim().length > 3 && r.w > 0 && !/[\u1780-\u17ff]/.test(r.s)).slice(0, 200), all = ["Georgia", "Cambria", "Times New Roman", "Arial", "Calibri", "Segoe UI", "Verdana"].map((f) => ({ f, off: T.reduce((n, r) => { const q = natural([{ ...r, f, m: false }], true); return n + (q == null ? 1 : Math.abs(q / r.w - 1)); }, 0) })).sort((a, b) => a.off - b.off); if (T.length && all[0].off < T.length * .2) for (const r of R) r.f = all[0].f;
