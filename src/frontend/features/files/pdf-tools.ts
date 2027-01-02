@@ -599,7 +599,7 @@ function astray(B: Block[], sheets: Sheet[], look: PageLook) {
     for (const b of B) {
       if (b.fixed || (b.pic && b.float)) continue; let h = b.pic?.h || 0, more = 0, rows = 0;
       if (!b.pic) {
-        box.style.width = (sheets[b.page].w - look.l - look.r + 4) * K + "px"; root.innerHTML = "<style>*{box-sizing:border-box;padding:0}ul,ol{margin:0;list-style:none}table{border-collapse:collapse;table-layout:fixed}td{vertical-align:top}p,li,h1,h2,h3{margin:0;font-weight:normal}</style>" + toHtml([{ ...b, rule: undefined }], true).replace(/font-family:'!/g, "font-family:'"); const e = root.lastElementChild as HTMLElement; if (b.cells && b.cols) e.style.width = (b.cols[b.cols.length - 1] - b.cols[0]) * K + "px"; h = (b.runs ? root.querySelector("p,li,h1,h2,h3") || e : e).getBoundingClientRect().height / K;
+        box.style.width = (sheets[b.page].w - look.l - look.r + 4) * K + "px"; root.innerHTML = "<style>*{box-sizing:border-box;padding:0}ul,ol{margin:0;list-style:none}table{border-collapse:collapse;table-layout:fixed}td{vertical-align:top}p,li,h1,h2,h3{margin:0;font-weight:normal}</style>" + toHtml([{ ...b, rule: undefined }], true).replace(/font-family:'!/g, "font-family:'"); const e = root.lastElementChild as HTMLElement; /* a line is at least as high as its block's own font, and small text would seem higher than it is */ for (const q of root.querySelectorAll<HTMLElement>("p,li,h1,h2,h3,td")) { const z = Math.max(0, ...[...q.querySelectorAll<HTMLElement>("span")].map((r) => parseFloat(r.style.fontSize) || 0)); if (z) q.style.fontSize = z + "pt"; } if (b.cells && b.cols) { e.style.width = (b.cols[b.cols.length - 1] - b.cols[0]) * K + "px"; e.insertAdjacentHTML("afterbegin", `<colgroup>${b.cols.slice(1).map((x, i) => `<col style="width:${(x - b.cols![i]) * K}px">`).join("")}</colgroup>`); } h = (b.runs ? root.querySelector("p,li,h1,h2,h3") || e : e).getBoundingClientRect().height / K;
         if (b.runs && b.lh) { const own = b.runs.filter((r) => r.s.trim()), n = rowsIn(own).length; /* a font this computer doesn't have can't be measured */ if (own.some((r) => r.f && !here(r.f.replace(/^!/, "")))) h = n * b.lh; else more = Math.max(0, Math.round(h / b.lh) - n); rows = n; }
       }
       /* lines of a fixed height that are too low for their letters */ if (b.exact && b.lh && b.runs && lineFor(b.runs.filter((r) => !r.up), b.lh) > b.lh * 1.02) off.add(b.page);
@@ -616,7 +616,7 @@ async function sure(ctx: ToolContext, say: (a0: number) => void) {
   const look: Try = {}; let B: Block[] = [];
   for (let n = 0; n < 4; n++) {
     look.on = undefined; try { B = await blocks(ctx, (v) => say(n ? .8 + v * .2 : v * .8), true, look); } catch (e) { if (look.all) throw e; console.warn(e); look.all = true; continue; }
-    const off = look.on && !look.all ? astray(B, look.sheets!, look.on) : new Set<number>(); if (!off.size) break; if (n > 1) look.all = true; look.keep = new Set([...(look.keep || []), ...off]);
+    const off = look.on && !look.all ? astray(B, look.sheets!, look.on) : new Set<number>(); if (!off.size) break; look.keep = new Set([...(look.keep || []), ...off]);
   }
   /* a few photos without words are no scan */ const seen = look.blank && look.sheets && look.blank.size > look.sheets.length * .3 ? look.blank : []; return { B, L: look.on as PageLook | undefined, dim: [...new Set([...(look.dim || []), ...seen])].sort((p, q) => p - q) };
 }
