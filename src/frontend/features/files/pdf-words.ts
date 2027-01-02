@@ -48,9 +48,20 @@ async function marks(doc: DocState, code: string, res: any, out: Out, deep: numb
     else if (op === "Do" && deep < 6) { const X: any = res && doc.get(res.XObject), f: any = X && doc.get(X[name]); if (f instanceof C.Sm && C.is((f.d as any).Subtype, "Form")) { const b = await C.open(doc, f); if (b) await marks(doc, latin(b), doc.get((f.d as any).Resources) || res, out, deep + 1); } }
   }
 }
+// Search bytes directly. Converting an image-heavy PDF to a Latin string
+// here used several copies of the file just to test for two markers.
+function contains(bytes: Uint8Array, word: string) {
+  const first = word.charCodeAt(0), end = bytes.length - word.length;
+  for (let i = bytes.indexOf(first); i >= 0 && i <= end; i = bytes.indexOf(first, i + 1)) {
+    let j = 1;
+    while (j < word.length && bytes[i + j] === word.charCodeAt(j)) j++;
+    if (j === word.length) return true;
+  }
+  return false;
+}
 /** The text a PDF says its glyphs stand for ("ActualText"). Chrome and Google Docs write Khmer, Arabic and other joined scripts this way: the glyphs alone lose letters. */
 export async function spoken(bytes: Uint8Array): Promise<(page: number) => Promise<Said | null>> {
-  const none = async () => null; if (!/ActualText|FlateDecode/.test(latin(bytes))) return none; let doc: DocState; try { doc = await C.load(bytes); } catch { return none; } if ((doc.trailer as any).Encrypt) return none;
+  const none = async () => null; if (!contains(bytes, "ActualText") && !contains(bytes, "FlateDecode")) return none; let doc: DocState; try { doc = await C.load(bytes); } catch { return none; } if ((doc.trailer as any).Encrypt) return none;
   const fonts = new Map<any, Font>(), info: any = doc.get((doc.trailer as any).Info), by: any = info && doc.get(info.Producer), skia = by instanceof C.St && /Skia/.test(words(latin(by.b))); return async (page) => { try { const p: any = doc.get(doc.pages[page] as any), c: any = doc.get(p.Contents), out: Out = { marks: [], text: [], fonts, quiet: 0 }; let code = ""; for (const x of Array.isArray(c) ? c : [c]) { const s: any = doc.get(x), b = s && await C.open(doc, s); if (b) code += latin(b) + "\n"; } await marks(doc, code, doc.get(p.Resources), out, 0); return { marks: out.marks.some((x) => x !== null) ? out.marks : null, text: out.text.join(""), skia }; } catch { return null; } };
 }
 /** the text pieces of a pdf.js page, with what the PDF says put in place of its glyphs */

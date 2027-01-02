@@ -102,7 +102,8 @@ NotesApp.part(function (App) {
       ? '<button type="button" data-act="restore" data-tip="Restore">' + ic("restore") + '</button><button type="button" data-act="purge" data-tip="Delete forever">' + ic("x") + "</button>"
       : '<button type="button" data-act="nmenu" aria-label="More" aria-haspopup="menu">' + ic("more") + "</button>";
     var path = !withPath ? "" : here(n) ? pathText(n.folder!) : awayPath(n.folder!);
-    return '<div class="tr-row tr-note' + (App.cur && App.cur.id === n.id ? " on" : "") + '" role="treeitem" tabindex="-1" data-k="note" data-id="' + n.id + '" style="--d:' + d + '"' + (n.trashed ? "" : ' draggable="true"') + (title ? ' data-tip="' + esc(title) + '"' : "") + ">" +
+    /* acts-2: two buttons need more room. A class and not :has(), which has the whole page looked through whenever anything on it comes or goes */
+    return '<div class="tr-row tr-note' + (n.trashed ? " acts-2" : "") + (App.cur && App.cur.id === n.id ? " on" : "") + '" role="treeitem" tabindex="-1" data-k="note" data-id="' + n.id + '" style="--d:' + d + '"' + (n.trashed ? "" : ' draggable="true"') + (title ? ' data-tip="' + esc(title) + '"' : "") + ">" +
       (n.pinned && !n.trashed ? ic("pin", ' class="pin"') : "") +
       '<div class="t' + (title ? "" : " untitled") + '">' + iconOf(n) + '<span class="nm">' + (title ? esc(title) : "Untitled") + "</span></div>" +
       (q && snippet(n, q) ? '<div class="s">' + snippet(n, q) + "</div>" : "") + /* only while searching: the words that match */
