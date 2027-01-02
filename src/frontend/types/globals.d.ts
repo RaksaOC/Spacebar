@@ -2,7 +2,7 @@
 import type { Folder, Note } from "@/models/note.ts";
 import type { CanvasDoc, CanvasItem } from "@/models/canvas.ts";
 import type { SlideBack, SlideDeck, SlidePage } from "@/models/slides.ts";
-import type { FileMeta, StoredFile } from "@/models/file.ts";
+import type { FileMeta, LocalFile, StoredFile } from "@/models/file.ts";
 import type { Task, TaskPerson } from "@/models/task.ts";
 import type { ClipHead, ClipItem, ClipKind, ClipOptions } from "@/models/clip.ts";
 import type { BoardRef, FieldValue } from "@/models/record.ts";
@@ -1766,6 +1766,12 @@ declare global {
     one: number;
     full: boolean;
     all: () => Promise<any>;
+    /** Shows the newest list whenever there is one. What comes back asks for it, and says when the page can go on, with a list or without. */
+    watch: (put: (files: any[]) => void) => () => Promise<void>;
+    /** What the list says of this file isn't so any more: another tab has changed it since. */
+    old: (id: string) => boolean;
+    /** All of those, in one. "" when there is none. */
+    olds: () => string;
     get: any;
     put: (r: PutRow & FileMeta | StoredFile) => Promise<StoredFile | (HubFilesApiPut & { folder: string; name?: string; type?: string; }) | (PutRow & FileMeta)>;
     write: (id: string, blob: { size: any } | Blob) => Promise<Record<string, any>>;
@@ -1776,6 +1782,14 @@ declare global {
     claim: () => Promise<any>;
     sync: () => Promise<void>;
     leave: (all: boolean) => Promise<unknown>;
+    /** What is in this browser of one file. It never asks the network. */
+    peek: (id: string) => Promise<LocalFile>;
+    /** Which version of a file a record is. */
+    ver: (r: Partial<FileMeta>) => number;
+    /** The same for every file, or for these, without what is in them. null: the database can't be read. */
+    shelf: (ids?: string[]) => Promise<LocalFile[] | null>;
+    who: () => string;
+    heard: (fn: (id: string) => void) => () => void;
   }
   var HubFiles: HubFilesApi;
   interface HubFindApi {
