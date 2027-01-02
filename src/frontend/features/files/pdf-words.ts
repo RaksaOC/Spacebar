@@ -1,5 +1,6 @@
 import type { DocState } from "./pdf-core.ts";
 import * as C from "./pdf-core.js";
+import { lineFor } from "./pdf-ink.js";
 
 export const latin = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192) as unknown as number[]); return s; };
 const words = (b: string) => { if (b.startsWith("\xfe\xff")) { let s = ""; for (let i = 2; i + 1 < b.length; i += 2) s += String.fromCharCode(b.charCodeAt(i) << 8 | b.charCodeAt(i + 1)); return s; } return b; };
@@ -118,25 +119,25 @@ function spaced(L: any[], text: string) {
 }
 let words1: Intl.Segmenter | undefined;
 /** the lines of narrow columns that end because the next word had no room: the paragraph goes on after them */
-export function running(L: { x: number; x2: number; y: number; z: number; s?: string }[]) {
+export function running(L: { x: number; x2: number; y: number; z: number; s?: string }[], least = 4) {
   const on = new Set<(typeof L)[number]>(); if (typeof Intl === "undefined" || !Intl.Segmenter) return on; words1 ||= new Intl.Segmenter("km", { granularity: "word" });
   for (let i = 0; i < L.length;) {
     let e = i + 1; while (e < L.length && Math.abs(L[e].x - L[i].x) < 2 && Math.abs(L[e].z - L[i].z) < .6 && L[e].y > L[e - 1].y && L[e].y - L[e - 1].y < L[i].z * 4) e++;
-    const G = L.slice(i, e), right = Math.max(...G.map((l) => l.x2)), step = Math.min(...G.slice(1).map((l, k) => l.y - G[k].y)), full: typeof L = []; let n = 0; i = e; if (G.length < 4) continue;
+    const G = L.slice(i, e), right = Math.max(...G.map((l) => l.x2)), step = Math.min(...G.slice(1).map((l, k) => l.y - G[k].y)), full: typeof L = []; let n = 0; i = e; if (G.length < least) continue;
     G.slice(1).forEach((l, k) => { const p = G[k]; if (l.y - p.y > step * 1.2) return; n++; const s = l.s!.trim(), word = KHMER.test(s.charAt(0)) ? [...words1!.segment(/^[^\s\u200b]+/.exec(s)![0])][0].segment : /^\S+/.exec(s)?.[0] || ""; if (p.x2 + (l.x2 - l.x) * word.length / Math.max(1, s.length) > right - 1) full.push(p); });
-    if (n > 2 && full.length >= n * .6) for (const l of full) on.add(l);
+    if (n > least - 2 && full.length >= n * .6) for (const l of full) on.add(l);
   }
   return on;
 }
 /** on a page whose text stands in boxes, the lines of a paragraph share one: they keep their ends, and can be edited together */
-export function flowing<T extends { x: number; y: number; w: number; h: number; al: string; runs: { s: string; x: number; y: number; w: number; z: number; pre?: string; up?: string }[]; grid?: unknown; lh?: number }>(O: T[]): T[] {
-  const lines = O.flatMap((o) => { const R = o.runs.filter((r) => r.s.trim()); return o.grid || o.al || !R.length || R.some((r) => r.up) ? [] : [{ o, x: Math.min(...R.map((r) => r.x)), x2: Math.max(...R.map((r) => r.x + r.w)), y: R[0].y, z: R[0].z, s: o.runs.map((r) => r.s).join("") }]; }), cols: (typeof lines)[] = [];
-  for (const l of lines.sort((p, q) => p.y - q.y)) { const c = cols.find((q) => Math.abs(q[0].x - l.x) < 2 && Math.abs(q[q.length - 1].z - l.z) < .6); if (c) c.push(l); else cols.push([l]); }
-  const gone = new Set<T>(), made = new Map<T, T>();
+export function flowing<T extends { x: number; y: number; w: number; h: number; al: string; runs: { s: string; x: number; y: number; w: number; z: number; pre?: string; up?: string; f?: string; b?: boolean; i?: boolean; rise?: number }[]; grid?: unknown; lh?: number }>(O: T[], flat?: { x: number; y: number; w: number }[]): T[] {
+  const lines = O.flatMap((o) => { const R = o.runs.filter((r) => r.s.trim()); return o.grid || o.al || !R.length || R.some((r) => r.up) ? [] : [{ o, x: Math.min(...R.map((r) => r.x)), x2: Math.max(...R.map((r) => r.x + r.w)), y: R[0].y, z: R[0].z, b: !!R[0].b, s: o.runs.map((r) => r.s).join("") }]; }), cols: (typeof lines)[] = [];
+  for (const l of lines.sort((p, q) => p.y - q.y)) { const c = cols.find((q) => Math.abs(q[0].x - l.x) < 2 && Math.abs(q[q.length - 1].z - l.z) < .6 && (!flat || q[q.length - 1].b === l.b)); if (c) c.push(l); else cols.push([l]); }
+  const gone = new Set<T>(), made = new Map<T, T>(), /* in a PDF that Chrome did not make: nothing drawn between two lines, letters that fit, and no short labels of a table */ tied = (p: (typeof lines)[number], q: (typeof lines)[number], lh: number) => !flat || (lh < p.z * 2 && [p, q].every((l) => lineFor(l.o.runs, lh) < lh * 1.03) && !flat.some((f) => f.y > p.y - p.z * .3 && f.y < q.y - q.z * .3 && f.x < Math.min(p.x2, q.x2) && f.x + f.w > p.x)), beside = (l: (typeof lines)[number]) => O.some((o) => { const r = o.runs.find((r) => r.s.trim()); return o !== l.o && !!r && Math.abs(r.y - l.y) < l.z * .5; });
   for (const c of cols) {
-    const on = running(c); for (let i = 0; i < c.length;) {
-      let e = i; while (e + 1 < c.length && on.has(c[e]) && (e === i || Math.abs(c[e + 1].y - c[e].y - (c[i + 1].y - c[i].y)) < 1)) e++; if (e === i) { i++; continue; }
-      const G = c.slice(i, e + 1), lh = (G[G.length - 1].y - G[0].y) / (G.length - 1), runs = G.flatMap((l, k) => l.o.runs.map((r, j) => { if (k === G.length - 1 || j < l.o.runs.length - 1) return r; const t = l.s, n = G[k + 1].s, close = KHMER.test(t.trimEnd().slice(-1)) && KHMER.test(n.trimStart().charAt(0)) && !/\s$/.test(t) && !wrapped(t, n); return { ...r, s: r.s.trimEnd() + (close ? "" : " ") + "\n" }; }));
+    const on = running(c, flat ? 2 : 4); for (let i = 0; i < c.length;) {
+      let e = i; while (e + 1 < c.length && on.has(c[e]) && (e === i || Math.abs(c[e + 1].y - c[e].y - (c[i + 1].y - c[i].y)) < (flat ? .5 : 1)) && tied(c[e], c[e + 1], c[i + 1].y - c[i].y)) e++; if (e === i || (flat && e - i < 3 && c.slice(i, e + 1).some(beside))) { i = e + 1; continue; }
+      const G = c.slice(i, e + 1), lh = (G[G.length - 1].y - G[0].y) / (G.length - 1), runs = G.flatMap((l, k) => l.o.runs.map((r, j) => { if (k === G.length - 1 || j < l.o.runs.length - 1) return r; const t = l.s, n = G[k + 1].s, close = flat ? !/\s$/.test(t) && (/[-\u2010]$/.test(t) || (KHMER.test(t.slice(-1)) && KHMER.test(n.trimStart().charAt(0)))) : KHMER.test(t.trimEnd().slice(-1)) && KHMER.test(n.trimStart().charAt(0)) && !/\s$/.test(t) && !wrapped(t, n); return { ...r, s: r.s.trimEnd() + (close ? "" : " ") + "\n" }; }));
       made.set(G[0].o, { ...G[0].o, y: G[0].y - lh * .8, w: Math.max(...G.map((l) => l.o.w)), h: lh * G.length + 4, lh, runs }); G.slice(1).forEach((l) => gone.add(l.o)); i = e + 1;
     }
   }
