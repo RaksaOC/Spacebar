@@ -279,7 +279,8 @@ export interface KINDState {
       ["reflect", "Reflection", '<path d="M24 33v10M18 43h12" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="24" cy="19" rx="14" ry="15" fill="#ffc24a" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="24" cy="19" rx="9" ry="10" fill="#8fe0e8" stroke="#04162b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 18l4-5M23 22l5-6" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>', "What happened, what next"]]]
   ];
   var PAGE = "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5";
-  function fresh(id: string, title?: string) { return "notes?project=home&new=" + id + (title ? "&title=" + encodeURIComponent(title) : ""); }
+  /* the name goes behind the #, so that it is never sent anywhere (notes/app/start.ts takes it from there) */
+  function fresh(id: string, title?: string) { return "notes?project=home&new=" + id + (title ? "#title=" + encodeURIComponent(title) : ""); }
   function art(x: string) { return '<svg viewBox="0 0 48 48" fill="none" aria-hidden="true">' + x.replace(/(\.\d)00/g, "$1") + "</svg>"; }
   function key(k: string[]) { var a = el("a", "hm-k"); a.href = k[4] || fresh(k[0]); a.draggable = false; a.innerHTML = art(k[2]); a.appendChild(el("span", "", k[1])); if (k[3]) a.setAttribute("data-tip", k[3]); return a; }
   KEYS.forEach(function (k) { $("keys").appendChild(key(k)); });

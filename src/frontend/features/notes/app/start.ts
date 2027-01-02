@@ -56,7 +56,9 @@ NotesApp.part(function (App) {
   app.classList.toggle("no-side", !U.side && !small());
   if (U.outline) togglePane("outline", true);
   if (U.ai && !small()) togglePane("ai", true); else U.ai = false;
-  var params = new URLSearchParams(location.search), wantNote = params.get("note"), wantP = params.get("project"), wantNew = params.get("new") === "todo" ? "tasks" : params.get("new") === "spreadsheet" ? "sheet" : params.get("new"), wantFile = params.get("file");
+  /* the name typed for a new note comes after the #, so that it stays in this browser. An older link has it before */
+  function titleAsked() { var m = /^#title=(.*)$/.exec(location.hash); try { return m ? decodeURIComponent(m[1]) : params.get("title") || ""; } catch (e) { return ""; } }
+  var params = new URLSearchParams(location.search), wantNote = params.get("note"), wantP = params.get("project"), wantNew = params.get("new") === "todo" ? "tasks" : params.get("new") === "spreadsheet" ? "sheet" : params.get("new"), wantFile = params.get("file"), wantTitle = titleAsked();
   if (App.PANE) { if (App.N[App.PANE as string]) openNote(App.PANE, PANE_NEW, PANE_NEW ? { edit: true } : undefined); else paneGone(); }
   else if (wantNote && App.N[wantNote]) { openNote(wantNote, false, ((App.N[wantNote].kind === "lesson" && location.hash.length > 1 ? { at: decodeURIComponent(location.hash.slice(1)) } : params.get("task") ? { task: params.get("task") } : undefined) as { task?: string; edit?: boolean; at?: string; })); history.replaceState(null, "", location.pathname); }
   else if (wantNote && StudyHubSync.first()) { App.wantLater = wantNote; showBlank(); } /* the address keeps its name until it has come */
@@ -64,7 +66,7 @@ NotesApp.part(function (App) {
   else if (params.get("clip")) { var clipUrl = params.get("clip")!.slice(0, 2000); history.replaceState(null, "", location.pathname); openProject(root()); setTimeout(function () { App.askClip($("#tree-head"), clipUrl); }, 600); }
   else if (params.get("steps")) { history.replaceState(null, "", location.pathname); if (!App.takeSteps()) openProject(root()); }
   else if (params.get("cards")) { history.replaceState(null, "", location.pathname); openProject(root()); App.studyCards(Object.keys(App.N).map(function (k) { return App.N[k]; }).filter(function (n) { return !n.trashed && !n.kind; })); }
-  else if (wantNew && TPL.some(function (t) { return t.id === wantNew; })) { history.replaceState(null, "", location.pathname); toProject(projOf(wantP!)); var ttl = (params.get("title") || "").slice(0, 200); if (!ttl && wantNew !== "lesson") { openProject(root()); App.nameNew(wantNew, { folder: root() || "home" }); } else if (!newNote(wantNew, ttl ? { title: ttl, name: ttl, folder: root() || "home" } : { folder: root() || "home" })) openProject(root()); }
+  else if (wantNew && TPL.some(function (t) { return t.id === wantNew; })) { history.replaceState(null, "", location.pathname); toProject(projOf(wantP!)); var ttl = wantTitle.slice(0, 200); if (!ttl && wantNew !== "lesson") { openProject(root()); App.nameNew(wantNew, { folder: root() || "home" }); } else if (!newNote(wantNew, ttl ? { title: ttl, name: ttl, folder: root() || "home" } : { folder: root() || "home" })) openProject(root()); }
   else if (wantFile) { history.replaceState(null, "", location.pathname); showBlank(); U.sel = "file:" + wantFile; } /* it opens when the files are read */
   else if (wantP && (wantP === "home" || projOf(wantP) === wantP)) { history.replaceState(null, "", location.pathname); openProject(wantP === "home" ? "" : wantP); }
   else if (U.sel && App.N[U.sel] && inFolder(App.N[U.sel], U.folder)) openNote(U.sel);
