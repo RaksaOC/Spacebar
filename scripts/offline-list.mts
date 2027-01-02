@@ -8,7 +8,7 @@ type Row = [address: string, hash: string, bytes: number];
 const root = path.join(import.meta.dirname, "..", "public"), core: Row[] = [], extra: Row[] = [];
 /* features/share is for the pages at /s/, which need the server. Studio uses a few of its files too, and those are kept: comments (talk), the Share dialog
    (share-here, share-dialog) and how a printed note looks (share.css). */
-const SKIP = /^(assets\/og\/|(offline|version)\.json$|sw\.js$|(share|phone|admin|connect|login|carry|landing|battle)\.html$|features\/(account|admin|landing|battle)\/|features\/share\/(?!talk\.|share-(here|dialog)\.|share\.css$)|features\/phone\/phone\.|shared\/core\/carry\.|viewers\/pdf\/(cmaps|wasm)\/|viewers\/harper\/|assets\/landing\/|battle3d\/|hero3d\/|robots\.txt|sitemap\.xml|.*\.DS_Store$)/;
+const SKIP = /^(assets\/og\/|(offline|version)\.json$|sw\.js$|(share|phone|admin|connect|login|carry|landing|battle)\.html$|features\/(account|admin|landing|battle)\/|features\/share\/(?!talk\.|share-(here|dialog)\.|share\.css$)|features\/phone\/phone\.|shared\/core\/carry\.|viewers\/pdf\/(cmaps|wasm)\/|viewers\/harper\/|viewers\/tiny\/|assets\/landing\/|battle3d\/|hero3d\/|robots\.txt|sitemap\.xml|.*\.DS_Store$)/;
 (function walk(dir: string) {
   for (const f of readdirSync(dir).sort()) {
     const p = path.join(dir, f), rel = path.relative(root, p).split(path.sep).join("/");

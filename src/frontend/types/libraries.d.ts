@@ -41,3 +41,11 @@ declare module "harper.js" {
   }
   export { LocalLinter, createBinaryModuleFromUrl, Dialect };
 }
+
+/** ONNX Runtime (the deeper grammar check). Not in package.json, as only viewers/tiny.js uses it, so only what that needs is described here. */
+declare module "onnxruntime-web/wasm" {
+  class Tensor { constructor(type: "int64", data: BigInt64Array, dims: number[]); readonly data: unknown; readonly dims: readonly number[] }
+  class InferenceSession { static create(model: Uint8Array): Promise<InferenceSession>; readonly outputNames: readonly string[]; run(feeds: Record<string, Tensor>, fetches?: string[]): Promise<Record<string, Tensor>> }
+  const env: { wasm: { numThreads?: number; wasmBinary?: ArrayBuffer } };
+  export { Tensor, InferenceSession, env };
+}

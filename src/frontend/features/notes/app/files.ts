@@ -239,7 +239,7 @@ NotesApp.part(function (App) {
         Promise.all([import("/viewers/model.js"), blob.arrayBuffer()]).then(function (a) { if (dead) return; return a[0].mount(box, a[1], ext, { wheel: !compact }).then(function (v) { if (dead) return v.destroy(); kills.push(v.destroy); got!(v); }); }).catch(fail);
       } else if (/^(draw|map|sky|font|book|mail|nb|zip)$/.test(K)) view();
       else if (K === "word") {
-        import("/features/files/words.js").then(function (v) { return v.toHtml(blob, ext); }).then(function (h) { if (dead) return; host.innerHTML = '<div class="fv-doc ed">' + clean(h) + "</div>"; }).catch(fail);
+        import("/features/files/words.js").then(function (v) { return v.toHtml(blob, ext, function (t) { if (!dead) toast(t); }); }).then(function (h) { if (dead) return; host.innerHTML = '<div class="fv-doc ed">' + clean(h) + "</div>"; }).catch(fail);
       } else if (K === "sheet") {
         Promise.all([import("/viewers/office.js"), blob.arrayBuffer()]).then(function (a) { return a[0].sheets(a[1]); }).then(function (sh) {
           if (dead) return;

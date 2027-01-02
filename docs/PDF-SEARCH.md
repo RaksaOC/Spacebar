@@ -250,7 +250,7 @@ What was read is found without internet, in both search bars, and opens at its p
 | The browser was closed in the middle | it goes on at the next page |
 | A newer version in another tab | this tab leaves the database alone |
 
-`SCHEMA` in `pdf-storage.ts` is the version of the database: another one starts it empty. `MADE` is the version of the code that reads: **raise it whenever a change makes a page read differently**. Version 2 of the extractor adds phrase keys and image-only page reporting. Previously indexed documents are rebuilt locally. Incomplete jobs from version 1 restart at the first page so one file cannot mix the two formats.
+`SCHEMA` in `pdf-storage.ts` is the version of the database: another one starts it empty. `MADE` is the version of the code that reads: **raise it whenever a change makes a page read differently**. Version 2 of the extractor adds phrase keys and image-only page reporting. Previously indexed documents are rebuilt locally. Incomplete jobs from version 1 restart at the first page so one file cannot mix the two formats. Version 3 reads more Khmer fonts, letters stored out of order, and PDFs that only limit copying or printing.
 
 ## Tests
 

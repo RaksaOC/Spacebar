@@ -36,6 +36,7 @@ export interface StoreUser {
   lh?: number;
   spell?: string;
   gram?: boolean;
+  deep?: boolean;
   sideTab?: string;
   pinH?: number;
   splitW?: number;
@@ -104,14 +105,14 @@ NotesApp.part(function (App) {
   App.PANE = window.top !== window.self ? new URLSearchParams(location.search).get("pane") || "" : ""; var PANE_NEW = App.PANE_NEW = App.PANE && /[?&]fresh=1/.test(location.search); if (App.PANE) { app.classList.add("pane"); U.side = U.split = U.ai = false; U.panes = []; U.sel = null; }
   function saveU() { if (App.PANE || App.touring) return; var o: any = uiObj(); if (!App.layoutMine) { var old: any = jget(UIK, {}); LAYOUT.forEach(function (k) { o[k] = old[k]; }); } jset(UIK, o); }
   function uiObj() { return ({ folder: U.folder, sort: U.sort, sel: U.sel, side: U.side, wide: U.wide, hLine: U.hLine || undefined, pairs: U.pairs === false ? false : undefined, selcopy: U.selcopy || undefined, font: U.font, size: U.size, ai: U.ai, open: U.open, cwd: U.cwd, proj: U.proj, last: U.last, sideW: U.sideW, aiW: U.aiW,
-    zoom: U.zoom, recent: U.recent, recentOpen: U.recentOpen, aiView: U.aiView, aiFloat: U.aiFloat, ls: U.ls, lh: U.lh, spell: U.spell, gram: U.gram,
+    zoom: U.zoom, recent: U.recent, recentOpen: U.recentOpen, aiView: U.aiView, aiFloat: U.aiFloat, ls: U.ls, lh: U.lh, spell: U.spell, gram: U.gram, deep: U.deep === false ? false : undefined,
     split: U.split, sideTab: U.sideTab, pinH: U.pinH, splitW: U.splitW, tiles: U.tiles || undefined, aiMin: U.aiMin || undefined, away: U.away || undefined, panes: Array.isArray(U.panes) ? U.panes.map(function (p: any) { return { k: p.k, t: p.t, id: p.id, url: p.url, tabs: p.t === "web" && Array.isArray(p.tabs) && p.tabs.length > 1 ? p.tabs.map(function (x: PaneTab) { return { url: x.url, z: x.z }; }) : undefined, at: p.t === "web" && p.tabs && p.tabs.length > 1 ? p.at : undefined, c: p.c || undefined, p: p.p || undefined, m: p.m || undefined, z: p.z || undefined, h: p.h || undefined, text: p.t === "text" ? String(p.text || "").slice(0, 200000) : undefined, name: p.name || undefined, y: p.y || undefined }; }) : undefined }); }
   U.outline = false; if (U.folder !== "trash") U.folder = "all";
   App.cur = null; App.dirty = false; App.firstEdit = true;
   function small() { return matchMedia("(max-width:900px)").matches; }
   /* spelling and grammar (note-spell.ts). On from the start, except on a phone, where the keyboard has its own and the engine is 8 MB */
-  var spellOn = App.spellOn = function (k) { return App.PANE ? false : U[k] == null ? !matchMedia("(pointer:coarse)").matches && !(navigator.connection && navigator.connection.saveData) : !!(U as Record<string, any>)[k]; };
-  var SPELL = App.SPELL = ((window.NoteSpell ? NoteSpell.mount({ ed: App.ed as HTMLElement, toast: toast, id: function () { return App.cur ? App.cur.id : ""; }, on: function () { return { sp: spellOn("spell"), gr: spellOn("gram") }; }, native: function () { return U.spell == null && !spellOn("spell"); }, replace: function (r, x) { App.stay(function () { App.replaceAt(r, x); }); }, menu: function (rect, items) { App.hideBubble(); var p = App.menuAt(rect, items), h = p && $(".mh", p); if (h && items[0] !== "Spelling") h.classList.add("say"); }, ai: function () { App.aiRun("fix", { part: false } as any); } }) : null) as any);
+  var spellOn = App.spellOn = function (k) { return App.PANE ? false : k === "deep" ? U.deep !== false && !matchMedia("(pointer:coarse)").matches && !(navigator.connection && navigator.connection.saveData) : U[k] == null ? !matchMedia("(pointer:coarse)").matches && !(navigator.connection && navigator.connection.saveData) : !!(U as Record<string, any>)[k]; };
+  var SPELL = App.SPELL = ((window.NoteSpell ? NoteSpell.mount({ ed: App.ed as HTMLElement, toast: toast, id: function () { return App.cur ? App.cur.id : ""; }, on: function () { return { sp: spellOn("spell"), gr: spellOn("gram"), deep: spellOn("deep") }; }, native: function () { return U.spell == null && !spellOn("spell"); }, replace: function (r, x) { App.stay(function () { App.replaceAt(r, x); }); }, menu: function (rect, items) { App.hideBubble(); var p = App.menuAt(rect, items), h = p && $(".mh", p); if (h && items[0] !== "Spelling") h.classList.add("say"); }, ai: function () { App.aiRun("fix", { part: false } as any); } }) : null) as any);
   function spellItems() {
     if (!SPELL || !SPELL.can) return []; var one = function (k: string, icon: string, name: string) { return [icon, name, function () { (U as Record<string, any>)[k] = !spellOn(k); saveU(); SPELL.set((U as Record<string, any>)[k]); return (U as Record<string, any>)[k]; }, "", spellOn(k)]; };
     return [one("spell", "spell", "Spelling"), one("gram", "edit", "Grammar")];

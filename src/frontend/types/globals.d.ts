@@ -598,7 +598,7 @@ export interface NoteCanvasApiMount {
 export interface MountOptions3 {
   ed: HTMLElement;
   toast: (msg: string, action?: string, fn?: () => void) => void;
-  on: () => { sp: boolean; gr: boolean };
+  on: () => { sp: boolean; gr: boolean; deep?: boolean };
   native: () => boolean;
   id: () => string;
   replace: (r: any, x: any) => void;

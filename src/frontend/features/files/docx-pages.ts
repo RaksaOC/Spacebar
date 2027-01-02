@@ -51,5 +51,7 @@ export function sheetsOf(d: Document, L: WordLook, up: number[], low: number[]):
       if (y >= end - 1 && !turn) { at = deep; break; } open(i, false);
     }
   });
+  /* a drawing that hangs below the last line of the file is no text, so the page has to reach down to it */
+  const end = all<HTMLElement>(".sec").pop(), part = cur && cur.parts[cur.parts.length - 1]; if (end && part) { const over = Math.ceil(Math.max(0, ...[...end.querySelectorAll(".fl")].map((e) => e.getBoundingClientRect().bottom)) - end.getBoundingClientRect().bottom); if (over > 0) { end.style.paddingBottom = over + "px"; part.h += Math.max(0, Math.min(over, cur.h - part.top - part.h)); } }
   shut(); return out;
 }

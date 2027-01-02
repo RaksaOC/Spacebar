@@ -54,7 +54,7 @@ export interface OState {
     if (c.drop) acts.appendChild(btn("trash", "Delete", function () { act("DELETE", "&c=" + encodeURIComponent(c.id!)); })); h.appendChild(acts); d.append(h, el("p", "", c.text)); return d;
   }
   function form(to: string) {
-    var f = el("form", to ? "hct-f hct-r" : "hct-f"), t = el("textarea"), b = btn("send", "Send", function () { send(); }), was = box && box.querySelector((to ? ".hct-r" : ".hct-f:not(.hct-r)") + " textarea"); t.rows = 1; t.maxLength = 2000; t.placeholder = to ? "Reply" : "Comment"; t.setAttribute("aria-label", t.placeholder); if (was) t.value = (was as HTMLInputElement).value;
+    var f = el("form", to ? "hct-f hct-r" : "hct-f"), t = el("textarea", "ta-plain"), b = btn("send", "Send", function () { send(); }), was = box && box.querySelector((to ? ".hct-r" : ".hct-f:not(.hct-r)") + " textarea"); t.rows = 1; t.maxLength = 2000; t.placeholder = to ? "Reply" : "Comment"; t.setAttribute("aria-label", t.placeholder); if (was) t.value = (was as HTMLInputElement).value;
     var send = function () { var v = t.value.trim(); if (!v || b.disabled) return; b.disabled = true; act("POST", "", to ? { text: v, re: to } : { text: v, quote: quote }).then(function (ok) { b.disabled = false; if (!ok || !box) return; if (to) re = ""; else quote = ""; var x = box.querySelector<HTMLInputElement>((to ? ".hct-r" : ".hct-f:not(.hct-r)") + " textarea"); if (x) x.value = ""; paint(); }); };
     t.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } }); f.addEventListener("submit", function (e) { e.preventDefault(); }); f.append(t, b); return f;
   }

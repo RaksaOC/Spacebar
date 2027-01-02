@@ -33,6 +33,7 @@ export interface ToolContext {
   text?: () => Promise<any>;
   look?: () => Promise<import("../features/files/docx-look.ts").WordLook>;
   /** the text is not Markdown: show it as it is */
+  sizes?: Map<string, number>;
   plain?: boolean;
   _snd?: AudioBuffer;
   _dim?: number[];
@@ -42,6 +43,8 @@ export interface ToolContext {
   _read?: Uint8Array;
   /** whether anything had to be put right in it */
   _khmer?: boolean;
+  /** pages with filled-in fields, typed boxes or stamps */
+  _filled?: Set<number>;
   pass?: string;
   _n?: number;
   /** the first page is taller than wide */

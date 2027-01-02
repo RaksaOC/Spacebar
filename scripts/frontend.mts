@@ -55,7 +55,8 @@ if (process.argv[2] === "--dev") {
     }, 60));
   });
   const [command, ...rest] = process.argv.slice(3);
-  const server = spawn(command, rest, { stdio: "inherit", env: { ...process.env, PATH: `${path.join(ROOT, "node_modules", ".bin")}${path.delimiter}${process.env.PATH}` } });
+  const windows = process.platform === "win32"; // next is a .cmd file there, which only starts through a shell
+  const server = spawn(windows ? [command, ...rest].join(" ") : command, windows ? [] : rest, { shell: windows, stdio: "inherit", env: { ...process.env, PATH: `${path.join(ROOT, "node_modules", ".bin")}${path.delimiter}${process.env.PATH}` } });
   server.on("exit", (code) => process.exit(code ?? 0));
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => server.kill(signal)); // stopping this stops the server too
 }

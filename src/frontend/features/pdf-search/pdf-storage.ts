@@ -13,7 +13,7 @@ import { PART, build, merge, type Grams } from "./pdf-index.js";
 
 export const NAME = "hub-pdf-search", SCHEMA = 2, BUDGET = 25 * 1048576;
 /** The version of the code that reads PDFs (pdf-extract.ts). One that was read by another one is read again. */
-export const MADE = 2;
+export const MADE = 3;
 const STORES = ["meta", "docs", "jobs", "pages", "parts", "grams"];
 /* what the browser adds to each record: it was measured in Chrome 159, where a record takes a good part of a page of its database more than what is in it (tests/bench-pdf-search.mts compares the sum with what the browser says) */
 const ROW = 600, PAGE = 800, BLOCK = 640;

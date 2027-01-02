@@ -30,7 +30,7 @@ worker.addEventListener("fetch", (e) => {
   const r = e.request, url = new URL(r.url);
   if (r.method !== "GET" || r.headers.has("range")) return;
   if (CDN_HOST.test(r.url)) { e.respondWith(cdn(r)); return; }
-  if (url.origin !== location.origin || /^\/(api|_next)\//.test(url.pathname) || url.pathname === "/sw.js" || url.pathname === "/offline.json" || url.pathname === "/version.json") return;
+  if (url.origin !== location.origin || /^\/(api|_next)\//.test(url.pathname) || url.pathname === "/sw.js" || url.pathname === "/offline.json" || url.pathname === "/version.json" || url.pathname.startsWith("/viewers/tiny/")) return; // tiny.js keeps its own copy
   if (/^\/([sp]\/|admin|connect|login|\.well-known)/.test(url.pathname)) { if (r.mode === "navigate") e.respondWith(fetch(r).catch(() => caches.match("/offline.html") as Promise<Response>)); return; }
   e.respondWith(FIXED.test(url.pathname) ? saved(r, url) : fresh(r, url, e));
 });

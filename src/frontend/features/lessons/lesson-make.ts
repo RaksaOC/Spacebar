@@ -129,9 +129,9 @@ export interface HState {
     }).then(function () { if (!over) ask(); }).catch(fail);
     function text(a: number, b: number) { var o = ""; for (var i = a; i <= b; i++) o += "[Page " + i + "]\n" + (T[i] || "(no text on this page)") + "\n\n"; return o; }
     /* a page, or a part of it, as a picture */
-    function draw(n: number, width: number, crop: any, type: string, q: number) {
-      return doc.getPage(n).then(function (p: DrawPart) {
-        var c = crop || [0, 0, 1, 1], one = p.getViewport({ scale: 1 }), k = Math.min(width / (one.width * (c[2] - c[0])), 5), v = p.getViewport({ scale: k, offsetX: -one.width * c[0] * k, offsetY: -one.height * c[1] * k }), cv = document.createElement("canvas"); cv.width = Math.round(one.width * (c[2] - c[0]) * k); cv.height = Math.round(one.height * (c[3] - c[1]) * k);
+    function draw(n: number, width: number, crop: any, type: string, q: number): any {
+      return Promise.all([doc.getPage(n), import("/features/files/pdf-core.js")]).then(function (r: [DrawPart, typeof import("../files/pdf-core.js")]) {
+        var p = r[1].awake(r[0]), c = crop || [0, 0, 1, 1], one = p.getViewport({ scale: 1 }), k = Math.min(width / (one.width * (c[2] - c[0])), 5), v = p.getViewport({ scale: k, offsetX: -one.width * c[0] * k, offsetY: -one.height * c[1] * k }), cv = document.createElement("canvas"); cv.width = Math.round(one.width * (c[2] - c[0]) * k); cv.height = Math.round(one.height * (c[3] - c[1]) * k);
         return p.render({ canvas: cv, canvasContext: cv.getContext("2d"), viewport: v, background: "#fff" }).promise.then(function () { return new Promise(function (ok, no) { cv.toBlob(function (b) { b ? ok({ blob: b, w: cv.width, h: cv.height }) : no(new Error("The page couldn\u2019t be drawn.")); }, type, q); }); });
       });
     }
@@ -141,7 +141,7 @@ export interface HState {
 
     /* ---------- what they want ---------- */
     function ask() {
-      body.innerHTML = '<p></p><label>Anything it should do?<textarea maxlength="1000" placeholder="Focus on the exam topics, explain the maths slowly, keep it short\u2026"></textarea></label><div class="lm-f"><span></span><button type="button" class="btn primary">Plan it</button></div>';
+      body.innerHTML = '<p></p><label>Anything it should do?<textarea class="ta-plain" maxlength="1000" placeholder="Focus on the exam topics, explain the maths slowly, keep it short\u2026"></textarea></label><div class="lm-f"><span></span><button type="button" class="btn primary">Plan it</button></div>';
       body.firstChild.textContent = file.note ? file.name : file.name + ", " + doc.numPages + (doc.numPages === 1 ? " page" : " pages"); fetch("/api/credits", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { var s = body.querySelector(".lm-f span"); if (c && s) s.textContent = c.left.toLocaleString() + " AI credits left"; }).catch(function () {});
       body.querySelector("textarea").focus(); body.querySelector(".primary").addEventListener("click", function () {
         wish = body.querySelector("textarea").value.trim(); body.innerHTML = "<p>Reading it and planning the chapters\u2026</p>"; var n = doc.numPages, words = T.join("").length, all = text(1, n); if (all.length > 380000) { var each = Math.floor(380000 / n); all = ""; for (var i = 1; i <= n; i++) all += "[Page " + i + "]\n" + (T[i] || "").slice(0, each) + "\n\n"; }
