@@ -46,7 +46,7 @@ function carried(ink: Ink, N: Net, x0: number, x1: number, t: number, b: number)
 export function net(ink: Ink, r: { x: number; x2: number; y: number; z: number }, page: { w: number; h: number }, plain?: boolean): Net | null {
   const y = r.y - r.z * .3, X = apart(ink.ups.filter((u) => u.y <= y && u.y + u.h >= y).map((u) => u.x), 3); if (X.length < 2) return null;
   for (const x0 of X.filter((x) => x <= r.x + 2)) for (const x1 of X.filter((x) => x >= r.x2 - 2).reverse()) {
-    const a = wall(ink, x0, y), b = wall(ink, x1, y); if (!a || !b || Math.abs(a.t - b.t) > 4 || Math.abs(a.b - b.b) > 4 || (x1 - x0 > page.w * .85 && a.b - a.t > page.h * .85)) continue;
+    const a = wall(ink, x0, y), b = wall(ink, x1, y); if (!a || !b || Math.abs(a.t - b.t) > 4 || Math.abs(a.b - b.b) > 4 || (/* a line round the whole page */ X.length < 4 && x1 - x0 > page.w * .85 && a.b - a.t > page.h * .85)) continue;
     const N0 = netIn(ink, x0, x1, a.t, a.b), N = (N0 && carried(ink, N0, x0, x1, a.t, a.b)) || N0; if (N) return plain || N.areas.some((q) => q.tall > 1) ? N : null;
   }
   return null;
